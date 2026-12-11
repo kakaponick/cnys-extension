@@ -1,0 +1,98 @@
+.connectCnys {
+  position: fixed;
+  right: 30px;
+  bottom: 30px;
+  width: 105px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 15px;
+  background-color: var(--transparent-bg);
+  backdrop-filter: blur(5px);
+  box-shadow: inset 0 0 0 2px var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  will-change: transform;
+  transition: all .25s ease-out;
+  z-index: 10;
+}
+
+.connectCnys:hover {
+  background-color: var(--btn);
+}
+
+.connectCnys:hover .blur-blob {
+  transform: rotate(60deg);
+}
+
+.connectCnys:active {
+  background-color: var(--btn-hover);
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+
+.flex-center svg {
+  fill: var(--text-color-light);
+  filter: drop-shadow(rgba(255, 255, 255, 0.5) 2px -2px 5px) drop-shadow(rgb(255, 255, 255) -6px 3px 15px)
+  
+}
+
+.connectCnys-user-count {
+  color: var(--text-color-light);
+  font-size: 16px;
+  font-weight: 500;
+  text-shadow: 0px 0px 5px rgba(255, 255, 255, 0.25), 0px -5px 15px #fff;
+}
+
+.connectCnys-indicator {
+  display: inline-flex;
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background-color: var(--indicator-color);
+  box-shadow: 0px 0px 10px var(--indicator-color), 0px 0px 5px var(--indicator-color);
+}
+
+.connectCnys[data-connect="disconnected"] .connectCnys-indicator {
+  --indicator-color: #FF0000;
+}
+
+.connectCnys[data-connect="connected"] .connectCnys-indicator {
+  --indicator-color: #00ff34;
+}
+
+
+.connectCnys-status {
+  font-size: 10px;
+  color: var(--text-color-light);
+}
+
+.blur-wrap {
+  position: absolute;
+  left: 50%;
+  opacity: 0.6;
+  filter: blur(15px);
+  z-index: -1;
+  animation: spinner 20000ms linear infinite;
+}
+
+.b-theme__template__night .blur-wrap {
+  opacity: 0.5;
+}
+
+.blur-blob {
+  width: 100px;
+  height: 100px;
+  background: conic-gradient(from 180deg at 50% 50%, #FA8BFF 0deg, #2BFF88 46.87deg, #2BD2FF 195deg, #FA8BFF 360deg);
+  clip-path: url(#blob);
+  transition: transform 1s ease-out;
+}

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "CNYS",
+  "version": "0.2.7",
+  "description": "SYNC video players on HDRezka",
+  "icons": {
+    "48": "images/logo48.png",
+    "128": "images/logo128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
+      "css": ["hdrezka/font.min.css", "hdrezka/fix.css", "hdrezka/cnys.css"],
+      "js": ["hdrezka/content.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": ["<all_urls>"],
+      "resources": ["socket.io.min.js"]
+    },
+    {
+      "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
+      "resources": ["hdrezka/cnys.js"]
+    }
+  ]
+}
