@@ -213,6 +213,29 @@ function joinNodes(nodes, separator = ', ') {
 // voice-over list themselves, so its handlers go on working, and it may redraw the lists as it likes.
 // The arrows step to the neighbouring episode and go on playing.
 // Without the anchors the deck is not built: cnys-nodeck leaves the site's rows in place (title.css).
+// Play once the site has switched to the option that was pressed. The site marks the option active at
+// once and loads the new file after; a play sent before the file is there is lost, so the wait is for the
+// player's video to have another source with a frame ready. If the source cannot be told apart, the play
+// goes when the time is up, as long as the option did become active.
+function playWhenActive(option) {
+  const started = Date.now()
+  const video = () => $('#oframecdnplayer video')
+  const before = video()?.currentSrc || ''
+  // The site redraws the list of voice-overs on a switch: the pressed item may be replaced by a new one.
+  const id = option.dataset.translator_id
+  const isActive = () =>
+    option.classList.contains('active') || (!!id && !!$(`.b-translator__item.active[data-translator_id="${id}"]`))
+  const wait = setInterval(() => {
+    const active = isActive()
+    const v = video()
+    const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
+    const late = Date.now() - started > 8000
+    if (!ready && !late) return
+    clearInterval(wait)
+    if (active) window.postMessage({ cnys: 'play' }, location.origin)
+  }, 150)
+}
+
 function setupDeck() {
   const stage = stageNode()
   if (!stage) return
@@ -295,13 +318,7 @@ function setupDeck() {
       const target = direction > 0 ? current?.nextElementSibling : current?.previousElementSibling
       if (!target) return
       target.click()
-      const started = Date.now()
-      const wait = setInterval(() => {
-        const done = target.classList.contains('active')
-        if (!done && Date.now() - started < 5000) return
-        clearInterval(wait)
-        if (done) window.postMessage({ cnys: 'play' }, location.origin)
-      }, 100)
+      playWhenActive(target)
     }
     previous.addEventListener('click', step(-1))
     next.addEventListener('click', step(1))
@@ -309,6 +326,24 @@ function setupDeck() {
 
   stage.append(deck)
   root.classList.add('cnys-deck-ready')
+
+  // The deck lives in the player's bar (player.js leaves a slot for it), with the other controls of what
+  // is playing, and goes with the player into full screen. Until the player is there, or if it is
+  // rebuilt, the deck stands under the video, so the choice is never lost.
+  const place = () => {
+    const slot = $('#oframecdnplayer .cnys-pl__deck')
+    if (slot) {
+      if (deck.parentNode !== slot) slot.append(deck)
+    } else if (!deck.isConnected || deck.parentNode !== stage) {
+      stage.append(deck)
+    }
+    root.classList.toggle('cnys-deck-in-player', !!slot)
+  }
+  place()
+  document.addEventListener('cnys-player-ready', place)
+  // The site replaces the player's frame when it loads another file; the slot goes with it.
+  const holder = $('#cdnplayer', stage)
+  if (holder) new MutationObserver(place).observe(holder, { childList: true })
 
   // The controls say what is on. The site moves .active and redraws the lists on its own schedule.
   const label = (button, name, value) => {
@@ -355,11 +390,26 @@ function setupDeck() {
   render()
 
   // A voice-over or an episode is a decision: the sheet closes. A season only turns the page of episodes.
-  deck.addEventListener('click', event => {
-    if (event.target.closest('.b-translator__item, .b-simple_episode__item')) close()
-  })
+  // A chosen episode plays, as the arrows do; a new voice-over goes on playing if the film was playing.
+  // Read on the way down: the site's own handler on the list of voice-overs marks the choice active
+  // before the click would reach the deck.
+  deck.addEventListener(
+    'click',
+    event => {
+      const option = event.target.closest('.b-translator__item, .b-simple_episode__item')
+      if (!option) return
+      close()
+      if (option.classList.contains('active')) return
+      const video = $('#oframecdnplayer video')
+      if (option.matches('.b-simple_episode__item') || (video && !video.paused)) playWhenActive(option)
+    },
+    true,
+  )
   deck.addEventListener('keydown', event => {
     const option = event.target.closest?.(optionSelector)
+    // Inside the player, the keys of the deck are the deck's: the player's own shortcuts (Space, the
+    // arrows) must not act on them too.
+    if ([' ', 'Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) event.stopPropagation()
     if (event.key === 'Escape') {
       const pick = picks.find(pick => pick.node.classList.contains('is-open'))
       close()

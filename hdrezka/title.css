@@ -323,14 +323,15 @@ html.cnys body.b-theme__template__night .b-post__info .persons-list-holder .pers
 }
 
 /* ---------- Watch stage ----------
-   The most important screen of the skin. #player is a stage exactly one window tall: the video, and under
-   it the deck — one line that says what is on and lets it be changed (title.js builds it):
-     «Озвучка  Дубляж ▾»   «‹  2 сезон, 3 серия ▾  ›»                                   [room button]
-   The site's rows of buttons — every voice-over, season and episode at once — live inside the sheets
-   these two controls open. The video takes everything the deck leaves.
+   The most important screen of the skin. #player is a stage exactly one window tall, and the video takes
+   all of it. What is on and how to change it — the deck (title.js builds it):
+     «Озвучка  Дубляж ▾»   «‹  2 сезон, 3 серия ▾  ›»
+   — and the room button stand in the player's own bar (player.css, cnys.css), so they go into full screen
+   with the picture. The site's rows of buttons — every voice-over, season and episode at once — live
+   inside the sheets the deck's controls open. Until the player's bar is there, the deck stands under the
+   video (row 2 below), and on a page without a player the room button keeps the window's corner.
    title.js docks the page on the stage with the wheel and marks the docked state with cnys-stage-on;
-   the header is away then. The room button keeps its corner of the window (cnys.css): the deck is the
-   band it stands in, so the picture never reaches it.
+   the header is away then.
    The stage is as wide as the window between the gutters, so on a wide display it grows out of the text
    column, centred on it. */
 html.cnys body .b-player {
@@ -396,13 +397,14 @@ html.cnys .cnys-deck {
   margin-top: var(--s-3);
 }
 
-/* With the room button on the page the deck is its band: as tall as the tile, ending where the tile
-   ends, and clear of the tile and its link on the right. Keep in step with the sizes in cnys.css. */
-html.cnys body:has(> .cnys-room) .b-player {
+/* With the room button in the window's corner (a page without the player's holder; with one, the button
+   lives in the player's bar) the deck is its band: as tall as the tile, ending where the tile ends, and
+   clear of the tile and its link on the right. Keep in step with the sizes in cnys.css. */
+html.cnys body:not(:has(.b-player > #cdnplayer-container)):has(> .cnys-room) .b-player {
   padding-bottom: var(--s-5);
 }
 
-html.cnys body:has(> .cnys-room) .cnys-deck {
+html.cnys body:not(:has(.b-player > #cdnplayer-container)):has(> .cnys-room) .cnys-deck {
   min-height: 60px;
   padding-right: max(0px, calc(224px - var(--gutter)));
 }

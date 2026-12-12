@@ -111,7 +111,9 @@
             </div>
             <span class="cnys-pl__time"><span class="cnys-pl__now">0:00</span><span class="cnys-pl__sep"> / </span><span class="cnys-pl__total">0:00</span></span>
           </div>
+          <div class="cnys-pl__deck"></div>
           <div class="cnys-pl__group">
+            <div class="cnys-pl__room"></div>
             <button class="cnys-pl__btn cnys-pl__next" type="button" hidden>${ICONS.next}</button>
             <button class="cnys-pl__btn cnys-pl__cc" type="button" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
             <button class="cnys-pl__btn cnys-pl__gear" type="button" aria-label="Настройки" aria-haspopup="true" aria-expanded="false">${ICONS.settings}</button>
@@ -122,6 +124,9 @@
       <div class="cnys-pl__menu" role="menu" hidden></div>
     `
     frame.append(el)
+    // title.js waits for this to move the deck (voice-over, season and episode) into the bar, cnys.js to
+    // move the room button there.
+    document.dispatchEvent(new Event('cnys-player-ready'))
 
     const $ = selector => el.querySelector(selector)
     const ui = {
@@ -265,18 +270,21 @@
       lastY = event.clientY
       wake()
     }
+    // A sheet of the deck open in the bar holds the controls, as the settings menu does.
+    const held = () => menuOpen || dragging || !!el.querySelector('.cnys-pick.is-open')
+    const rest = delay => {
+      clearTimeout(idleTimer)
+      if (!playing()) return
+      idleTimer = setTimeout(() => (held() ? rest(delay) : set('is-idle', true)), delay)
+    }
     const wake = () => {
       set('is-idle', false)
-      clearTimeout(idleTimer)
-      if (playing() && !menuOpen && !dragging) idleTimer = setTimeout(() => set('is-idle', true), 2600)
+      rest(2600)
     }
     el.addEventListener('pointermove', moved)
     el.addEventListener('pointerdown', wake)
     el.addEventListener('focusin', wake)
-    el.addEventListener('pointerleave', () => {
-      clearTimeout(idleTimer)
-      if (playing() && !menuOpen && !dragging) idleTimer = setTimeout(() => set('is-idle', true), 700)
-    })
+    el.addEventListener('pointerleave', () => rest(700))
 
     // ---------- Feedback in the middle ----------
     let flashTimer = 0

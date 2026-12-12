@@ -16,9 +16,10 @@ let lastEvent = ''
 let connectFailed = false
 
 // ---------- Room button ----------
-// A glass tile in the lower right corner of the window, with a slowly turning aurora behind it: the
-// number of viewers on this page, a state light and one word for the state. A press opens the room,
-// joins it or leaves it. Everything longer than a word lives in the tooltip.
+// A glass pill in the player's bar, with a slowly turning aurora behind it: the number of viewers on this
+// page, a state light and one word for the state. A press opens the room, joins it or leaves it.
+// Everything longer than a word lives in the tooltip. Until the player's bar is there the button waits
+// in the lower right corner of the window (hidden on a page that has a player: cnys.css).
 
 const icon = (body, size = 20) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
@@ -51,6 +52,20 @@ roomBar.innerHTML = `
   <p class="cnys-room__note" aria-live="polite" hidden></p>
 `
 document.body.append(roomBar)
+
+// Into the player's bar (player.js leaves a slot), and back to the corner if the player is rebuilt.
+const placeRoom = () => {
+  const slot = document.querySelector('#oframecdnplayer .cnys-pl__room')
+  if (slot) {
+    if (roomBar.parentNode !== slot) slot.append(roomBar)
+  } else if (!roomBar.isConnected) {
+    document.body.append(roomBar)
+  }
+}
+placeRoom()
+document.addEventListener('cnys-player-ready', placeRoom)
+const playerHolder = document.querySelector('#cdnplayer')
+if (playerHolder) new MutationObserver(placeRoom).observe(playerHolder, { childList: true })
 
 const roomNote = roomBar.querySelector('.cnys-room__note')
 const roomCount = roomBar.querySelector('.cnys-room__count')
@@ -134,13 +149,15 @@ function note(message) {
   noteTimer = setTimeout(() => (roomNote.hidden = true), 2600)
 }
 
-// What another viewer just did: the line above the tile, and over the video while it is full screen.
+// What another viewer just did. In the player: a line over the top of the picture, which is seen while
+// the bar is hidden too. In the corner: the line above the tile, and over the video in full screen.
 function announce(message) {
   lastEvent = message
   renderRoom()
-  note(message)
+  const frame = roomBar.closest('#oframecdnplayer')
+  if (!frame) note(message)
 
-  const host = document.fullscreenElement
+  const host = document.fullscreenElement || frame
   if (!host) return
   const toast = document.createElement('div')
   toast.className = 'cnys-room-toast'

@@ -328,6 +328,115 @@ html.cnys .cnys-room__note.is-shown {
   }
 }
 
+/* ---------- In the player's bar ----------
+   On a page with a player the button lives in the player's bar (cnys.js moves it there), beside the
+   subtitles and the settings, and goes into full screen with the player. Until it is moved it is not
+   shown in the corner, so it does not appear in one place and then jump to another. The tile becomes a
+   pill as tall as the bar's buttons, its two lines one; the aurora turns inside it as before. */
+html.cnys body:has(.b-player > #cdnplayer-container) > .cnys-room {
+  display: none;
+}
+
+html.cnys body #oframecdnplayer .cnys-room {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  margin-right: var(--s-2);
+}
+
+html.cnys body #oframecdnplayer .cnys-room__tile {
+  flex-direction: row;
+  gap: var(--s-3);
+  width: auto;
+  height: var(--btn);
+  padding: 0 16px 0 14px;
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.08);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  font: var(--row-font);
+  color: #fff;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__tile:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+html.cnys body #oframecdnplayer .cnys-room__tile:focus-visible,
+html.cnys body #oframecdnplayer .cnys-room__copy:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__count {
+  font: 600 15px/1 var(--font);
+}
+
+/* One width for every state, as the tile had: the bar does not shift when the word changes. */
+html.cnys body #oframecdnplayer .cnys-room__status {
+  min-width: 8.6em;
+  color: rgb(255 255 255 / 0.75);
+  text-align: left;
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-state="live"] .cnys-room__status,
+html.cnys body #oframecdnplayer .cnys-room[data-state="invite"] .cnys-room__status {
+  color: #fff;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__copy {
+  width: var(--btn);
+  height: var(--btn);
+  margin-right: 2px;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: rgb(255 255 255 / 0.92);
+}
+
+html.cnys body #oframecdnplayer .cnys-room__copy svg {
+  width: 20px;
+  height: 20px;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__copy:hover {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__copy.is-done {
+  color: var(--c-accent);
+}
+
+html.cnys body #oframecdnplayer .cnys-room__copy::after {
+  width: 2px;
+}
+
+html.cnys body #oframecdnplayer .cnys-room__note {
+  bottom: calc(100% + var(--s-3));
+}
+
+/* A small player keeps the number and the light; the word goes to the tooltip. */
+@container cnys-player (width < 1100px) {
+  html.cnys body #oframecdnplayer .cnys-room__status {
+    display: none;
+    min-width: 0;
+  }
+
+  html.cnys body #oframecdnplayer .cnys-room__tile {
+    gap: var(--s-2);
+    padding: 0 12px;
+  }
+}
+
+/* In the player the line of what the other viewer did stands over the top of the picture, in any size. */
+html.cnys body #oframecdnplayer > .cnys-room-toast {
+  font-family: var(--font);
+}
+
 /* Over the video in full screen: what the other viewer just did. */
 .cnys-room-toast {
   position: absolute;

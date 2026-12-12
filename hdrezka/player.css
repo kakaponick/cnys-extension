@@ -78,11 +78,6 @@ html.cnys body .cnys-pl.is-fs .cnys-pl__scrim {
   background-size: 100% 100%, 100% 100%;
 }
 
-/* Before the first start the poster stands clean. */
-html.cnys body .cnys-pl:not(.is-started) .cnys-pl__scrim {
-  opacity: 0.5;
-}
-
 /* Watching and still: everything but the picture goes, the pointer too. */
 html.cnys body .cnys-pl.is-idle {
   cursor: none;
@@ -638,6 +633,124 @@ html.cnys body .b-player > #cdnplayer-container > .cnys-ambient {
 
 html.cnys body .b-player > #cdnplayer-container > .cnys-ambient.is-lit {
   opacity: 0.5;
+}
+
+/* ---------- Deck in the bar ----------
+   What is playing and how to change it — the voice-over, the season and episode — stands in the middle
+   of the bar, between playing and the player's settings (title.js moves it here). The controls take the
+   bar's look: white type on the scrim, a soft disc under the pointer; their sheets open upwards over the
+   picture, centred on their control. */
+html.cnys body .cnys-pl__row > .cnys-pl__group {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+
+html.cnys body .cnys-pl__row > .cnys-pl__group:last-child {
+  justify-content: flex-end;
+}
+
+html.cnys body .cnys-pl__deck {
+  flex: 0 1 auto;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+html.cnys body .cnys-pl__deck:empty {
+  display: none;
+}
+
+html.cnys body #oframecdnplayer .cnys-deck {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* The deck has its own arrows to the neighbouring episodes: the bar's «next» steps aside. */
+html.cnys body .cnys-pl:has(.cnys-pick--episode:not([hidden])) .cnys-pl__next {
+  display: none;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__button,
+html.cnys body #oframecdnplayer .cnys-pick__step {
+  height: var(--btn);
+  border-radius: var(--r-full);
+  background: none;
+  font: var(--row-font);
+  color: rgb(255 255 255 / 0.92);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__button {
+  padding: 0 10px 0 14px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__step {
+  width: var(--btn);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__step svg {
+  width: var(--icon);
+  height: var(--icon);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__button:hover,
+html.cnys body #oframecdnplayer .cnys-pick__step:hover:not(:disabled),
+html.cnys body #oframecdnplayer .cnys-pick.is-open > .cnys-pick__button {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__step:disabled {
+  background: none;
+  color: rgb(255 255 255 / 0.28);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__label,
+html.cnys body #oframecdnplayer .cnys-pick__button > svg {
+  color: rgb(255 255 255 / 0.6);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__button:focus-visible,
+html.cnys body #oframecdnplayer .cnys-pick__step:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__sheet {
+  /* Over the track, not on it. */
+  bottom: calc(100% + 36px);
+  left: 50%;
+  max-width: calc(100cqw - 2 * var(--pad-x, 24px));
+  max-height: calc(100cqh - var(--btn) - var(--pad-b, 12px) - 96px);
+  translate: -50% 6px;
+  font-family: var(--font);
+  text-align: left;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick.is-open > .cnys-pick__sheet {
+  translate: -50% 0;
+}
+
+/* A small player keeps the values and drops the word «Озвучка». */
+@container cnys-player (width < 760px) {
+  html.cnys body #oframecdnplayer .cnys-pick__label {
+    display: none;
+  }
+
+  html.cnys body #oframecdnplayer .cnys-pick__value {
+    max-width: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body #oframecdnplayer .cnys-pick__sheet {
+    translate: -50% 0;
+  }
 }
 
 @keyframes cnys-pl-spin {
