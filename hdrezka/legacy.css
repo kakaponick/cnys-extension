@@ -443,45 +443,6 @@ body.b-theme__template__night
   border-bottom-width: 0px !important;
 }
 
-body.b-theme__template__night
-  .b-videosaves__list_item
-  .info-holder
-  .new-episode.own {
-  display: none;
-}
-
-body .b-videosaves__list_item .new-episode {
-  background-color: var(--btn);
-  padding: 4px 8px;
-  margin-top: 8px;
-  font-weight: 500;
-  border-radius: var(--r-s);
-  transition: 0.2s ease-out !important;
-  transition-property: color, background-color, border-color, opacity, transform, filter, width;
-}
-
-body .b-videosaves__list_item .td.controls .delete {
-  margin-right: 15px;
-}
-
-body .b-videosaves__list_item:not(:first-child) {
-  height: 45px;
-  cursor: pointer;
-}
-
-body .b-videosaves__list_item:hover .title > a {
-  color: var(--text-color-light) !important;
-}
-
-body .b-videosaves__list_item .td {
-  padding: 10px 15px !important;
-}
-
-body.b-theme__template__night .b-videosaves__list_item .th,
-body.b-theme__template__night .b-videosaves__list_item .td {
-  border-color: #1f1f1f !important;
-}
-
 body .b-content__inline {
   padding: 0;
 }
@@ -1546,15 +1507,6 @@ body.has-brand .b-topnav_wrapper {
 
 body .b-topnav__sub_inner a {
   border-radius: var(--r-s);
-}
-
-body .b-videosaves__list_item .td.date {
-  width: 130px;
-}
-
-.b-videosaves__list {
-  max-width: 1200px;
-  margin: auto;
 }
 
 body .b-content__htitle > h1,

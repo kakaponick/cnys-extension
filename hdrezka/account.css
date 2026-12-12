@@ -607,89 +607,207 @@ html.cnys body .b-payments_history_newpayment {
   text-align: left;
 }
 
-/* ---------- Watch history: a grid of cards instead of a table ---------- */
+/* ---------- Watch history: a timeline of cards ----------
+   account.js rebuilds the site's table: a bar with the search, three views and the kinds; cards grouped
+   by period under headings that stay in view; a rail of years. */
+
+/* Until the page is built the table stays out of sight. */
+html.cnys:not(.cnys-history-ready) body #videosaves-list {
+  visibility: hidden;
+}
 
 html.cnys-history .cnys-hist__bar {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3) var(--s-5);
-  margin: 0 0 var(--s-5);
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+  padding: var(--s-3) 0;
+  background: var(--c-bg);
 }
 
+/* The field gives way first: on a common window the whole bar is one line. */
 html.cnys-history .cnys-hist__search {
-  flex: 0 1 300px;
-  min-width: 220px;
+  --glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") 12px center / 18px no-repeat;
+  flex: 1 1 200px;
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: 320px;
+  padding-left: 42px;
+  background: var(--c-surface-2) var(--glass) !important;
 }
 
-html.cnys-history .cnys-hist__filters {
+html.cnys-history .cnys-hist__search:hover {
+  background: var(--c-surface-3) var(--glass) !important;
+}
+
+html.cnys-history .cnys-hist__search:focus {
+  background: var(--c-surface-2) var(--glass) !important;
+}
+
+html.cnys-history .cnys-hist__search::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Views are one choice of three: a joined control. Kinds are an optional filter: separate chips. */
+html.cnys-history .cnys-hist__views {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-m);
+  background: var(--c-surface-1);
+}
+
+html.cnys-history .cnys-hist__views .cnys-chip {
+  height: 34px;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--c-text-2);
+}
+
+html.cnys-history .cnys-hist__views .cnys-chip:hover {
+  background: none;
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__views .cnys-chip.is-active {
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__kinds {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
 }
 
-html.cnys-history .cnys-hist__filters small {
+html.cnys-history .cnys-hist__bar .cnys-chip small {
+  margin-left: 6px;
   font: var(--t-micro);
-  opacity: 0.6;
-  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3);
 }
 
-html.cnys-history .cnys-hist__empty {
-  margin: var(--s-7) 0;
-  font: var(--t-body);
-  color: var(--c-text-2);
+html.cnys-history .cnys-hist__kinds .cnys-chip.is-active small {
+  color: inherit;
+  opacity: 0.6;
+}
+
+html.cnys-history .cnys-hist__bar .cnys-chip.is-empty:not(.is-active) {
+  opacity: 0.45;
+}
+
+/* The list and the rail of years beside it. */
+html.cnys-history .cnys-hist__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+html.cnys-history .cnys-hist__main {
+  min-width: 0;
 }
 
 html.cnys-history body #videosaves-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: var(--s-3);
-  max-width: none;
+  gap: var(--s-3) var(--s-4);
   width: auto;
+  max-width: none;
   margin: 0;
+  padding: 0;
   border: 0;
+  background: none;
 }
 
-/* Header row of the former table. */
-html.cnys-history body .b-videosaves__list_item:not(:has(.cnys-hist__poster)) {
+/* Period: stays under the bar while its cards pass. */
+html.cnys-history .cnys-hist__group {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: calc(var(--header-h) + var(--hist-bar-h, 64px));
+  z-index: 5;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin: var(--s-4) 0 0;
+  padding: var(--s-2) 0;
+  background: var(--c-bg);
+  font: var(--t-card);
+  font-size: 16px;
+  color: var(--c-text-1);
+  scroll-margin-top: calc(var(--header-h) + var(--hist-bar-h, 64px));
+}
+
+html.cnys-history .cnys-hist__group small {
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+/* A sparse view folds the periods into one list; the cards then say their own date, year included. */
+html.cnys-history-flat .cnys-hist__group {
   display: none;
 }
 
+html.cnys-history-flat body #videosaves-list {
+  margin-top: var(--s-3);
+}
+
+html.cnys-history:not(.cnys-history-flat) .cnys-hist__when--day {
+  display: none;
+}
+
+html.cnys-history-flat .cnys-hist__when[data-year]::after {
+  content: attr(data-year);
+}
+
+html.cnys-history .cnys-hist__group[hidden],
+html.cnys-history body .b-videosaves__list_item[hidden],
+html.cnys-history .cnys-hist__years[hidden],
+html.cnys-history .cnys-hist__empty[hidden] {
+  display: none;
+}
+
+/* Card. Off-screen cards are not rendered: the history runs to thousands of entries. */
 html.cnys-history body .b-videosaves__list_item {
   position: relative;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  column-gap: var(--s-3);
-  row-gap: 2px;
-  height: auto !important;
-  min-height: 130px;
+  display: flex;
+  gap: var(--s-3);
+  box-sizing: border-box;
+  width: auto;
+  height: 124px;
   margin: 0;
   padding: var(--s-2);
+  border: 0;
   border-radius: var(--r-l);
   background: var(--c-surface-1);
   cursor: pointer;
   content-visibility: auto;
-  contain-intrinsic-size: auto 130px;
-  transition: background-color var(--fast) var(--ease);
+  contain-intrinsic-size: auto 124px;
+  scroll-margin-top: calc(var(--header-h) + var(--hist-bar-h, 64px) + var(--s-2));
+  transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 
-html.cnys-history body .b-videosaves__list_item[hidden] {
-  display: none;
-}
-
-html.cnys-history body .b-videosaves__list_item:hover {
+html.cnys-history body .b-videosaves__list_item:hover,
+html.cnys-history body .b-videosaves__list_item:focus-within {
   background: var(--c-surface-2);
 }
 
+html.cnys-history body .b-videosaves__list_item.is-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 html.cnys-history .cnys-hist__poster {
-  grid-row: 1 / -1;
-  display: block;
-  width: 76px;
-  aspect-ratio: 2 / 3;
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 108px;
   border-radius: var(--r-m);
-  overflow: hidden;
   background: var(--c-surface-3);
+  overflow: hidden;
 }
 
 html.cnys-history .cnys-hist__poster img {
@@ -699,142 +817,298 @@ html.cnys-history .cnys-hist__poster img {
   object-fit: cover;
 }
 
-html.cnys-history body .b-videosaves__list_item .td,
-html.cnys-history body.b-theme__template__night .b-videosaves__list_item .td,
-html.cnys-history body.b-theme__template__night .b-videosaves__list_item:hover .td {
+/* Position inside the film or the episode, along the bottom of the poster. */
+html.cnys-history .cnys-hist__progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgb(13 14 16 / 0.6);
+}
+
+html.cnys-history .cnys-hist__progress i {
   display: block;
-  width: auto;
+  min-width: 4px;
+  height: 100%;
+  background: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 0 !important;
-  border: 0 !important;
-  background: none !important;
-  text-align: left;
+  padding: 2px var(--s-2) 2px 0;
 }
 
-html.cnys-history body .b-videosaves__list_item .td.title {
-  grid-column: 2;
-  grid-row: 1;
-  padding: var(--s-1) 44px 0 0 !important;
-  font: var(--t-meta);
-  color: var(--c-text-3) !important;
-}
-
-html.cnys-history body .b-videosaves__list_item .td.title > a {
+html.cnys-history .cnys-hist__head {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   font: var(--t-card);
-  color: var(--c-text-1) !important;
 }
 
-html.cnys-history body .b-videosaves__list_item .td.title small {
+html.cnys-history body .cnys-hist__title {
+  font: inherit;
+  color: var(--c-text-1) !important;
+  text-decoration: none !important;
+}
+
+html.cnys-history .cnys-hist__year {
+  margin-left: 6px;
   font: var(--t-meta);
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+html.cnys-history .cnys-hist__meta {
+  margin-top: 2px;
+  overflow: hidden;
+  font: var(--t-meta);
+  color: var(--c-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.cnys-history .cnys-hist__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 22px;
+  margin-top: auto;
+}
+
+/* What is left to watch. Another voice-over's new episode is the news of the page: the accent. */
+html.cnys-history body .cnys-hist__next {
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: rgb(255 255 255 / 0.08);
+  font: var(--t-micro);
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--c-text-1) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys-history body .cnys-hist__next:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+html.cnys-history body .cnys-hist__next.is-fresh {
+  background: var(--c-accent);
+  color: var(--c-on-accent) !important;
+}
+
+html.cnys-history body .cnys-hist__next.is-fresh:hover {
+  background: var(--c-accent-hover);
+}
+
+html.cnys-history .cnys-hist__left {
+  font: var(--t-micro);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+html.cnys-history .cnys-hist__when {
+  margin-left: auto;
+  font: var(--t-micro);
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+html.cnys-history .cnys-hist__error {
+  font: var(--t-micro);
+  color: var(--c-rate-low);
+}
+
+/* Marked as watched: the entry steps back, its notice of episodes goes. The site fades the whole row
+   until it cannot be read; here the poster and the text step back and stay legible. */
+html.cnys-history body .b-videosaves__list_item.watched-row:not(.is-busy) {
+  opacity: 1;
+}
+
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__poster,
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__head,
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__meta {
+  opacity: 0.5;
+}
+
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__next {
+  display: none;
+}
+
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__foot::before {
+  content: "Просмотрено";
+  font: var(--t-micro);
   color: var(--c-text-3);
 }
 
-html.cnys-history body .b-videosaves__list_item .td.info {
-  grid-column: 2;
-  grid-row: 2;
-  font: var(--t-meta);
-  color: var(--c-text-2) !important;
-}
-
-html.cnys-history body .b-videosaves__list_item .td.info br {
-  display: none;
-}
-
-html.cnys-history body .b-videosaves__list_item .info-holder {
-  display: block;
-}
-
-html.cnys-history body .b-videosaves__list_item .new-episode {
-  display: inline-block;
-  max-width: 100%;
-  margin: var(--s-1) 0 0;
-  padding: 3px 8px;
-  border-radius: var(--r-s);
-  background: var(--c-accent) !important;
-  color: var(--c-on-accent) !important;
-  font: var(--t-micro);
-  font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: top;
-}
-
-html.cnys-history body .b-videosaves__list_item .new-episode b {
-  font-weight: inherit;
-  color: inherit;
-}
-
-html.cnys-history body .b-videosaves__list_item .new-episode.own {
-  display: none;
-}
-
-html.cnys-history body .b-videosaves__list_item .td.date {
-  grid-column: 2;
-  grid-row: 3;
-  align-self: end;
-  padding: 0 0 var(--s-1) !important;
-  font: var(--t-micro);
-  font-weight: 450;
-  color: var(--c-text-3) !important;
-  font-variant-numeric: tabular-nums;
-}
-
-html.cnys-history body .b-videosaves__list_item .td.controls {
+/* Actions: over the end of the title, when the card is pointed at. The strip fades the text under it. */
+html.cnys-history .cnys-hist__actions {
   position: absolute;
-  top: var(--s-2);
-  right: var(--s-2);
-  width: auto;
+  inset: var(--s-2) var(--s-2) auto auto;
+  display: flex;
+  gap: var(--s-1);
+  padding-left: var(--s-6);
+  background: linear-gradient(to right, transparent, var(--c-surface-2) var(--s-5));
   opacity: 0;
   transition: opacity var(--fast) var(--ease);
 }
 
-html.cnys-history body .b-videosaves__list_item:hover .td.controls,
-html.cnys-history body .b-videosaves__list_item:focus-within .td.controls {
+html.cnys-history body .b-videosaves__list_item:hover .cnys-hist__actions,
+html.cnys-history body .b-videosaves__list_item:focus-within .cnys-hist__actions {
   opacity: 1;
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder {
+html.cnys-history .cnys-hist__act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys-history .cnys-hist__act svg {
+  width: 18px;
+  height: 18px;
+}
+
+html.cnys-history .cnys-hist__act:hover {
+  background: var(--c-text-1);
+  color: var(--c-bg);
+}
+
+html.cnys-history .watched-row .cnys-hist__act--seen {
+  background: var(--c-text-1);
+  color: var(--c-bg);
+}
+
+/* The question before deleting stands on the card itself, beside the poster. */
+html.cnys-history .cnys-hist__ask {
+  position: absolute;
+  inset: 0 0 0 calc(72px + var(--s-2) + var(--s-3));
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
-  filter: none;
+  justify-content: center;
+  gap: var(--s-3);
+  padding-right: var(--s-3);
+  border-radius: 0 var(--r-l) var(--r-l) 0;
+  background: var(--c-surface-2);
+  font: var(--t-ui);
+  color: var(--c-text-1);
+  cursor: default;
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder a {
-  display: block;
-  width: 32px !important;
-  height: 32px !important;
-  margin: 0 !important;
-  border-radius: var(--r-full);
-  background: var(--c-surface-3) !important;
-  position: relative;
-  opacity: 1 !important;
+html.cnys-history .cnys-hist__ask > div {
+  display: flex;
+  gap: var(--s-2);
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder a:hover {
-  background: var(--c-text-3) !important;
+html.cnys-history .cnys-hist__ask .cnys-btn {
+  height: 32px;
+  padding: 0 12px;
+  font: var(--t-meta);
+  font-weight: 600;
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder a::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  background: var(--c-text-1);
+html.cnys-history .cnys-hist__ask .cnys-hist__yes {
+  background: var(--c-rate-low);
+  color: var(--c-bg) !important;
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder .view::after {
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+html.cnys-history .cnys-hist__ask .cnys-hist__yes:hover {
+  background: color-mix(in srgb, var(--c-rate-low), white 18%);
 }
 
-html.cnys-history body .b-videosaves__list_item .controls-holder .delete::after {
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+html.cnys-history .cnys-hist__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+  padding: var(--s-6) 0;
+}
+
+html.cnys-history .cnys-hist__empty p {
+  margin: 0;
+  font: var(--t-body);
+  color: var(--c-text-2);
+}
+
+/* Years: a rail that follows the page and shows where in the history the window is. */
+html.cnys-history .cnys-hist__years {
+  position: sticky;
+  top: calc(var(--header-h) + var(--hist-bar-h, 64px) + var(--s-2));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.cnys-history .cnys-hist__years button {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  font: var(--t-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys-history .cnys-hist__years button:hover {
+  background: var(--c-surface-1);
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__years button.is-active {
+  background: var(--c-surface-2);
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__years button:disabled {
+  background: none;
+  color: var(--c-text-3);
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A narrow window: no room for the rail, and the bar takes two lines, so it is made lower. */
+@media (max-width: 1239px) {
+  html.cnys-history .cnys-hist__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html.cnys-history .cnys-hist__years {
+    display: none;
+  }
+
+  html.cnys-history .cnys-hist__bar {
+    padding: var(--s-2) 0;
+  }
+
+  html.cnys-history .cnys-hist__search {
+    max-width: none;
+  }
+
+  html.cnys-history .cnys-hist__kinds .cnys-chip {
+    height: 32px;
+    padding: 0 12px;
+  }
 }
 
 /* ---------- Favourites ---------- */
