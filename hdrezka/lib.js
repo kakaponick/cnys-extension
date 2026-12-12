@@ -19,6 +19,14 @@ function need(module, selectors) {
   return found
 }
 
+// How far from the top of the window the header ends when it is shown: its gap above and its height
+// (--header-room). The header floats and may be away while this is asked, so its box is not measured.
+function headerRoom() {
+  const bar = $('#top-nav')
+  if (!bar) return 0
+  return bar.offsetHeight + (parseFloat(getComputedStyle(bar).top) || 0)
+}
+
 function run(module, fn) {
   try {
     fn()

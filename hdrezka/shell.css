@@ -12,22 +12,61 @@ html.cnys-noshell body #top-head {
   display: block !important;
 }
 
+/* The bar floats: a capsule --header-inset under the top of the window, centred, as wide as its contents
+   need (--header-max) and no wider, so the page runs on around it. On a narrow window it keeps the same
+   gap to the sides as to the top. The same capsule in the same place on every page: the logo and the
+   profile do not move between the catalogue and a title.
+   On the right the profile pill sits 8px inside the capsule, the same 8px as above and below it, so the
+   two round shapes are concentric.
+   Going down the page the capsule slides away and leaves the window to the content; any move up brings
+   it back (shell.js, the class cnys-head-away). */
 html.cnys body #top-nav.b-topnav_wrapper {
   position: sticky !important;
-  top: 0 !important;
+  top: var(--header-inset) !important;
   z-index: var(--z-header);
-  width: 100%;
+  width: calc(100% - 2 * var(--header-inset));
+  max-width: var(--header-max);
   height: var(--header-h);
-  margin: 0;
+  margin: var(--header-inset) auto 0;
   padding: 0;
-  border-radius: 0;
-  background: var(--c-bg) !important;
-  box-shadow: 0 1px 0 var(--c-line) !important;
-  transition: none;
+  border-radius: var(--r-full);
+  background: none !important;
+  box-shadow: 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7) !important;
+  transition: translate var(--slow) var(--ease), box-shadow var(--slow) var(--ease);
 }
 
+/* The frosted fill is a layer of its own, not the bar's background: a bar with a backdrop filter would
+   cut its menus off from the page behind it, and their own frost would have nothing to blur. */
 html.cnys body #top-nav::before {
-  content: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  pointer-events: none;
+}
+
+html.cnys body #top-nav .b-wrapper {
+  height: 100%;
+  padding: 0 var(--s-2) 0 20px;
+}
+
+html.cnys.cnys-head-away {
+  --header-space: 0px;
+}
+
+html.cnys.cnys-head-away body #top-nav.b-topnav_wrapper {
+  translate: 0 calc(-100% - var(--header-inset) - 32px);
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body #top-nav.b-topnav_wrapper {
+    transition: none;
+  }
 }
 
 html.cnys body #top-nav nav.b-topnav {
@@ -71,6 +110,7 @@ html.cnys body.b-hd_prem .b-topnav .b-tophead__logo {
 }
 
 /* Menu */
+/* Centred between the logo and the round buttons on the right. */
 html.cnys body #topnav-menu {
   order: 1;
   flex: none;
@@ -78,7 +118,7 @@ html.cnys body #topnav-menu {
   align-items: stretch;
   gap: var(--s-1);
   height: var(--header-h);
-  margin: 0;
+  margin: 0 auto;
   padding: 0;
   float: none;
 }
@@ -96,12 +136,14 @@ html.cnys body .b-topnav__item-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
+  height: 40px;
   margin: 0;
-  padding: 0 10px;
-  border-radius: var(--r-m);
+  padding: 0 12px;
+  /* Everything in the capsule is round like the capsule (tokens.css, --r-full) and 40px tall: 8px from
+     its top and bottom edges, like the search and the profile. */
+  border-radius: var(--r-full);
   font: var(--t-ui);
-  line-height: 36px;
+  line-height: 40px;
   color: var(--c-text-2) !important;
   text-decoration: none !important;
 }
@@ -204,8 +246,8 @@ html.cnys body .b-topnav__sub_inner {
     "finder finder";
   gap: 0 var(--s-5);
   height: auto !important;
-  /* The holder hangs from the bottom of the bar; the 36px section link ends above it. */
-  margin-top: calc(var(--float-gap) - (var(--header-h) - 36px) / 2);
+  /* The holder hangs from the bottom of the bar; the 40px section link ends above it. */
+  margin-top: calc(var(--float-gap) - (var(--header-h) - 40px) / 2);
   padding: var(--s-3);
   border: 0;
   border-radius: var(--r-l);
@@ -481,76 +523,130 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
   }
 }
 
-/* Search */
+/* Search: a round button beside the profile, drawn like it. Pressed, it opens a search window in the middle
+   of the screen over a dimmed page — one field of a comfortable width, the live results as a sheet under
+   it. The button is the field itself, folded to its icon: a press puts the caret in it, Tab reaches it.
+   shell.js keeps the state on <html>: cnys-search-open while the window is up, cnys-search-closing for
+   the short exit — the window fades where it stands and only then the field goes back into the capsule.
+   Every part of the window moves as one: the same fade and the same small rise, no scaling, so the
+   field, its icon and the results never drift apart. */
+html.cnys body #search {
+  --cnys-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+  /* The icon inside the open field, in --c-text-3: part of the field, so it moves with it. */
+  --cnys-search-icon-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+  /* The window: its top and width, shared by the field and the results. */
+  --cnys-search-top: max(12vh, calc(var(--header-room) + var(--s-6)));
+  --cnys-search-w: min(640px, calc(100vw - 2 * var(--s-4)));
+  --cnys-search-h: 52px;
+}
+
 html.cnys body #search.b-search__form {
   order: 2;
-  flex: 0 1 300px;
+  flex: 0 0 40px;
   position: relative;
-  width: auto;
-  min-width: 160px;
+  width: 40px;
+  min-width: 0;
   height: 40px;
-  margin: 0 0 0 auto;
+  /* 4px from the profile pill, as the pills of one group. */
+  margin: 0 calc(var(--s-1) - var(--s-4)) 0 0;
   padding: 0;
   float: none;
   background: none !important;
   border: 0;
+  border-radius: var(--r-full);
   box-shadow: none;
-  transition: flex-basis var(--slow) var(--ease);
+  transition: background-color var(--fast) var(--ease);
 }
 
-html.cnys body #search.b-search__form.focused {
-  flex-basis: 480px;
-  width: auto;
+html.cnys:not(.cnys-search-open) body #search.b-search__form:hover {
+  background: var(--c-surface-2) !important;
 }
 
+/* Folded: the field is the round button; its text and hint are not drawn. No transition of its own: the
+   site's would slide the field across the screen between the capsule and the window. */
 html.cnys body #wrapper #search .b-search__field {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 40px;
   margin: 0;
-  padding: 0 var(--s-4) 0 42px !important;
+  padding: 0 0 0 40px !important;
   border: 0;
-  border-radius: var(--r-m);
-  background: var(--c-surface-2) !important;
-  color: var(--c-text-1) !important;
+  /* base.css rounds every text field as a control, with !important. */
+  border-radius: var(--r-full) !important;
+  background: transparent !important;
+  color: transparent !important;
   font: var(--t-ui);
   text-overflow: ellipsis;
   box-shadow: none;
   outline: none;
-  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  cursor: pointer;
+  transition: none !important;
 }
 
-html.cnys body #wrapper #search .b-search__field:hover {
-  background: var(--c-surface-3) !important;
-}
-
-html.cnys body #wrapper #search.focused .b-search__field {
-  background: var(--c-surface-2) !important;
-  box-shadow: inset 0 0 0 1px var(--c-text-3);
-}
-
+/* The icon is a picture on the button, not a submit button: a press on it reaches the field. */
 html.cnys body #search .b-search__submit {
   position: absolute;
-  inset: 11px auto auto 12px !important;
+  inset: 11px auto auto 11px !important;
+  z-index: 1;
   width: 18px !important;
   height: 18px !important;
   margin: 0 !important;
   padding: 0;
   border: 0;
   background: currentColor !important;
-  color: var(--c-text-3);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  color: var(--c-text-2);
+  -webkit-mask: var(--cnys-search-icon) center / contain no-repeat;
+  mask: var(--cnys-search-icon) center / contain no-repeat;
   opacity: 1;
-  cursor: pointer;
+  pointer-events: none;
+  transition: color var(--fast) var(--ease);
 }
 
-/* Live results under the field: a title, a line of facts under it, the score on the right. */
+html.cnys body #search:hover .b-search__submit,
+html.cnys.cnys-search-open body #search .b-search__submit {
+  color: var(--c-text-1);
+}
+
+/* ---------- Open ---------- */
+
+/* The dimmed page. It belongs to the form, so a press on it is outside the field and closes the window. */
+html.cnys.cnys-search-open body #search::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--c-scrim);
+  cursor: default;
+  animation: cnys-search-fade-in 160ms var(--ease) both;
+}
+
+html.cnys.cnys-search-open body #wrapper #search .b-search__field {
+  position: fixed;
+  inset: var(--cnys-search-top) auto auto 50%;
+  z-index: 2;
+  width: var(--cnys-search-w);
+  height: var(--cnys-search-h);
+  padding: 0 var(--s-5) 0 52px !important;
+  background: var(--c-surface-2) var(--cnys-search-icon-field) 20px center / 20px 20px no-repeat !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-body);
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 56px -12px rgb(0 0 0 / 0.75);
+  translate: -50% 0;
+  cursor: text;
+  animation: cnys-search-in 200ms var(--ease) both;
+}
+
+/* Live results: a sheet under the field, the width of the window. A title, a line of facts under it,
+   the score on the right. The site shows and hides the sheet itself; each time it comes it rises with
+   the same motion as the field. */
 html.cnys body #search .b-search__live {
-  top: calc(100% + var(--float-gap));
-  left: 0;
-  right: 0;
-  width: auto;
-  min-width: 420px;
+  position: fixed;
+  inset: calc(var(--cnys-search-top) + var(--cnys-search-h) + var(--float-gap)) auto auto 50%;
+  z-index: 2;
+  width: var(--cnys-search-w);
+  min-width: 0;
+  max-height: calc(100vh - var(--cnys-search-top) - var(--cnys-search-h) - var(--float-gap) - var(--s-6));
   margin: 0;
   padding: var(--s-2);
   border: 0;
@@ -559,7 +655,64 @@ html.cnys body #search .b-search__live {
   -webkit-backdrop-filter: var(--float-blur);
   backdrop-filter: var(--float-blur);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
+  translate: -50% 0;
+  overflow: hidden auto;
+  transition: none !important;
+  animation: cnys-search-in 200ms var(--ease) both;
+}
+
+/* Results of a closed window are not drawn: the site drops them 350 ms after the field loses focus. */
+html.cnys:not(.cnys-search-open) body #search .b-search__live {
+  visibility: hidden;
+}
+
+/* ---------- Closing: the window fades where it stands ---------- */
+
+html.cnys.cnys-search-closing body #search::after {
+  animation: cnys-search-fade-out 140ms var(--ease) both;
+}
+
+html.cnys.cnys-search-closing body #wrapper #search .b-search__field,
+html.cnys.cnys-search-closing body #search .b-search__live {
+  animation: cnys-search-out 140ms var(--ease) both;
+}
+
+html.cnys.cnys-search-closing body #search {
+  pointer-events: none;
+}
+
+@keyframes cnys-search-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cnys-search-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cnys-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cnys-search-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body #search::after,
+  html.cnys body #wrapper #search .b-search__field,
+  html.cnys body #search .b-search__live {
+    animation: none !important;
+  }
 }
 
 html.cnys body .b-search__live_section,
@@ -678,12 +831,12 @@ html.cnys body .b-topnav .b-tophead-right > a {
   display: inline-flex !important;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 40px;
   margin: 0;
-  padding: 0 10px;
-  border-radius: var(--r-m);
+  padding: 0 14px;
+  border-radius: var(--r-full);
   font: var(--t-ui) !important;
-  line-height: 36px;
+  line-height: 40px;
   color: var(--c-text-2) !important;
   white-space: nowrap;
   cursor: pointer;
@@ -922,8 +1075,12 @@ html.cnys body .b-topnav .b-tophead-dropdown li a > i {
 }
 
 html.cnys body #wrapper #search .b-search__field::placeholder {
-  color: var(--c-text-3);
+  color: transparent;
   opacity: 1;
+}
+
+html.cnys.cnys-search-open body #wrapper #search .b-search__field::placeholder {
+  color: var(--c-text-3);
 }
 
 /* ---------- Premium account ---------- */

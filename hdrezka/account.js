@@ -289,7 +289,8 @@ function buildHistory(list) {
 
   // The year in view, on the rail.
   function spy() {
-    const line = (parseFloat(getComputedStyle(root).getPropertyValue('--header-h')) || 56) + bar.getBoundingClientRect().height + 24
+    // The bar is sticky: its lower edge is where the cards start to show, with the header or without it.
+    const line = Math.max(bar.getBoundingClientRect().bottom, 0) + 24
     let current = ''
     for (const group of groups) {
       if (group.node.hidden) continue
@@ -319,7 +320,12 @@ function buildHistory(list) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // The first period of the page is the top of the page itself.
     if (group === groups.find(group => !group.node.hidden)) window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
-    else anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    else {
+      // The header leaves on the way down and comes back on the way up; the stop is counted for the
+      // header as it will be when the page gets there.
+      root.classList.toggle('cnys-head-away', anchor(group).getBoundingClientRect().top > 0)
+      anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    }
   })
 
   // ---------- Actions ----------

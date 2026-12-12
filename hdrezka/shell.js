@@ -43,12 +43,67 @@ function finishHeader() {
 
   setupProfile(account)
   setupSearch()
+  run('shell: прокрутка шапки', setupHeadroom)
 
   const current = $$('.b-topnav__item-link', nav).find(link => {
     const href = link.getAttribute('href')
     return href && href !== '/' && location.pathname.startsWith(href)
   })
   current?.classList.add('cnys-current')
+}
+
+// The header goes away on the way down the page and comes back on any move up. It stays while the page
+// is near its top, while the pointer or the keyboard is in it (an open menu), while the pointer is at
+// the top edge of the window, and on a title once it carries the sections of the page (title.js).
+// Small moves are summed until they pass a step, so a trackpad's jitter does not shake the bar.
+// A script that scrolls the page on purpose may set cnys-head-away itself first: the direction of its
+// scroll keeps it.
+function setupHeadroom() {
+  const bar = $('#top-nav')
+  if (!bar) return
+  const step = 8
+  let last = window.scrollY
+  let queued = false
+
+  const set = away => root.classList.toggle('cnys-head-away', away)
+  const held = () =>
+    root.classList.contains('cnys-sections-on') || bar.matches(':hover, :focus-within')
+
+  const update = () => {
+    queued = false
+    const y = window.scrollY
+    const room = bar.offsetHeight * 2
+    if (y < room || held()) {
+      set(false)
+      last = y
+      return
+    }
+    const delta = y - last
+    if (Math.abs(delta) < step) return
+    set(delta > 0)
+    last = y
+  }
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (queued) return
+      queued = true
+      requestAnimationFrame(update)
+    },
+    { passive: true },
+  )
+  document.addEventListener(
+    'pointermove',
+    event => {
+      if (event.clientY <= bar.offsetHeight && root.classList.contains('cnys-head-away')) set(false)
+    },
+    { passive: true },
+  )
+  bar.addEventListener('focusin', () => set(false))
+  new MutationObserver(() => {
+    if (root.classList.contains('cnys-sections-on')) set(false)
+  }).observe(root, { attributes: true, attributeFilter: ['class'] })
 }
 
 // Profile: one round button, the account links live in its menu.
@@ -209,9 +264,31 @@ function setupSearch() {
   field.setAttribute('data-default', '')
   field.placeholder = 'Поиск фильмов и сериалов'
   if (!onResults && field.value === hint) field.value = ''
-  // The wide state of the field (.focused) is left to the site's own handlers: they drop it together with
-  // the list, 350 ms after the field loses focus. Dropping it at once made the form shrink while a result
-  // was being pressed, the list slid from under the pointer and the click was lost.
+  // The search window (shell.css): open while the field has focus. Closing first plays the exit where the
+  // window stands, then the field goes back into the capsule. A press on the results keeps the focus in
+  // the field, so the window is still there when the click lands. A press on the dimmed page, Tab out of
+  // the field or Escape takes the focus away and closes it.
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let closing = 0
+  const open = () => {
+    clearTimeout(closing)
+    root.classList.remove('cnys-search-closing')
+    root.classList.add('cnys-search-open')
+  }
+  const close = () => {
+    if (!root.classList.contains('cnys-search-open') || root.classList.contains('cnys-search-closing')) return
+    const done = () => root.classList.remove('cnys-search-open', 'cnys-search-closing')
+    if (calm.matches) return done()
+    root.classList.add('cnys-search-closing')
+    closing = setTimeout(done, 140)
+  }
+  field.addEventListener('focus', open)
+  field.addEventListener('blur', close)
+  field.addEventListener('keydown', event => {
+    if (event.key === 'Escape') field.blur()
+  })
+  $('#search-results')?.addEventListener('mousedown', event => event.preventDefault())
+  if (document.activeElement === field) open()
 
   // Live results: «Название (Original, сериал, 2016)» → the title and a line of facts under it.
   const results = $('#search-results')

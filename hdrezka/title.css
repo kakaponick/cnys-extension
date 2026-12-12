@@ -48,7 +48,7 @@ html.cnys .cnys-title::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: calc(-1 * var(--s-6) - var(--header-h)) calc(50% - 50vw) 0;
+  inset: calc(-1 * var(--s-6) - var(--header-room)) calc(50% - 50vw) 0;
   background: var(--poster, none) center 20% / cover no-repeat;
   filter: blur(72px) saturate(1.15);
   opacity: 0.32;
@@ -470,7 +470,7 @@ html.cnys body .b-simple_episode__item {
 /* The video is as large as the window allows: its height is the limit. On wide displays that is more than
    the text column, so the video (with the room bar under it) grows out of the column, centred on it. */
 html.cnys body .b-player {
-  --player-w: min(calc(100vw - 2 * var(--gutter) - 16px), calc((100vh - var(--header-h) - 140px) * 16 / 9));
+  --player-w: min(calc(100vw - 2 * var(--gutter) - 16px), calc((100vh - var(--header-room) - 140px) * 16 / 9));
   --player-x: min(0px, calc((100% - var(--player-w)) / 2));
   display: flex;
   flex-direction: column;
@@ -897,6 +897,7 @@ html.cnys .cnys-sections {
   gap: var(--s-1);
   min-width: 0;
   height: var(--header-h);
+  margin: 0 auto;
 }
 
 html.cnys-sections-on .cnys-sections {
@@ -942,11 +943,12 @@ html.cnys .cnys-sections__title {
 
 html.cnys .cnys-sections__link {
   flex: none;
-  height: 36px;
+  height: 40px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--r-m);
+  /* In the header capsule: round like it (tokens.css, --r-full). */
+  border-radius: var(--r-full);
   background: none;
   font: var(--t-ui);
   color: var(--c-text-2);
@@ -971,5 +973,5 @@ html.cnys .cnys-sections__link.is-current {
 
 /* Jumps to a section stop under the header, with a little air. */
 html.cnys-title-page {
-  scroll-padding-top: calc(var(--header-h) + var(--s-3));
+  scroll-padding-top: calc(var(--header-room) + var(--s-3));
 }

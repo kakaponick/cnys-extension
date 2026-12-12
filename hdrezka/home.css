@@ -498,12 +498,14 @@ html.cnys body .b-content__inline_inner_main {
 
 html.cnys body .b-content__inline_sidebar {
   position: sticky;
-  top: calc(var(--header-h) + var(--s-4));
+  top: calc(var(--header-space) + var(--s-4));
   flex: none;
   width: 320px;
   min-width: 0;
-  max-height: calc(100vh - var(--header-h) - 2 * var(--s-4));
+  max-height: calc(100vh - var(--header-room) - 2 * var(--s-4));
   margin: 0;
+  /* Follows the header when it slides away and back. */
+  transition: top var(--slow) var(--ease);
   /* Rows carry their own side padding, so their hover fill has air on both sides. */
   padding: 0 var(--s-2) var(--s-6);
   border-radius: var(--r-l);

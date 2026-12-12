@@ -98,12 +98,20 @@
      the catalogue — home, lists, search — takes the window: early.js marks it with cnys-wide. */
   --page-max: calc(var(--content) + 2 * var(--gutter));
   --header-h: 56px;
+  /* The header floats: a capsule --header-inset under the top of the window. --header-room is what it
+     takes from the window when shown; --header-space is what it takes now — shell.css sets it to 0 while
+     the header is away (hidden on the way down the page). Sticky parts of pages hang under --header-space. */
+  --header-inset: 12px;
+  --header-max: 1240px;
+  --header-room: calc(var(--header-inset) + var(--header-h));
+  --header-space: var(--header-room);
 
   /* Shape. Four radii, each with one job:
      --r-s    marks and rows that sit inside a rounded parent: badges on posters, rows of menus and lists, tags
-     --r-m    controls and posters: buttons, fields, chips, tabs, header links, page numbers, cards
+     --r-m    controls and posters: buttons, fields, chips, tabs, page numbers, cards
      --r-l    surfaces: panels, popovers, dialogs, the player, the room bar, the large poster
-     --r-full icon buttons, avatars, dots, switches */
+     --r-full icon buttons, avatars, dots, switches; the header capsule and everything in it — its links,
+              the search, the profile — so the shapes inside are concentric with the capsule */
   --r-s: 6px;
   --r-m: 10px;
   --r-l: 16px;

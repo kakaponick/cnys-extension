@@ -13,7 +13,7 @@ function watchScrollTop() {
   const zone = TITLE.playerZone()
   if (!zone) return null
 
-  const line = ($('#top-nav')?.getBoundingClientRect().height || 56) + 12
+  const line = (headerRoom() || 56) + 12
   const zoneTop = zone.getBoundingClientRect().top
   const video = ($('#cdnplayer-container') || $('#ownplayer') || zone).getBoundingClientRect()
   const overflow = line + (video.bottom - zoneTop) + 12 - window.innerHeight
@@ -329,7 +329,7 @@ function setupSections() {
   )
 
   const root = document.documentElement
-  const headerHeight = nav.getBoundingClientRect().height || 56
+  const headerHeight = headerRoom() || 56
   let shown = false
   let queued = false
 
