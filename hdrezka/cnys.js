@@ -294,7 +294,8 @@ PlayerjsEvents = (oldPlayerjsEvents => (event, id, time) => {
     log(`Player Event(${event}): ${event}`)
   }
 
-  event === 'exitfullscreen' && playerEl.scrollIntoView({block: 'center'})
+  // Back from full screen: to the top of the watch stage (title.js docks there).
+  event === 'exitfullscreen' && playerEl.scrollIntoView({ block: 'start' })
 })(PlayerjsEvents)
 
 const preloadImage = src => new Promise(resolve => {

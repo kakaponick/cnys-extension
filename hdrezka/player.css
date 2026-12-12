@@ -1,0 +1,684 @@
+/* The player's controls (markup and behaviour: player.js, in the page's world).
+   Playerjs's own controls are hidden; its video, poster and subtitles stay. Everything here is drawn over
+   the picture: white on a dark scrim that rises from the bottom, no boxes behind the buttons, one accent —
+   the part of the film already watched. Sizes follow the player, not the page: the frame is a size
+   container, so the same rules serve the docked stage and full screen. */
+
+html.cnys body #oframecdnplayer {
+  container: cnys-player / size;
+  font-family: var(--font) !important;
+}
+
+/* Playerjs's controls: the boxes player.js marked. They stay in the layout for the player's own sums. */
+html.cnys-pl-on body #oframecdnplayer > [data-cnys-native] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.cnys-pl-on body #oframecdnplayer > [data-cnys-native] * {
+  visibility: hidden !important;
+}
+
+/* ---------- Layer ---------- */
+
+html.cnys body #oframecdnplayer > .cnys-pl {
+  --pad-x: clamp(12px, 2.2cqw, 40px);
+  --pad-b: clamp(8px, 1.4cqh, 24px);
+  --btn: clamp(36px, 3.4cqw, 52px);
+  --icon: clamp(22px, 1.9cqw, 30px);
+  --row-font: 500 clamp(13px, 1.05cqw, 17px) / 1 var(--font);
+  position: absolute !important;
+  inset: 0;
+  z-index: 20;
+  box-sizing: border-box !important;
+  display: block;
+  color: #fff;
+  font: var(--t-ui);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+}
+
+html.cnys body #oframecdnplayer > .cnys-pl *,
+html.cnys body #oframecdnplayer > .cnys-pl *::before,
+html.cnys body #oframecdnplayer > .cnys-pl *::after {
+  box-sizing: border-box;
+}
+
+html.cnys body .cnys-pl button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+html.cnys body .cnys-pl button:focus-visible,
+html.cnys body .cnys-pl [role="slider"]:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The bottom scrim carries the controls; in full screen a second one carries the title. */
+html.cnys body .cnys-pl__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.42) 14%, rgb(0 0 0 / 0) 32%),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0) 18%) top / 100% 100% no-repeat;
+  background-size: 100% 100%, 100% 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease);
+}
+
+html.cnys body .cnys-pl.is-fs .cnys-pl__scrim {
+  background-size: 100% 100%, 100% 100%;
+}
+
+/* Before the first start the poster stands clean. */
+html.cnys body .cnys-pl:not(.is-started) .cnys-pl__scrim {
+  opacity: 0.5;
+}
+
+/* Watching and still: everything but the picture goes, the pointer too. */
+html.cnys body .cnys-pl.is-idle {
+  cursor: none;
+}
+
+html.cnys body .cnys-pl.is-idle .cnys-pl__scrim,
+html.cnys body .cnys-pl.is-idle .cnys-pl__bar,
+html.cnys body .cnys-pl.is-idle .cnys-pl__top {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Title, in full screen ---------- */
+
+html.cnys body .cnys-pl__top {
+  position: absolute;
+  top: var(--pad-x);
+  left: var(--pad-x);
+  right: var(--pad-x);
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease);
+}
+
+html.cnys body .cnys-pl.is-fs .cnys-pl__top {
+  display: flex;
+}
+
+html.cnys body .cnys-pl__title {
+  font: 650 clamp(18px, 1.7cqw, 28px) / 1.2 var(--font);
+  letter-spacing: -0.01em;
+}
+
+html.cnys body .cnys-pl__episode {
+  font: 500 clamp(14px, 1.1cqw, 18px) / 1.3 var(--font);
+  color: rgb(255 255 255 / 0.72);
+}
+
+html.cnys body .cnys-pl__episode:empty {
+  display: none;
+}
+
+/* ---------- Middle: the first play, the loading ring, the sign of the last action ---------- */
+
+html.cnys body .cnys-pl__big {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 7cqw, 96px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: var(--r-full);
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
+  box-shadow: 0 12px 40px -8px rgb(0 0 0 / 0.6);
+  transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__big svg {
+  width: 42%;
+  height: 42%;
+  margin-left: 6%;
+}
+
+html.cnys body .cnys-pl__big:hover {
+  scale: 1.06;
+  background: var(--c-accent-hover) !important;
+}
+
+html.cnys body .cnys-pl__big:active {
+  scale: 0.97;
+}
+
+html.cnys body .cnys-pl.is-started .cnys-pl__big,
+html.cnys body .cnys-pl.is-started .cnys-pl__resume {
+  display: none;
+}
+
+/* Under the big button, when Playerjs has kept a place: where the film goes on from. */
+html.cnys body .cnys-pl__resume {
+  position: absolute;
+  top: calc(50% + clamp(32px, 3.5cqw, 48px) + var(--s-4));
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 14px;
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.62);
+  backdrop-filter: blur(12px);
+  font: var(--row-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html.cnys body .cnys-pl__resume[hidden] {
+  display: none;
+}
+
+html.cnys body .cnys-pl__spin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(40px, 4.4cqw, 64px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 3px solid rgb(255 255 255 / 0.18);
+  border-top-color: #fff;
+  border-radius: var(--r-full);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease);
+}
+
+/* Shown only when the wait lasts: a short seek does not flash a ring. */
+html.cnys body .cnys-pl.is-waiting .cnys-pl__spin {
+  opacity: 1;
+  transition-delay: 350ms;
+  animation: cnys-pl-spin 800ms linear infinite;
+}
+
+html.cnys body .cnys-pl__flash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: clamp(64px, 6cqw, 88px);
+  aspect-ratio: 1;
+  padding: 0 10px;
+  translate: -50% -50%;
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.52);
+  font: 600 clamp(12px, 1cqw, 15px) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.cnys body .cnys-pl__flash svg {
+  width: clamp(26px, 2.4cqw, 36px);
+  height: auto;
+}
+
+html.cnys body .cnys-pl__flash.is-shown {
+  animation: cnys-pl-flash 700ms var(--ease) both;
+}
+
+/* ---------- Bar ---------- */
+
+html.cnys body .cnys-pl__bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0 var(--pad-x) var(--pad-b);
+  transition: opacity 320ms var(--ease);
+}
+
+/* Track: thin at rest, thicker under the pointer, a knob where the film is. The hit area is taller than
+   the line, so it is easy to catch. */
+html.cnys body .cnys-pl__track {
+  position: relative;
+  height: 24px;
+  margin: 0 0 2px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+html.cnys body .cnys-pl__rail {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 4px;
+  translate: 0 -50%;
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.24);
+  overflow: hidden;
+  transition: height 160ms var(--ease);
+}
+
+html.cnys body .cnys-pl__rail > i {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+html.cnys body .cnys-pl__buffered {
+  background: rgb(255 255 255 / 0.32);
+}
+
+/* Under the pointer: the stretch up to where a click would land, lighter than what is loaded. */
+html.cnys body .cnys-pl__hovered {
+  background: rgb(255 255 255 / 0.3);
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+
+html.cnys body .cnys-pl__track:hover .cnys-pl__hovered {
+  opacity: 1;
+}
+
+html.cnys body .cnys-pl__played {
+  background: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__knob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  border-radius: var(--r-full);
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  scale: 0;
+  pointer-events: none;
+  transition: scale 160ms var(--ease);
+}
+
+html.cnys body .cnys-pl__track:hover .cnys-pl__rail,
+html.cnys body .cnys-pl.is-dragging .cnys-pl__rail,
+html.cnys body .cnys-pl__track:focus-visible .cnys-pl__rail {
+  height: 6px;
+}
+
+html.cnys body .cnys-pl__track:hover .cnys-pl__knob,
+html.cnys body .cnys-pl.is-dragging .cnys-pl__knob,
+html.cnys body .cnys-pl__track:focus-visible .cnys-pl__knob {
+  scale: 1;
+}
+
+/* The time under the pointer, above the track. */
+html.cnys body .cnys-pl__tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  padding: 5px 8px;
+  translate: -50% 0;
+  border-radius: var(--r-s);
+  background: rgb(0 0 0 / 0.78);
+  font: 600 13px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease);
+}
+
+html.cnys body .cnys-pl__track:hover .cnys-pl__tip,
+html.cnys body .cnys-pl.is-dragging .cnys-pl__tip {
+  opacity: 1;
+}
+
+html.cnys body .cnys-pl__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+html.cnys body .cnys-pl__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Buttons: an icon in a round target, a soft disc under the pointer — the shape of the header's controls. */
+html.cnys body .cnys-pl__btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--btn);
+  height: var(--btn);
+  border-radius: var(--r-full);
+  color: rgb(255 255 255 / 0.92);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__btn[hidden] {
+  display: none;
+}
+
+html.cnys body .cnys-pl__btn svg {
+  width: var(--icon);
+  height: var(--icon);
+}
+
+html.cnys body .cnys-pl__btn:hover,
+html.cnys body .cnys-pl__gear[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+/* The gear turns a little as its menu opens. */
+html.cnys body .cnys-pl__gear svg {
+  transition: rotate var(--slow) var(--ease);
+}
+
+html.cnys body .cnys-pl__gear[aria-expanded="true"] svg {
+  rotate: 60deg;
+}
+
+/* Subtitles on: a short straight bar under the icon, as a switch that is on. A bar, not an inset
+   shadow — on a round button that one bends into an arc. */
+html.cnys body .cnys-pl__cc {
+  position: relative;
+}
+
+html.cnys body .cnys-pl__cc::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  width: 40%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--c-accent);
+  translate: -50% 0;
+  scale: 0 1;
+  transition: scale var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl.has-cc-on .cnys-pl__cc {
+  color: #fff;
+}
+
+html.cnys body .cnys-pl.has-cc-on .cnys-pl__cc::after {
+  scale: 1 1;
+}
+
+/* Volume: the level slides out beside the speaker under the pointer or the keyboard. */
+html.cnys body .cnys-pl__volume {
+  display: flex;
+  align-items: center;
+}
+
+html.cnys body .cnys-pl__level {
+  --level: 100%;
+  width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+  transition: width 200ms var(--ease), opacity 200ms var(--ease), margin 200ms var(--ease);
+}
+
+html.cnys body .cnys-pl__volume:hover .cnys-pl__level,
+html.cnys body .cnys-pl__volume:focus-within .cnys-pl__level {
+  width: clamp(64px, 6cqw, 96px);
+  margin: 0 var(--s-2) 0 2px;
+  opacity: 1;
+}
+
+html.cnys body .cnys-pl__level::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--r-full);
+  background: linear-gradient(to right, #fff var(--level), rgb(255 255 255 / 0.28) var(--level));
+}
+
+html.cnys body .cnys-pl__level::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: var(--r-full);
+  background: #fff;
+  appearance: none;
+}
+
+html.cnys body .cnys-pl__level::-moz-range-track {
+  height: 4px;
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.28);
+}
+
+html.cnys body .cnys-pl__level::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--r-full);
+  background: #fff;
+}
+
+html.cnys body .cnys-pl__level::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: #fff;
+}
+
+html.cnys body .cnys-pl__level:focus-visible {
+  outline: none;
+}
+
+html.cnys body .cnys-pl__level:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.4);
+}
+
+html.cnys body .cnys-pl__time {
+  margin: 0 0 0 var(--s-2);
+  font: var(--row-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.cnys body .cnys-pl__sep,
+html.cnys body .cnys-pl__total {
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* ---------- Settings ---------- */
+
+html.cnys body .cnys-pl__menu {
+  position: absolute;
+  right: var(--pad-x);
+  bottom: calc(var(--pad-b) + var(--btn) + 32px);
+  z-index: 2;
+  width: 272px;
+  max-height: calc(100% - var(--btn) - 64px);
+  padding: var(--s-2);
+  border-radius: var(--r-l);
+  background: rgb(22 24 27 / 0.86);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+  animation: cnys-pl-menu 180ms var(--ease);
+}
+
+html.cnys body .cnys-pl__menu[hidden] {
+  display: none;
+}
+
+html.cnys body .cnys-pl__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  border-radius: var(--r-s);
+  color: rgb(255 255 255 / 0.92);
+  font: 500 14px / 1 var(--font);
+  text-align: left;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__item:hover,
+html.cnys body .cnys-pl__item:focus-visible {
+  background: rgb(255 255 255 / 0.1);
+  outline: none;
+}
+
+html.cnys body .cnys-pl__item > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.cnys body .cnys-pl__value {
+  color: rgb(255 255 255 / 0.55);
+  white-space: nowrap;
+}
+
+html.cnys body .cnys-pl__item svg {
+  flex: none;
+  color: rgb(255 255 255 / 0.55);
+}
+
+html.cnys body .cnys-pl__head {
+  margin: 0 0 var(--s-1);
+  padding-left: var(--s-1);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+  border-radius: var(--r-s) var(--r-s) 0 0;
+  font-weight: 600;
+}
+
+html.cnys body .cnys-pl__head > span:first-child {
+  flex: none;
+}
+
+html.cnys body .cnys-pl__option[aria-checked="true"] {
+  color: #fff;
+  font-weight: 600;
+}
+
+html.cnys body .cnys-pl__option[aria-checked="true"] svg {
+  color: var(--c-accent);
+}
+
+/* ---------- Subtitles ----------
+   Playerjs's own box, restyled: white type with a soft shadow, no dark box over the picture, a size that
+   follows the player. It rises above the bar while the bar is shown. */
+html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] {
+  bottom: calc(var(--pad-b, 12px) + 88px) !important;
+  padding: 0 12% !important;
+  font-size: clamp(16px, 2.3cqw, 44px) !important;
+  transition: bottom 320ms var(--ease);
+}
+
+html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl.is-idle) > [data-cnys-subs] {
+  bottom: 7% !important;
+}
+
+html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] * {
+  padding: 0 0.15em !important;
+  background: none !important;
+  font-family: var(--font) !important;
+  font-weight: 600 !important;
+  line-height: 1.32 !important;
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.95),
+    0 1px 3px rgb(0 0 0 / 0.9),
+    0 2px 10px rgb(0 0 0 / 0.6) !important;
+}
+
+/* ---------- Ambient light (player.js) ----------
+   The frame, blurred, lies under the player in the same cell, wider than the player by its blur. */
+html.cnys body .b-player > #cdnplayer-container > #cdnplayer {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+}
+
+html.cnys body .b-player > #cdnplayer-container > .cnys-ambient {
+  grid-area: 1 / 1;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+  scale: 1.04 1.1;
+  filter: blur(64px) saturate(1.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.6s var(--ease);
+}
+
+html.cnys body .b-player > #cdnplayer-container > .cnys-ambient.is-lit {
+  opacity: 0.5;
+}
+
+@keyframes cnys-pl-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes cnys-pl-flash {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  18% {
+    opacity: 1;
+    scale: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.08;
+  }
+}
+
+@keyframes cnys-pl-menu {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body .cnys-pl *,
+  html.cnys body .cnys-pl__menu {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+
+  html.cnys body .cnys-pl.is-waiting .cnys-pl__spin {
+    animation: cnys-pl-spin 1.6s linear infinite !important;
+  }
+}

@@ -1,0 +1,760 @@
+// The player's controls. Runs in the page's own world (injected by content.js after cnys.js): it drives the
+// site's player through its API, window.CDNPlayer.api, so every action goes through Playerjs and reaches a
+// room the way a press on the player's own buttons did.
+// Playerjs draws its controls as absolutely placed boxes that it measures and moves in script; they are
+// hidden (player.css) and a control layer of our own lies over the video instead:
+//   the bar at the bottom — a progress track over the whole width, under it play, volume and time on the
+//   left, next episode, subtitles, settings and full screen on the right;
+//   a big play button before the first start, a ring while the video loads, a short sign in the middle
+//   for what a key or a click just did, the title in full screen.
+// The bar goes away after a while of watching without moving the pointer, and the pointer with it.
+// Around the player the page takes the light of the picture (the ambient light, below).
+;(() => {
+  const root = document.documentElement
+  const api = (...args) => {
+    try {
+      return window.CDNPlayer?.api(...args)
+    } catch {
+      return undefined
+    }
+  }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+  const svg = (body, size = 24) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+  const ICONS = {
+    play: svg('<path d="M7.5 4.8v14.4a.8.8 0 0 0 1.22.68l11.5-7.2a.8.8 0 0 0 0-1.36L8.72 4.12a.8.8 0 0 0-1.22.68Z" fill="currentColor" stroke="none"/>'),
+    pause: svg('<rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/>'),
+    volume: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    volumeLow: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6"/>'),
+    muted: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor" stroke="none"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
+    next: svg('<path d="M5.5 5.6v12.8a.7.7 0 0 0 1.08.58l9.3-6.4a.7.7 0 0 0 0-1.16l-9.3-6.4a.7.7 0 0 0-1.08.58Z" fill="currentColor" stroke="none"/><path d="M19 5v14" stroke-width="2.2"/>'),
+    subtitles: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12.5h3M13 12.5h4M7 15.5h6M15.5 15.5H17"/>'),
+    settings: svg('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.5-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.5 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.5 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.5-2-1.5Z"/>'),
+    expand: svg('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>'),
+    collapse: svg('<path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20"/>'),
+    back: svg('<path d="M15 5.5 8.5 12l6.5 6.5"/>', 20),
+    more: svg('<path d="M9.5 5.5 16 12l-6.5 6.5"/>', 18),
+    check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18),
+    rewind: svg('<path d="M11 6.5 4.5 12l6.5 5.5v-11ZM20 6.5 13.5 12l6.5 5.5v-11Z" fill="currentColor" stroke="none"/>'),
+    forward: svg('<path d="M13 6.5 19.5 12 13 17.5v-11ZM4 6.5 10.5 12 4 17.5v-11Z" fill="currentColor" stroke="none"/>'),
+  }
+
+  const clock = seconds => {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0))
+    const h = Math.floor(total / 3600)
+    const m = Math.floor((total % 3600) / 60)
+    const s = String(total % 60).padStart(2, '0')
+    return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+  }
+  // «1 час 2 минуты 5 секунд» for a screen reader.
+  const spoken = seconds => {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0))
+    const parts = []
+    const h = Math.floor(total / 3600)
+    const m = Math.floor((total % 3600) / 60)
+    if (h) parts.push(`${h} ч`)
+    if (m || h) parts.push(`${m} мин`)
+    parts.push(`${total % 60} с`)
+    return parts.join(' ')
+  }
+  const speedLabel = value => (Number(value) === 1 ? 'Обычная' : `${String(value).replace('.', ',')}×`)
+
+  // Playerjs draws each control as a box with the same inline signature; its subtitles and notices are
+  // boxes of their own and stay. Boxes the player adds later (an advertisement, a notice) are left alone.
+  const isNative = node =>
+    node.tagName === 'PJSDIV' &&
+    !node.querySelector('video') &&
+    node.id !== 'player_poster' &&
+    !/text-align:\s*center/.test(node.getAttribute('style') || '') &&
+    !/rgb\(225, 226, 137\)|color:\s*rgb\(34, 34, 34\)/.test(node.getAttribute('style') || '') &&
+    (!!node.querySelector('svg, #cdnplayer_settings, #cdnplayer_playlist') ||
+      /font-size:\s*14px|height:\s*40px/.test(node.getAttribute('style') || ''))
+  // The subtitles: a centred box standing on the bottom edge. The video's own box is centred too, so the
+  // video and the bottom edge tell them apart.
+  const isSubtitles = node =>
+    node.tagName === 'PJSDIV' &&
+    !node.querySelector('video') &&
+    /text-align:\s*center/.test(node.getAttribute('style') || '') &&
+    /bottom:/.test(node.getAttribute('style') || '')
+
+  function build(frame) {
+    if (frame.querySelector(':scope > .cnys-pl')) return
+    const video = () => frame.querySelector('video')
+
+    for (const node of frame.children) {
+      if (isNative(node)) node.dataset.cnysNative = ''
+      else if (isSubtitles(node)) node.dataset.cnysSubs = ''
+    }
+
+    const el = document.createElement('div')
+    el.className = 'cnys-pl'
+    el.innerHTML = `
+      <div class="cnys-pl__scrim" aria-hidden="true"></div>
+      <div class="cnys-pl__top"><b class="cnys-pl__title"></b><span class="cnys-pl__episode"></span></div>
+      <button class="cnys-pl__big" type="button" aria-label="Смотреть">${ICONS.play}</button>
+      <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
+      <div class="cnys-pl__spin" aria-hidden="true"></div>
+      <div class="cnys-pl__flash" aria-hidden="true"></div>
+      <div class="cnys-pl__bar">
+        <div class="cnys-pl__track" role="slider" tabindex="0" aria-label="Перемотка" aria-valuemin="0">
+          <div class="cnys-pl__rail"><i class="cnys-pl__buffered"></i><i class="cnys-pl__hovered"></i><i class="cnys-pl__played"></i></div>
+          <i class="cnys-pl__knob"></i>
+          <span class="cnys-pl__tip"></span>
+        </div>
+        <div class="cnys-pl__row">
+          <div class="cnys-pl__group">
+            <button class="cnys-pl__btn cnys-pl__play" type="button" aria-label="Смотреть">${ICONS.play}</button>
+            <div class="cnys-pl__volume">
+              <button class="cnys-pl__btn cnys-pl__mute" type="button" aria-label="Выключить звук">${ICONS.volume}</button>
+              <input class="cnys-pl__level" type="range" min="0" max="1" step="0.05" aria-label="Громкость">
+            </div>
+            <span class="cnys-pl__time"><span class="cnys-pl__now">0:00</span><span class="cnys-pl__sep"> / </span><span class="cnys-pl__total">0:00</span></span>
+          </div>
+          <div class="cnys-pl__group">
+            <button class="cnys-pl__btn cnys-pl__next" type="button" hidden>${ICONS.next}</button>
+            <button class="cnys-pl__btn cnys-pl__cc" type="button" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
+            <button class="cnys-pl__btn cnys-pl__gear" type="button" aria-label="Настройки" aria-haspopup="true" aria-expanded="false">${ICONS.settings}</button>
+            <button class="cnys-pl__btn cnys-pl__full" type="button" aria-label="На весь экран">${ICONS.expand}</button>
+          </div>
+        </div>
+      </div>
+      <div class="cnys-pl__menu" role="menu" hidden></div>
+    `
+    frame.append(el)
+
+    const $ = selector => el.querySelector(selector)
+    const ui = {
+      big: $('.cnys-pl__big'),
+      resume: $('.cnys-pl__resume'),
+      flash: $('.cnys-pl__flash'),
+      track: $('.cnys-pl__track'),
+      played: $('.cnys-pl__played'),
+      buffered: $('.cnys-pl__buffered'),
+      hovered: $('.cnys-pl__hovered'),
+      knob: $('.cnys-pl__knob'),
+      tip: $('.cnys-pl__tip'),
+      play: $('.cnys-pl__play'),
+      mute: $('.cnys-pl__mute'),
+      level: $('.cnys-pl__level'),
+      now: $('.cnys-pl__now'),
+      total: $('.cnys-pl__total'),
+      next: $('.cnys-pl__next'),
+      cc: $('.cnys-pl__cc'),
+      gear: $('.cnys-pl__gear'),
+      full: $('.cnys-pl__full'),
+      menu: $('.cnys-pl__menu'),
+      title: $('.cnys-pl__title'),
+      episode: $('.cnys-pl__episode'),
+    }
+
+    // ---------- State ----------
+    const duration = () => Number(api('duration')) || video()?.duration || 0
+    const current = () => {
+      const v = video()
+      return v && v.readyState > 0 ? v.currentTime : Number(api('time')) || 0
+    }
+    const playing = () => {
+      const v = video()
+      return v ? !v.paused && !v.ended : api('playing') === true
+    }
+    const fullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement) === frame
+    let dragging = null
+    let menuOpen = false
+
+    const set = (name, on) => el.classList.toggle(name, !!on)
+
+    const paintTime = time => {
+      const total = duration()
+      const part = total ? Math.min(1, Math.max(0, time / total)) : 0
+      ui.played.style.transform = `scaleX(${part})`
+      ui.knob.style.left = `${part * 100}%`
+      ui.now.textContent = clock(time)
+      ui.total.textContent = clock(total)
+      ui.track.setAttribute('aria-valuemax', String(Math.round(total)))
+      ui.track.setAttribute('aria-valuenow', String(Math.round(time)))
+      ui.track.setAttribute('aria-valuetext', `${spoken(time)} из ${spoken(total)}`)
+    }
+    const paintBuffer = () => {
+      const v = video()
+      const total = duration()
+      if (!v || !total) return
+      const time = v.currentTime
+      let end = 0
+      for (let i = 0; i < v.buffered.length; i++) {
+        if (v.buffered.start(i) <= time + 1) end = Math.max(end, v.buffered.end(i))
+      }
+      ui.buffered.style.transform = `scaleX(${Math.min(1, end / total)})`
+    }
+    // Started once the video has played on this page. Before that the big button stays, and when Playerjs
+    // has brought back a saved place it says where the film goes on from.
+    let started = false
+    const paintPlay = () => {
+      const on = playing()
+      started = started || on || api('started') === true
+      set('is-playing', on)
+      set('is-started', started)
+      const from = started ? 0 : current()
+      ui.resume.hidden = from < 5
+      ui.resume.textContent = from < 5 ? '' : `Продолжить с ${clock(from)}`
+      ui.big.setAttribute('aria-label', from < 5 ? 'Смотреть' : `Продолжить с ${clock(from)}`)
+      ui.play.innerHTML = on ? ICONS.pause : ICONS.play
+      ui.play.setAttribute('aria-label', on ? 'Пауза' : 'Смотреть')
+      if (!on) wake()
+    }
+    const paintVolume = () => {
+      const v = video()
+      const muted = v ? v.muted : api('muted') === true
+      const level = v ? v.volume : Number(api('volume')) || 0
+      const silent = muted || level === 0
+      ui.mute.innerHTML = silent ? ICONS.muted : level < 0.5 ? ICONS.volumeLow : ICONS.volume
+      ui.mute.setAttribute('aria-label', silent ? 'Включить звук' : 'Выключить звук')
+      ui.level.value = String(silent ? 0 : level)
+      ui.level.style.setProperty('--level', `${(silent ? 0 : level) * 100}%`)
+    }
+    const paintFull = () => {
+      const on = fullscreen()
+      set('is-fs', on)
+      ui.full.innerHTML = on ? ICONS.collapse : ICONS.expand
+      ui.full.setAttribute('aria-label', on ? 'Выйти из полноэкранного режима' : 'На весь экран')
+    }
+
+    // What is on: for the title in full screen and the next-episode button.
+    const activeEpisode = () => document.querySelector('.b-simple_episode__item.active')
+    const paintTitle = () => {
+      ui.title.textContent = document.querySelector('.b-post__title h1')?.textContent.trim() || ''
+      const season = document.querySelector('.b-simple_season__item.active')
+      const seasons = document.querySelectorAll('.b-simple_season__item').length
+      const episode = activeEpisode()
+      const parts = []
+      if (season && seasons > 1) parts.push(`${season.dataset.tab_id} сезон`)
+      if (episode) parts.push(`${episode.dataset.episode_id} серия`)
+      ui.episode.textContent = parts.join(', ')
+      const next = episode?.nextElementSibling
+      ui.next.hidden = !next
+      if (next) ui.next.setAttribute('aria-label', `Следующая серия: ${next.dataset.episode_id}`)
+      paintSubtitles()
+    }
+    const subtitleList = () => {
+      const list = api('subtitles')
+      return Array.isArray(list) ? list.filter(Boolean) : []
+    }
+    let lastSubtitle = ''
+    const subtitleOn = () => {
+      const value = api('subtitle')
+      return !!value && subtitleList().includes(value)
+    }
+    const paintSubtitles = () => {
+      const list = subtitleList()
+      ui.cc.hidden = !list.length
+      const on = subtitleOn()
+      if (on) lastSubtitle = api('subtitle')
+      set('has-cc-on', on)
+      ui.cc.setAttribute('aria-pressed', String(on))
+    }
+
+    // ---------- Showing and hiding the controls ----------
+    let idleTimer = 0
+    // Chrome sends a pointer move when the page changes under a still pointer (the bar fading, for one):
+    // only a move to another place wakes the controls.
+    let lastX = -1
+    let lastY = -1
+    const moved = event => {
+      if (event.clientX === lastX && event.clientY === lastY) return
+      lastX = event.clientX
+      lastY = event.clientY
+      wake()
+    }
+    const wake = () => {
+      set('is-idle', false)
+      clearTimeout(idleTimer)
+      if (playing() && !menuOpen && !dragging) idleTimer = setTimeout(() => set('is-idle', true), 2600)
+    }
+    el.addEventListener('pointermove', moved)
+    el.addEventListener('pointerdown', wake)
+    el.addEventListener('focusin', wake)
+    el.addEventListener('pointerleave', () => {
+      clearTimeout(idleTimer)
+      if (playing() && !menuOpen && !dragging) idleTimer = setTimeout(() => set('is-idle', true), 700)
+    })
+
+    // ---------- Feedback in the middle ----------
+    let flashTimer = 0
+    const flash = (icon, label = '') => {
+      ui.flash.innerHTML = `${icon}${label ? `<span>${label}</span>` : ''}`
+      ui.flash.classList.remove('is-shown')
+      void ui.flash.offsetWidth
+      ui.flash.classList.add('is-shown')
+      clearTimeout(flashTimer)
+      flashTimer = setTimeout(() => ui.flash.classList.remove('is-shown'), 700)
+    }
+
+    // ---------- Actions ----------
+    const toggle = () => {
+      if (playing()) api('pause')
+      else api('play')
+    }
+    const seekTo = time => {
+      const total = duration()
+      const target = Math.max(0, Math.min(total ? total - 0.5 : time, time))
+      api('seek', target)
+      paintTime(target)
+    }
+    const seekBy = delta => {
+      seekTo(current() + delta)
+      flash(delta < 0 ? ICONS.rewind : ICONS.forward, `${delta < 0 ? '−' : '+'}${Math.abs(delta)} с`)
+    }
+    const setVolume = level => {
+      const value = Math.round(Math.max(0, Math.min(1, level)) * 100) / 100
+      api('volume', value)
+      if (value > 0 && video()?.muted) api('unmute')
+      paintVolume()
+      return value
+    }
+    const toggleMute = () => {
+      const v = video()
+      const muted = v ? v.muted || v.volume === 0 : api('muted') === true
+      if (muted) {
+        api('unmute')
+        if (v && v.volume === 0) api('volume', 0.5)
+      } else api('mute')
+      paintVolume()
+      return !muted
+    }
+    const toggleFull = () => {
+      if (fullscreen()) api('exitfullscreen')
+      else api('fullscreen')
+    }
+    // Returns what is on after the press: a language, or '' for none.
+    const toggleSubtitles = () => {
+      const list = subtitleList()
+      if (!list.length) return ''
+      let now = ''
+      if (subtitleOn()) api('subtitle', -1)
+      else {
+        now = list.includes(lastSubtitle) ? lastSubtitle : list.find(name => /рус/i.test(name)) || list[0]
+        api('subtitle', list.indexOf(now))
+      }
+      setTimeout(paintSubtitles, 150)
+      return now
+    }
+    // The neighbouring episode: pressed as the viewer would press it, then played once the site switched.
+    const nextEpisode = () => {
+      const next = activeEpisode()?.nextElementSibling
+      if (!next) return
+      next.click()
+      const started = Date.now()
+      const wait = setInterval(() => {
+        const done = next.classList.contains('active')
+        if (!done && Date.now() - started < 8000) return
+        clearInterval(wait)
+        if (done) api('play')
+      }, 120)
+    }
+
+    ui.big.addEventListener('click', () => api('play'))
+    ui.play.addEventListener('click', toggle)
+    ui.mute.addEventListener('click', toggleMute)
+    ui.level.addEventListener('input', () => setVolume(Number(ui.level.value)))
+    ui.full.addEventListener('click', toggleFull)
+    ui.cc.addEventListener('click', toggleSubtitles)
+    ui.next.addEventListener('click', nextEpisode)
+
+    // The picture: a click plays or pauses, a double click opens full screen (the two clicks of it cancel out).
+    el.addEventListener('click', event => {
+      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
+      if (menuOpen) return closeMenu()
+      toggle()
+      flash(playing() ? ICONS.pause : ICONS.play)
+    })
+    el.addEventListener('dblclick', event => {
+      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
+      toggleFull()
+    })
+
+    // ---------- Track ----------
+    const ratioAt = clientX => {
+      const box = ui.track.getBoundingClientRect()
+      return Math.min(1, Math.max(0, (clientX - box.left) / box.width))
+    }
+    const showTip = clientX => {
+      const ratio = ratioAt(clientX)
+      ui.tip.textContent = clock(ratio * duration())
+      const box = ui.track.getBoundingClientRect()
+      const half = ui.tip.offsetWidth / 2
+      ui.tip.style.left = `${Math.min(box.width - half, Math.max(half, ratio * box.width))}px`
+      ui.hovered.style.transform = `scaleX(${ratio})`
+    }
+    ui.track.addEventListener('pointermove', event => showTip(event.clientX))
+    ui.track.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      ui.track.setPointerCapture(event.pointerId)
+      dragging = { id: event.pointerId }
+      set('is-dragging', true)
+      paintTime(ratioAt(event.clientX) * duration())
+      showTip(event.clientX)
+    })
+    ui.track.addEventListener('pointermove', event => {
+      if (!dragging || dragging.id !== event.pointerId) return
+      paintTime(ratioAt(event.clientX) * duration())
+    })
+    const endDrag = event => {
+      if (!dragging || dragging.id !== event.pointerId) return
+      dragging = null
+      set('is-dragging', false)
+      seekTo(ratioAt(event.clientX) * duration())
+      wake()
+    }
+    ui.track.addEventListener('pointerup', endDrag)
+    ui.track.addEventListener('pointercancel', event => {
+      dragging = null
+      set('is-dragging', false)
+    })
+
+    // ---------- Settings: a list of three, each opening its values ----------
+    const qualityList = () => (Array.isArray(api('qualities')) ? api('qualities') : [])
+    const speedList = () => (Array.isArray(api('speeds')) ? api('speeds') : [])
+    const sections = () => {
+      const out = []
+      const qualities = qualityList()
+      if (qualities.length > 1)
+        out.push({ key: 'quality', name: 'Качество', value: api('quality'), options: qualities.map((q, i) => ({ label: q, value: i, on: q === api('quality') })).reverse() })
+      const speeds = speedList()
+      if (speeds.length > 1)
+        out.push({ key: 'speed', name: 'Скорость', value: speedLabel(api('speed')), options: speeds.map((s, i) => ({ label: speedLabel(s), value: i, on: Number(s) === Number(api('speed')) })) })
+      const subtitles = subtitleList()
+      if (subtitles.length)
+        out.push({
+          key: 'subtitle',
+          name: 'Субтитры',
+          value: subtitleOn() ? api('subtitle') : 'Выключены',
+          options: [{ label: 'Выключены', value: -1, on: !subtitleOn() }, ...subtitles.map((s, i) => ({ label: s, value: i, on: subtitleOn() && api('subtitle') === s }))],
+        })
+      return out
+    }
+    const choose = (key, value) => {
+      // Playerjs takes the index in the list for all three: a speed of 1 given as a number is the second
+      // speed of the list, not the normal one.
+      api(key, value)
+      setTimeout(() => {
+        paintSubtitles()
+        if (menuOpen) renderMenu()
+      }, 150)
+    }
+    let menuPage = ''
+    const renderMenu = () => {
+      const list = sections()
+      const page = list.find(section => section.key === menuPage)
+      if (!page) {
+        ui.menu.innerHTML = list
+          .map(
+            section =>
+              `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${section.value}</span>${ICONS.more}</button>`,
+          )
+          .join('')
+      } else {
+        ui.menu.innerHTML =
+          `<button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>${page.name}</span></button>` +
+          page.options
+            .map(
+              option =>
+                `<button class="cnys-pl__item cnys-pl__option" type="button" role="menuitemradio" aria-checked="${option.on}" data-key="${page.key}" data-value="${option.value}"><span>${option.label}</span>${option.on ? ICONS.check : ''}</button>`,
+            )
+            .join('')
+      }
+    }
+    const openMenu = () => {
+      menuOpen = true
+      menuPage = ''
+      renderMenu()
+      ui.menu.hidden = false
+      set('is-menu', true)
+      ui.gear.setAttribute('aria-expanded', 'true')
+      wake()
+      ui.menu.querySelector('button')?.focus({ preventScroll: true })
+    }
+    const closeMenu = () => {
+      menuOpen = false
+      ui.menu.hidden = true
+      set('is-menu', false)
+      ui.gear.setAttribute('aria-expanded', 'false')
+      wake()
+    }
+    ui.gear.addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()))
+    ui.menu.addEventListener('click', event => {
+      const item = event.target.closest('button')
+      if (!item) return
+      if (item.dataset.open) menuPage = item.dataset.open
+      else if (item.dataset.back !== undefined) menuPage = ''
+      else if (item.dataset.key) {
+        choose(item.dataset.key, Number(item.dataset.value))
+        menuPage = ''
+      }
+      renderMenu()
+      ui.menu.querySelector(item.dataset.open ? '[aria-checked="true"], .cnys-pl__option' : 'button')?.focus({ preventScroll: true })
+    })
+    document.addEventListener('pointerdown', event => {
+      if (menuOpen && !event.target.closest('.cnys-pl__menu, .cnys-pl__gear')) closeMenu()
+    })
+
+    // ---------- Keys ----------
+    // Taken while the player is what the viewer looks at: in full screen, on the docked stage (title.js),
+    // under the pointer, or with the focus inside it. Plain keys only: Ctrl + arrows (episodes) and
+    // Alt + Enter (full screen) stay with cnys.js. Fields, the deck and the room keep their own keys.
+    const engaged = () =>
+      fullscreen() || root.classList.contains('cnys-stage-on') || el.matches(':hover') || el.contains(document.activeElement)
+    // Playerjs acts on some keys as they come up (F leaves full screen a second time and throws), so a key
+    // taken on the way down is taken on the way up too.
+    const taken = new Set()
+    window.addEventListener(
+      'keyup',
+      event => {
+        if (!taken.delete(event.code)) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      true,
+    )
+    window.addEventListener(
+      'keydown',
+      event => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged()) return
+        const target = event.target
+        if (target.closest?.('input:not(.cnys-pl__level), textarea, select, [contenteditable="true"], [contenteditable=""], .cnys-deck, .cnys-room, .cnys-pick')) return
+        if (target.closest?.('.cnys-pl__menu')) {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            closeMenu()
+            ui.gear.focus()
+          }
+          return
+        }
+        const onControl = target.closest?.('button, a, [role="button"]')
+        const run = action => {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          taken.add(event.code)
+          action()
+          wake()
+        }
+        switch (event.code) {
+          case 'Space':
+            if (onControl) return
+            return run(() => {
+              toggle()
+              flash(playing() ? ICONS.pause : ICONS.play)
+            })
+          case 'KeyK':
+            return run(() => {
+              toggle()
+              flash(playing() ? ICONS.pause : ICONS.play)
+            })
+          case 'ArrowLeft':
+          case 'KeyJ':
+            if (target.classList?.contains('cnys-pl__level')) return
+            return run(() => seekBy(-10))
+          case 'ArrowRight':
+          case 'KeyL':
+            if (target.classList?.contains('cnys-pl__level')) return
+            return run(() => seekBy(10))
+          case 'ArrowUp':
+          case 'ArrowDown':
+            return run(() => {
+              const v = video()
+              const base = v && !v.muted ? v.volume : 0
+              const value = setVolume(base + (event.code === 'ArrowUp' ? 0.1 : -0.1))
+              flash(value === 0 ? ICONS.muted : value < 0.5 ? ICONS.volumeLow : ICONS.volume, `${Math.round(value * 100)}%`)
+            })
+          case 'KeyM':
+            return run(() => {
+              const on = toggleMute()
+              flash(on ? ICONS.muted : ICONS.volume)
+            })
+          case 'KeyF':
+            return run(toggleFull)
+          case 'KeyC':
+            if (ui.cc.hidden) return
+            return run(() => {
+              const now = toggleSubtitles()
+              flash(ICONS.subtitles, now || 'Выкл.')
+            })
+          case 'Escape':
+            if (menuOpen) return run(closeMenu)
+            return
+        }
+      },
+      true,
+    )
+
+    // ---------- Following the video ----------
+    let loop = 0
+    const tick = () => {
+      loop = 0
+      if (!dragging) paintTime(current())
+      if (playing()) loop = requestAnimationFrame(tick)
+    }
+    const startTick = () => {
+      if (!loop) loop = requestAnimationFrame(tick)
+    }
+    const bind = v => {
+      if (!v || v.dataset.cnysBound) return
+      v.dataset.cnysBound = ''
+      v.addEventListener('play', () => {
+        paintPlay()
+        startTick()
+        wake()
+      })
+      v.addEventListener('playing', () => {
+        set('is-waiting', false)
+        paintPlay()
+        startTick()
+      })
+      v.addEventListener('pause', paintPlay)
+      v.addEventListener('ended', paintPlay)
+      v.addEventListener('waiting', () => set('is-waiting', !v.paused))
+      v.addEventListener('seeking', () => set('is-waiting', !v.paused))
+      v.addEventListener('seeked', () => {
+        set('is-waiting', false)
+        if (!dragging) paintTime(v.currentTime)
+        if (!started) paintPlay()
+      })
+      v.addEventListener('canplay', () => set('is-waiting', false))
+      v.addEventListener('timeupdate', () => {
+        if (!playing() && !dragging) paintTime(v.currentTime)
+      })
+      v.addEventListener('progress', paintBuffer)
+      v.addEventListener('durationchange', () => paintTime(current()))
+      v.addEventListener('loadedmetadata', () => {
+        paintTime(current())
+        paintTitle()
+        paintPlay()
+      })
+      v.addEventListener('volumechange', paintVolume)
+      v.addEventListener('ratechange', () => menuOpen && renderMenu())
+    }
+    bind(video())
+    document.addEventListener('fullscreenchange', () => {
+      paintFull()
+      wake()
+    })
+
+    // Playerjs adds boxes as it goes (an advertisement, the subtitles of a new track): sort them out.
+    new MutationObserver(records => {
+      for (const record of records)
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue
+          if (isSubtitles(node)) node.dataset.cnysSubs = ''
+          if (node.querySelector?.('video') || node.tagName === 'VIDEO') bind(video())
+        }
+    }).observe(frame, { childList: true, subtree: false })
+    // The site moves .active between episodes and voice-overs as it switches them.
+    const lists = document.querySelector('#player')
+    if (lists) {
+      let queued = false
+      new MutationObserver(() => {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+          queued = false
+          paintTitle()
+        })
+      }).observe(lists, { subtree: true, attributes: true, attributeFilter: ['class'] })
+    }
+
+    paintTime(current())
+    paintBuffer()
+    paintPlay()
+    paintVolume()
+    paintFull()
+    paintTitle()
+    if (playing()) startTick()
+    ambient(frame, video, playing)
+  }
+
+  // ---------- Ambient light ----------
+  // The page around the player takes the light of the picture, as a wall takes the light of a screen in
+  // a dark room: a small copy of the current frame, blurred far beyond its edges, lies under the player.
+  // It is drawn a few times a second while the video plays and the player is on the screen; on pause it
+  // keeps the last frame. Before the first frame it shows the poster. A cross-origin video still draws:
+  // the canvas only cannot be read back, and nothing reads it.
+  function ambient(frame, video, playing) {
+    const holder = frame.closest('#cdnplayer-container')
+    if (!holder || holder.querySelector(':scope > .cnys-ambient')) return
+    const canvas = document.createElement('canvas')
+    canvas.className = 'cnys-ambient'
+    canvas.width = 48
+    canvas.height = 27
+    canvas.setAttribute('aria-hidden', 'true')
+    holder.prepend(canvas)
+    const context = canvas.getContext('2d', { alpha: false })
+    if (!context) return
+
+    const draw = source => {
+      try {
+        context.drawImage(source, 0, 0, canvas.width, canvas.height)
+        canvas.classList.add('is-lit')
+      } catch {}
+    }
+    const poster = document.querySelector('#player_poster')
+    const url = poster && getComputedStyle(poster).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
+    if (url) {
+      const image = new Image()
+      image.onload = () => {
+        if (!canvas.classList.contains('has-frame')) draw(image)
+      }
+      image.src = url
+    }
+
+    let seen = true
+    new IntersectionObserver(entries => {
+      seen = entries.some(entry => entry.isIntersecting)
+      if (seen) run()
+    }).observe(holder)
+
+    let handle = 0
+    let last = 0
+    const frameOf = () => {
+      const v = video()
+      if (v && v.readyState >= 2) {
+        draw(v)
+        canvas.classList.add('has-frame')
+      }
+    }
+    const step = now => {
+      handle = 0
+      if (!playing() || !seen || document.hidden) return
+      if (now - last > 140) {
+        last = now
+        frameOf()
+      }
+      handle = requestAnimationFrame(step)
+    }
+    const run = () => {
+      if (calm.matches) return frameOf()
+      if (!handle) handle = requestAnimationFrame(step)
+    }
+    const v = video()
+    v?.addEventListener('play', run)
+    v?.addEventListener('pause', frameOf)
+    v?.addEventListener('seeked', frameOf)
+    v?.addEventListener('loadeddata', frameOf)
+    document.addEventListener('visibilitychange', () => !document.hidden && run())
+    if (playing()) run()
+  }
+
+  // Playerjs builds its frame when the page loads; the layer waits for it.
+  const start = () => {
+    const frame = document.querySelector('#oframecdnplayer')
+    if (!frame || !window.CDNPlayer || !frame.querySelector('video')) return false
+    build(frame)
+    root.classList.add('cnys-pl-on')
+    return true
+  }
+  if (!start()) {
+    const holder = document.querySelector('#cdnplayer') || document.body
+    const observer = new MutationObserver(() => start() && observer.disconnect())
+    observer.observe(holder, { childList: true, subtree: true })
+    setTimeout(() => observer.disconnect(), 20000)
+  }
+})()

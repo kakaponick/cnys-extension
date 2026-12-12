@@ -4,14 +4,14 @@
 // Title page with Playerjs
 if ($('#oframecdnplayer')) {
   run('player scripts', initCnysScripts)
-  run('player styles', fixPlayerStyles)
 }
 
 run('controls', fixMovieControls)
 run('year navigation', initYearNavigation)
 
 function initCnysScripts() {
-  const scripts = ['socket.io.min.js', 'hdrezka/cnys.js']
+  // cnys.js: rooms; player.js: the player's controls (player.css).
+  const scripts = ['socket.io.min.js', 'hdrezka/cnys.js', 'hdrezka/player.js']
 
   scripts.forEach(script => {
     const s = document.createElement('script')
@@ -19,40 +19,6 @@ function initCnysScripts() {
     s.async = false
     document.head.appendChild(s)
   })
-}
-
-function fixPlayerStyles() {
-  const pjs = document.querySelectorAll('pjsdiv')
-  pjs.forEach(el => {
-    const {backgroundColor, color, opacity, fontFamily, width, height, transform } = el.style
-    const isMiddlePlayBg = backgroundColor == 'rgb(29, 174, 236)' && width == '42px'
-    const isControlsBg = backgroundColor == 'rgb(23, 35, 34)' && height == '36px'
-
-    // controls bg/middle play bg
-    if (isMiddlePlayBg || isControlsBg) {
-      el.style.backgroundColor = 'var(--player-bg)'
-      el.style.borderRadius = '8px'
-    }
-
-    backgroundColor == 'rgb(23, 35, 34)' && opacity === '0.3' && el.classList.add('player-track-border')
-    backgroundColor == 'rgb(0, 173, 239)' && height == '9px' && el.classList.add('player-track-current')
-    backgroundColor == 'rgb(102, 102, 102)' && el.classList.add('player-track-buffered')
-    width == '20px' && height == '20px' && transform == 'scale(0)' && el.classList.add('player-track-point')
-    width == '160px' && height == '90px' && el.nextElementSibling?.classList.add('player-track-preview-time')
-
-    // video duration text
-    if (color == 'rgb(255, 255, 255)' && fontFamily == 'Verdana') { el.style.color = 'var(--player-color)' }
-
-    // bottom play button bg/icons
-    if (width == '20px' && height == '20px' && transform == 'scale(1.6)') { el.setAttribute('class', 'play-pause-btn') }
-    if (backgroundColor == 'rgb(23, 35, 34)' && width == '40px') { el.setAttribute('class', 'play-pause-bg') }
-  })
-
-  const subtitles = document.querySelector('#cdnplayer_control_cc')
-  const settings = subtitles?.nextSibling
-  settings?.setAttribute?.('id', 'cdnplayer_control_settings')
-  const fullscreen = settings?.nextSibling?.nextSibling
-  fullscreen?.setAttribute?.('id', 'cdnplayer_control_fullscreen')
 }
 
 // Keeps the season and the episode when the voice-over changes (the site resets them),
