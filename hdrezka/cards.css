@@ -96,10 +96,15 @@ html.cnys body .b-content__inline_item.active .b-content__inline_item-cover {
 }
 
 /* Bottom shade on hover keeps the status and the rating readable on bright posters. */
+/* The site draws a hairline frame on the poster with this same pseudo-element (an inset shadow and its
+   own radius); left in place it outlines the shade as a box across the lower part of the poster. */
 html.cnys body .b-content__inline_item-cover > a::after {
   content: "";
   position: absolute;
   inset: 40% 0 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   background: linear-gradient(to top, rgb(13 14 16 / 0.9), rgb(13 14 16 / 0));
   opacity: 0;
   transition: opacity var(--slow) var(--ease);
