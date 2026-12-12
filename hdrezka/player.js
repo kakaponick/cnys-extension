@@ -42,6 +42,33 @@
     if (localStorage.getItem(AMBIENT_KEY) === 'off') root.classList.add(AMBIENT_OFF)
   } catch {}
 
+  // The viewer's choices for the controls themselves, set in the player's settings and kept like the
+  // light's switch. A choice equal to the default is not stored.
+  const SEEK_KEY = 'cnys-seek'
+  const SEEK_STEPS = [5, 10, 15, 30] // s for ← → and J L
+  const SEEK_DEFAULT = 10
+  const PAGE_SEEK = 60 // s for PageUp and PageDown on the track
+  const HIDE_KEY = 'cnys-hide'
+  const HIDE_DELAYS = [2, 3, 5] // s of watching with a still pointer before the bar goes
+  const HIDE_DEFAULT = 3
+  const LEAVE_HIDE = 700 // ms after the pointer leaves the player
+  const pref = (key, list, fallback) => {
+    try {
+      const value = Number(localStorage.getItem(key))
+      return list.includes(value) ? value : fallback
+    } catch {
+      return fallback
+    }
+  }
+  const setPref = (key, value, fallback) => {
+    try {
+      if (value === fallback) localStorage.removeItem(key)
+      else localStorage.setItem(key, String(value))
+    } catch {}
+  }
+  const seekStep = () => pref(SEEK_KEY, SEEK_STEPS, SEEK_DEFAULT)
+  const hideDelay = () => pref(HIDE_KEY, HIDE_DELAYS, HIDE_DEFAULT)
+
   const svg = (body, size = 24) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
   const ICONS = {
@@ -322,12 +349,12 @@
     }
     const wake = () => {
       set('is-idle', false)
-      rest(2600)
+      rest(hideDelay() * 1000)
     }
     el.addEventListener('pointermove', moved)
     el.addEventListener('pointerdown', wake)
     el.addEventListener('focusin', wake)
-    el.addEventListener('pointerleave', () => rest(700))
+    el.addEventListener('pointerleave', () => rest(LEAVE_HIDE))
 
     // What a press found before anything answered it (the document closes the menu and the sheets on the
     // way down, the bar wakes): a press that only closes them, or only brings back the hidden bar, does
@@ -577,7 +604,8 @@
       set('is-dragging', false)
     })
 
-    // ---------- Settings: a list of three, each opening its values ----------
+    // ---------- Settings: the light's switch, then lists that open their values ----------
+    // Quality, speed and subtitles are the player's (Playerjs); the seek step and the bar's delay are ours.
     const qualityList = () => (Array.isArray(api('qualities')) ? api('qualities') : [])
     const speedList = () => (Array.isArray(api('speeds')) ? api('speeds') : [])
     const sections = () => {
@@ -596,9 +624,18 @@
           value: subtitleOn() ? api('subtitle') : 'Выключены',
           options: [{ label: 'Выключены', value: -1, on: !subtitleOn() }, ...subtitles.map((s, i) => ({ label: s, value: i, on: subtitleOn() && api('subtitle') === s }))],
         })
+      const step = seekStep()
+      out.push({ key: 'seek', name: 'Шаг перемотки', value: `${step} с`, options: SEEK_STEPS.map(s => ({ label: `${s} с`, value: s, on: s === step })) })
+      const delay = hideDelay()
+      out.push({ key: 'hide', name: 'Скрывать панель', value: `через ${delay} с`, options: HIDE_DELAYS.map(s => ({ label: `через ${s} с`, value: s, on: s === delay })) })
       return out
     }
+    const OWN = { seek: [SEEK_KEY, SEEK_DEFAULT], hide: [HIDE_KEY, HIDE_DEFAULT] }
     const choose = (key, value) => {
+      if (OWN[key]) {
+        setPref(OWN[key][0], value, OWN[key][1])
+        return
+      }
       // Playerjs takes the index in the list for all three: a speed of 1 given as a number is the second
       // speed of the list, not the normal one.
       api(key, value)
@@ -755,16 +792,16 @@
             return run(() => {
               if (event.code === 'Home') seekTo(0)
               else if (event.code === 'End') seekTo(duration())
-              else seekBy(event.code === 'PageUp' ? 60 : -60)
+              else seekBy(event.code === 'PageUp' ? PAGE_SEEK : -PAGE_SEEK)
             })
           case 'ArrowLeft':
           case 'KeyJ':
             if (target.classList?.contains('cnys-pl__level')) return
-            return run(() => seekBy(-10))
+            return run(() => seekBy(-seekStep()))
           case 'ArrowRight':
           case 'KeyL':
             if (target.classList?.contains('cnys-pl__level')) return
-            return run(() => seekBy(10))
+            return run(() => seekBy(seekStep()))
           case 'ArrowUp':
           case 'ArrowDown':
             return run(() => {
