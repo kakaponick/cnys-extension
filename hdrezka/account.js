@@ -1,11 +1,16 @@
 // Signed-in pages: watch history (/continue), favourites.
 
 // Watch history (/continue). The site sends the whole history — every title ever opened, newest first —
-// as one table. Here it becomes a timeline: cards grouped by period, three views by what is left to
-// watch, a filter by kind, a search, and a rail of years to jump across seven years of entries.
+// as one table. Here it becomes a diary: one band that stays on top (search, the three views, the kind,
+// the month in view, which also jumps to any other), a shelf of what is waiting to be finished, and rows
+// grouped by month, each with its day in a column of its own.
 const HISTORY_MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
 const HISTORY_DAYS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const HISTORY_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const HISTORY_WEEK = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 const HISTORY_KINDS = { films: 'Фильмы', series: 'Сериалы', cartoons: 'Мультфильмы', animation: 'Аниме', show: 'Шоу' }
+const HISTORY_KIND = { films: 'Фильм', series: 'Сериал', cartoons: 'Мультфильм', animation: 'Аниме', show: 'Шоу' }
+const HISTORY_SHELF = 12
 
 run('history page', () => {
   const list = $('#videosaves-list')
@@ -37,7 +42,7 @@ function historyGroup(date) {
   const year = String(date.getFullYear())
   if (days === 0) return { key: 'today', label: 'Сегодня', year }
   if (days === 1) return { key: 'yesterday', label: 'Вчера', year }
-  return { key: `${year}-${date.getMonth()}`, label: `${HISTORY_MONTHS[date.getMonth()]} ${year}`, year }
+  return { key: `${year}-${date.getMonth()}`, label: `${HISTORY_MONTHS[date.getMonth()]} ${year}`, year, month: date.getMonth() }
 }
 
 function buildHistory(list) {
@@ -59,7 +64,7 @@ function buildHistory(list) {
       body: `id=${encodeURIComponent(id)}`,
     }).then(response => response.json())
 
-  // ---------- Cards ----------
+  // ---------- Rows ----------
   const thisYear = new Date().getFullYear()
   const items = rows.map(row => {
     const link = $('.td.title > a', row)
@@ -74,20 +79,25 @@ function buildHistory(list) {
     const item = {
       row,
       path,
+      date,
       id: $('.delete', row)?.dataset.id || $('.view', row)?.dataset.id || '',
       kind: path.split('/')[1],
+      title: text(link),
       season: parts ? parts[1] : '',
       episode: parts ? parts[2] : '',
+      meta: parts ? `${parts[1]} сезон, ${parts[2]} серия${parts[3] ? ` · ${parts[3]}` : ''}` : where,
+      voice: parts ? parts[3] || '' : where,
       // «смотреть ещё 19 серий в 2 сезоне» is the user's own voice-over; «доступна 5 серия от …» is another one.
       state: !more ? 'done' : more.classList.contains('own') ? 'next' : 'fresh',
       watched: row.classList.contains('watched-row'),
       group: historyGroup(date),
       search: `${text(link)} ${text($('.td.title small', row))}`.toLowerCase(),
+      cover: link.dataset.cover_url || '',
+      part: 0,
     }
 
-    // The card opens the title where the viewer left it: the site's «continue» address when it has one.
-    const target = item.state === 'next' ? more.getAttribute('href') : href
-    const cover = link.dataset.cover_url
+    // The row opens the title where the viewer left it: the site's «continue» address when it has one.
+    item.target = item.state === 'next' ? more.getAttribute('href') : href
     const note = text($('.td.title small', row))
       .replace(/^\(|\)$/g, '')
       .replace(/,\s*проект завершен/i, '')
@@ -95,103 +105,233 @@ function buildHistory(list) {
       .replace(/(\d)-(\d)/, '$1–$2')
 
     link.className = 'cnys-hist__title'
-    link.setAttribute('href', target)
+    link.setAttribute('href', item.target)
     if (more) {
       more.className = `cnys-hist__next${item.state === 'fresh' ? ' is-fresh' : ''}`
       const phrase = text(more).replace(/^смотреть\s+/i, '')
-      more.textContent = phrase.charAt(0).toUpperCase() + phrase.slice(1)
+      item.next = phrase.charAt(0).toUpperCase() + phrase.slice(1)
+      more.textContent = item.next
     }
 
-    const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, html: icon })
+    const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, 'aria-label': title, html: icon })
     item.seen = button('seen', '', ICON.check)
-    // Under the name of a month the card says the day; «сегодня» and «вчера» are said by the period
-    // itself and show on the card only when the periods are folded (a sparse view), as does the year.
-    const day = item.group.key.includes('-')
-    const when = date
-      ? h('span', {
-          class: `cnys-hist__when${day ? '' : ' cnys-hist__when--day'}`,
-          text: day ? `${date.getDate()} ${HISTORY_DAYS[date.getMonth()]}` : item.group.label.toLowerCase(),
-          dataset: day && date.getFullYear() !== thisYear ? { year: ` ${date.getFullYear()}` } : {},
-        })
-      : null
-    item.foot = h('div', { class: 'cnys-hist__foot' }, [more || null, when])
-    item.poster = h('a', { class: 'cnys-hist__poster', href: target, tabindex: '-1' }, cover ? [h('img', { src: cover, alt: '', loading: 'lazy' })] : [])
+
+    // The day, in a column of its own. Under a month: the number and the day of the week, on the first row
+    // of the day only. In a sparse view the months fold, and every row says its date in full.
+    const dated = item.group.month != null
+    item.day = h('div', { class: 'cnys-hist__day', 'aria-hidden': 'true' }, [
+      dated ? h('b', { text: date.getDate() }) : null,
+      dated ? h('small', { class: 'cnys-hist__wd', text: HISTORY_WEEK[date.getDay()] }) : null,
+      h('small', {
+        class: 'cnys-hist__mon',
+        text: dated
+          ? `${HISTORY_DAYS[date.getMonth()]}${date.getFullYear() !== thisYear ? ` ${date.getFullYear()}` : ''}`
+          : item.group.label.toLowerCase(),
+      }),
+    ])
+    item.status = h('div', { class: 'cnys-hist__status' }, [more || null])
+    item.poster = h('a', { class: 'cnys-hist__poster', href: item.target, tabindex: '-1', 'aria-hidden': 'true' }, item.cover ? [h('img', { src: item.cover, alt: '', loading: 'lazy' })] : [])
 
     row.replaceChildren(
+      item.day,
       item.poster,
+      // Columns on a wide window: the title, the episode and the voice-over, what is next.
       h('div', { class: 'cnys-hist__body' }, [
-        h('div', { class: 'cnys-hist__head' }, [link, note ? h('span', { class: 'cnys-hist__year', text: note }) : null]),
-        h('span', { class: 'cnys-hist__meta', text: parts ? `${parts[1]} сезон, ${parts[2]} серия${parts[3] ? ` · ${parts[3]}` : ''}` : where }),
-        item.foot,
+        h('div', { class: 'cnys-hist__head' }, [
+          link,
+          h('span', { class: 'cnys-hist__sub', text: [note, HISTORY_KIND[item.kind]].filter(Boolean).join(' · ') }),
+        ]),
+        h('div', { class: 'cnys-hist__meta' }, [
+          parts ? h('span', { text: `${parts[1]} сезон, ${parts[2]} серия` }) : null,
+          item.voice ? h('small', { text: item.voice }) : null,
+        ]),
+        item.status,
       ]),
       h('div', { class: 'cnys-hist__actions' }, [item.seen, button('drop', 'Удалить из истории', ICON.close)]),
     )
 
     row.addEventListener('click', event => {
-      if (event.target.closest('a, button')) return
-      location.href = target
+      if (event.target.closest('a, button, .cnys-hist__ask')) return
+      location.href = item.target
     })
     return item
   })
 
   const showSeen = item => {
     item.row.classList.toggle('watched-row', item.watched)
-    item.seen.title = item.watched
+    const title = item.watched
       ? 'Вернуть в непросмотренные: уведомления о новых сериях включатся'
       : 'Отметить просмотренным: уведомления о новых сериях отключатся'
+    item.seen.title = title
+    item.seen.setAttribute('aria-label', title)
   }
   items.forEach(showSeen)
 
-  // ---------- Periods ----------
+  // ---------- Months ----------
   const groups = []
   let last = null
   for (const item of items) {
     if (!last || last.key !== item.group.key) {
       const count = h('small')
-      const node = h('h2', { class: 'cnys-hist__group', dataset: { year: item.group.year } }, [h('span', { text: item.group.label }), count])
+      const node = h('h2', { class: 'cnys-hist__group' }, [h('span', { text: item.group.label }), count])
       item.row.before(node)
-      last = { key: item.group.key, year: item.group.year, node, count, items: [] }
+      last = { ...item.group, node, count, items: [] }
       groups.push(last)
     }
     last.items.push(item)
   }
 
-  // ---------- Bar: search, views, kinds ----------
+  // ---------- Band: search, views, kind, month ----------
   let state = 'all'
   let kind = ''
   let query = ''
 
-  const search = h('input', { class: 'cnys-field cnys-hist__search', type: 'search', placeholder: 'Найти в истории' })
-  const chip = (group, key, label) =>
-    h('button', { class: 'cnys-chip', type: 'button', dataset: { [group]: key } }, [h('span', { text: label }), h('small')])
-  const views = h('div', { class: 'cnys-hist__views' }, [
-    chip('state', 'all', 'Всё'),
-    chip('state', 'next', 'Досмотреть'),
-    chip('state', 'fresh', 'Новые серии'),
+  const search = h('input', { class: 'cnys-field cnys-hist__search', type: 'search', placeholder: 'Найти в истории', 'aria-label': 'Найти в истории' })
+  const chip = key => label =>
+    h('button', { class: 'cnys-chip', type: 'button', dataset: { state: key } }, [h('span', { text: label }), h('small')])
+  const views = h('div', { class: 'cnys-hist__views', role: 'group', 'aria-label': 'Что показать' }, [
+    chip('all')('Всё'),
+    chip('next')('Досмотреть'),
+    chip('fresh')('Новые серии'),
   ])
-  const present = new Set(items.map(item => item.kind))
-  const kinds = h(
-    'div',
-    { class: 'cnys-hist__kinds' },
-    Object.entries(HISTORY_KINDS).filter(([key]) => present.has(key)).map(([key, label]) => chip('kind', key, label)),
+
+  // A menu under a control of the band: one open at a time; a click outside or Escape closes it.
+  const pickers = []
+  const picker = (name, fill) => {
+    const label = h('span', { class: 'cnys-hist__pick-label' })
+    const button = h('button', { class: `cnys-hist__pick cnys-hist__pick--${name}`, type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [
+      label,
+      h('span', { class: 'cnys-hist__chev', html: ICON.down }),
+    ])
+    const sheet = h('div', { class: `cnys-hist__sheet cnys-hist__sheet--${name}`, hidden: '' })
+    const wrap = h('div', { class: 'cnys-hist__picker' }, [button, sheet])
+    const self = { wrap, label, button, sheet }
+    self.close = focus => {
+      if (sheet.hidden) return
+      sheet.hidden = true
+      button.setAttribute('aria-expanded', 'false')
+      if (focus) button.focus()
+    }
+    self.open = () => {
+      pickers.forEach(other => other.close())
+      sheet.replaceChildren(...fill())
+      sheet.hidden = false
+      button.setAttribute('aria-expanded', 'true')
+      ;(sheet.querySelector('[aria-checked="true"], .is-current') || sheet.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true })
+    }
+    button.addEventListener('click', () => (sheet.hidden ? self.open() : self.close()))
+    wrap.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || sheet.hidden) return
+      event.stopPropagation()
+      self.close(true)
+    })
+    pickers.push(self)
+    return self
+  }
+  document.addEventListener('pointerdown', event => pickers.forEach(each => !each.wrap.contains(event.target) && each.close()))
+
+  const present = Object.entries(HISTORY_KINDS).filter(([key]) => items.some(item => item.kind === key))
+  const kinds = picker('kind', () =>
+    [['', 'Все типы'], ...present].map(([key, label]) => {
+      const count = items.filter(item => matches(item, { state, kind: key, query })).length
+      return h('button', { class: 'cnys-hist__option', type: 'button', role: 'menuitemradio', 'aria-checked': String(key === kind), disabled: count ? null : '', dataset: { kind: key } }, [
+        h('span', { text: label }),
+        h('small', { text: count }),
+        h('span', { class: 'cnys-hist__tick', html: ICON.check }),
+      ])
+    }),
   )
-  const bar = h('div', { class: 'cnys-hist__bar' }, [search, views, kinds])
+  kinds.sheet.addEventListener('click', event => {
+    const option = event.target.closest('[data-kind]')
+    if (!option) return
+    kind = option.dataset.kind
+    kinds.close(true)
+    apply()
+  })
+
+  // The month in view, and a calendar of all the others: a line a year, a cell a month.
+  let current = null
+  const months = picker('month', () => {
+    const shown = groups.filter(group => !group.node.hidden)
+    const cell = (group, label) =>
+      h('button', {
+        class: `cnys-hist__cell${group === current ? ' is-current' : ''}`,
+        type: 'button',
+        disabled: group ? null : '',
+        title: group ? `${group.label}: ${group.count.textContent}` : null,
+        dataset: group ? { key: group.key } : {},
+        text: label,
+      })
+    const near = shown.filter(group => group.month == null && group.key !== 'none')
+    const years = [...new Set(shown.map(group => group.year).filter(Boolean))]
+    return [
+      near.length ? h('div', { class: 'cnys-hist__near' }, near.map(group => cell(group, group.label))) : null,
+      ...years.map(year =>
+        h('div', { class: 'cnys-hist__cal' }, [
+          h('span', { class: 'cnys-hist__cal-year', text: year }),
+          ...HISTORY_SHORT.map((label, month) => cell(shown.find(group => group.year === year && group.month === month), label)),
+        ]),
+      ),
+    ].filter(Boolean)
+  })
+  months.sheet.addEventListener('click', event => {
+    const key = event.target.closest('[data-key]')?.dataset.key
+    const group = key && groups.find(group => group.key === key)
+    if (!group) return
+    months.close()
+    jump(group)
+  })
+
+  const bar = h('div', { class: 'cnys-hist__bar', 'data-cnys-band': '' }, [search, views, kinds.wrap, months.wrap])
 
   const reset = h('button', { class: 'cnys-btn cnys-btn--ghost', type: 'button', text: 'Сбросить поиск и фильтры' })
   const empty = h('div', { class: 'cnys-hist__empty', hidden: '' }, [h('p', { text: 'Под эти условия ничего не подходит.' }), reset])
 
-  // ---------- Years ----------
-  const years = [...new Set(groups.map(group => group.year).filter(Boolean))]
-  const rail = h(
-    'nav',
-    { class: 'cnys-hist__years', hidden: years.length > 1 ? null : '' },
-    years.map(year => h('button', { type: 'button', dataset: { year }, text: year })),
-  )
+  // ---------- Shelf: what is waiting to be finished ----------
+  // Built when the extension's own records are read: they carry the place inside a film or an episode.
+  const shelfTrack = h('div', { class: 'cnys-row__track cnys-hist__track' })
+  const shelfAll = h('button', { class: 'cnys-row__more cnys-hist__all', type: 'button' })
+  const step = direction => () => shelfTrack.scrollBy({ left: direction * shelfTrack.clientWidth * 0.85, behavior: 'smooth' })
+  const shelf = h('section', { class: 'cnys-hist__shelf', hidden: '' }, [
+    h('div', { class: 'cnys-row__head' }, [
+      h('h2', { class: 'cnys-row-title', text: 'Продолжить' }),
+      shelfAll,
+      h('div', { class: 'cnys-row__arrows' }, [
+        h('button', { class: 'cnys-arrow', type: 'button', title: 'Назад', 'aria-label': 'Назад', html: ICON.left, onclick: step(-1) }),
+        h('button', { class: 'cnys-arrow', type: 'button', title: 'Вперёд', 'aria-label': 'Вперёд', html: ICON.right, onclick: step(1) }),
+      ]),
+    ]),
+    shelfTrack,
+  ])
+  shelfAll.addEventListener('click', () => {
+    state = 'next'
+    apply()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  })
+  const waiting = item => !item.gone && !item.watched && (item.state !== 'done' || (item.part > 0.02 && item.part < 0.95))
+  const tile = item =>
+    h('a', { class: 'cnys-hist__tile', href: item.target }, [
+      h('span', { class: 'cnys-hist__cover' }, [
+        item.cover ? h('img', { src: item.cover, alt: '', loading: 'lazy' }) : null,
+        item.state === 'fresh' ? h('span', { class: 'cnys-hist__badge', text: 'Новая серия' }) : null,
+        h('span', { class: 'cnys-hist__play', html: ICON.play }),
+        item.part ? h('span', { class: 'cnys-hist__progress' }, [h('i', { style: `width: ${Math.round(item.part * 100)}%` })]) : null,
+      ]),
+      h('span', { class: 'cnys-hist__tile-title', text: item.title }),
+      h('span', {
+        class: 'cnys-hist__tile-info',
+        text: item.left || (item.state === 'fresh' ? item.next : item.season ? `${item.season} сезон, ${item.episode} серия` : item.meta),
+      }),
+    ])
+  const paintShelf = () => {
+    const ready = items.filter(waiting)
+    shelfTrack.replaceChildren(...ready.slice(0, HISTORY_SHELF).map(tile))
+    shelfAll.textContent = 'Показать все'
+    shelfAll.hidden = ready.length <= HISTORY_SHELF
+  }
 
-  const main = h('div', { class: 'cnys-hist__main' })
-  const layout = h('div', { class: 'cnys-hist__layout' }, [main, rail])
-  list.before(bar, layout)
-  main.append(list, empty)
+  list.before(bar, shelf)
+  list.after(empty)
 
   // Going back from a title returns to the same view at the same place; a new visit starts from the top.
   const KEY = 'cnys-history-view'
@@ -200,7 +340,7 @@ function buildHistory(list) {
     const saved = performance.getEntriesByType('navigation')[0]?.type !== 'navigate' && JSON.parse(sessionStorage.getItem(KEY) || 'null')
     if (saved) {
       if (['all', 'next', 'fresh'].includes(saved.state)) state = saved.state
-      if (present.has(saved.kind)) kind = saved.kind
+      if (present.some(([key]) => key === saved.kind)) kind = saved.kind
       query = search.value = typeof saved.query === 'string' ? saved.query : ''
       restore = +saved.y || 0
     }
@@ -211,21 +351,30 @@ function buildHistory(list) {
     } catch {}
   })
 
-  const matches = (item, by) =>
-    !item.gone &&
-    (by.state === 'all' || (item.state === by.state && !item.watched)) &&
-    (!by.kind || item.kind === by.kind) &&
-    (!by.query || item.search.includes(by.query))
+  function matches(item, by) {
+    return (
+      !item.gone &&
+      (by.state === 'all' || (item.state === by.state && !item.watched)) &&
+      (!by.kind || item.kind === by.kind) &&
+      (!by.query || item.search.includes(by.query))
+    )
+  }
 
-  const apply = () => {
+  function apply() {
     let total = 0
     let filled = 0
     for (const group of groups) {
       let visible = 0
+      let day = null
       for (const item of group.items) {
         const show = matches(item, { state, kind, query })
         item.row.hidden = !show
-        if (show) visible++
+        if (!show) continue
+        visible++
+        // The day is said once, on its first row in view.
+        const key = item.date?.getTime() ?? 0
+        item.row.classList.toggle('is-day', key !== day)
+        day = key
       }
       group.node.hidden = !visible
       group.count.textContent = visible
@@ -233,32 +382,34 @@ function buildHistory(list) {
       if (visible) filled++
     }
     empty.hidden = total > 0
-    rail.hidden = years.length < 2 || !total
-    // A sparse view — a card or two to a month — reads better as one list: the periods fold, and each
-    // card carries its own date.
+    // A sparse view — a row or two to a month — reads better as one list: the months fold, and each row
+    // says its own date.
     root.classList.toggle('cnys-history-flat', total < filled * 3)
 
-    // A number on a chip is what the chip would show with the other conditions kept.
-    for (const node of $$('.cnys-chip', bar)) {
-      const by = node.dataset.state ? { state: node.dataset.state, kind, query } : { state, kind: node.dataset.kind, query }
-      const count = items.filter(item => matches(item, by)).length
+    // A number on a view is what the view would show with the kind and the search kept.
+    for (const node of $$('.cnys-chip', views)) {
+      const count = items.filter(item => matches(item, { state: node.dataset.state, kind, query })).length
       $('small', node).textContent = count
-      node.classList.toggle('is-active', node.dataset.state ? node.dataset.state === state : node.dataset.kind === kind)
+      node.classList.toggle('is-active', node.dataset.state === state)
+      node.setAttribute('aria-pressed', String(node.dataset.state === state))
       node.classList.toggle('is-empty', !count)
     }
-    for (const node of $$('button', rail)) node.disabled = !groups.some(group => group.year === node.dataset.year && !group.node.hidden)
+    kinds.label.textContent = kind ? HISTORY_KINDS[kind] : 'Все типы'
+    kinds.button.classList.toggle('is-set', !!kind)
+    months.wrap.hidden = !total
+    // The shelf is the head of the whole history; a filter or a search asks for the list.
+    shelf.hidden = state !== 'all' || !!kind || !!query || !shelfTrack.childElementCount
     spy()
   }
 
-  bar.addEventListener('click', event => {
-    const node = event.target.closest('.cnys-chip')
-    if (!node) return
-    if (node.dataset.state) state = node.dataset.state
-    else kind = kind === node.dataset.kind ? '' : node.dataset.kind
-    apply()
-  })
   search.addEventListener('input', () => {
     query = search.value.trim().toLowerCase()
+    apply()
+  })
+  views.addEventListener('click', event => {
+    const node = event.target.closest('.cnys-chip')
+    if (!node) return
+    state = node.dataset.state
     apply()
   })
   reset.addEventListener('click', () => {
@@ -278,63 +429,61 @@ function buildHistory(list) {
     }
   })
 
-  // The bar stays under the header; the name of the period stays under the bar.
+  // The rows start under the band: its height, for the stops of a jump.
   const fit = () => root.style.setProperty('--hist-bar-h', `${Math.round(bar.getBoundingClientRect().height)}px`)
   new ResizeObserver(fit).observe(bar)
   fit()
 
-  // Where a period starts on the page: its heading, or its first card when the periods are folded.
+  // Where a month starts on the page: its heading, or its first row when the months are folded.
   const anchor = group =>
     root.classList.contains('cnys-history-flat') ? group.items.find(item => !item.row.hidden)?.row || group.node : group.node
 
-  // The year in view, on the rail.
+  // The month in view, named on the band.
   function spy() {
-    // The bar is sticky: its lower edge is where the cards start to show, with the header or without it.
+    // Stuck under the header, the band paints up to the top edge of the window; before that the page's
+    // heading stands above it.
+    bar.classList.toggle('is-stuck', window.scrollY > 0 && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1)
     const line = Math.max(bar.getBoundingClientRect().bottom, 0) + 24
-    let current = ''
+    current = null
     for (const group of groups) {
       if (group.node.hidden) continue
-      if (!current) current = group.year
-      if (anchor(group).getBoundingClientRect().top <= line) current = group.year
+      if (!current) current = group
+      if (anchor(group).getBoundingClientRect().top <= line) current = group
       else break
     }
-    for (const node of $$('button', rail)) node.classList.toggle('is-active', node.dataset.year === current)
+    months.label.textContent = current ? current.label : ''
   }
-  let waiting = false
+  let ticking = false
   window.addEventListener(
     'scroll',
     () => {
-      if (waiting) return
-      waiting = true
+      if (ticking) return
+      ticking = true
       requestAnimationFrame(() => {
-        waiting = false
+        ticking = false
         spy()
       })
     },
     { passive: true },
   )
-  rail.addEventListener('click', event => {
-    const year = event.target.closest('button')?.dataset.year
-    const group = year && groups.find(group => group.year === year && !group.node.hidden)
-    if (!group) return
+
+  function jump(group) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // The first period of the page is the top of the page itself.
-    if (group === groups.find(group => !group.node.hidden)) window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
-    else {
-      // The header leaves on the way down and comes back on the way up; the stop is counted for the
-      // header as it will be when the page gets there.
-      root.classList.toggle('cnys-head-away', anchor(group).getBoundingClientRect().top > 0)
-      anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
-    }
-  })
+    // The first month of the list is the top of the page itself.
+    if (group === groups.find(each => !each.node.hidden)) return window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
+    // The header leaves on the way down and comes back on the way up; the stop is counted for the header
+    // as it will be when the page gets there.
+    root.classList.toggle('cnys-head-away', anchor(group).getBoundingClientRect().top > 0)
+    anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+  }
 
   // ---------- Actions ----------
   // The site asks through the browser's own dialog. Marking as watched can be undone with the same
-  // button, so it needs no question; deleting cannot, and asks on the card itself.
+  // button, so it needs no question; deleting cannot, and asks on the row itself.
   const fail = (item, message) => {
     item.row.classList.remove('is-busy')
     const note = h('span', { class: 'cnys-hist__error', text: message || 'Не получилось. Попробуйте ещё раз.' })
-    item.foot.append(note)
+    item.status.append(note)
     setTimeout(() => note.remove(), 4000)
   }
 
@@ -358,6 +507,7 @@ function buildHistory(list) {
           const counter = $('.b-tophead__contwatch .count')
           const left = parseInt(text(counter), 10)
           if (counter && left > 0) counter.textContent = left - 1
+          paintShelf()
           apply()
         })
         .catch(() => fail(item))
@@ -380,6 +530,7 @@ function buildHistory(list) {
         item.row.classList.remove('is-busy')
         item.watched = !item.watched
         showSeen(item)
+        paintShelf()
         apply()
       })
       .catch(() => fail(item))
@@ -389,19 +540,26 @@ function buildHistory(list) {
   if (restore) requestAnimationFrame(() => window.scrollTo(0, restore))
 
   // Where the viewer stopped inside a film or an episode: the extension's own record, when it has one
-  // for this very episode.
-  History.all().then(own => {
-    for (const item of items) {
-      const record = own[item.path]
-      if (!record?.duration || !(record.time > 30)) continue
-      if (item.season && (String(record.season) !== item.season || String(record.episode) !== item.episode)) continue
-      const part = Math.min(1, record.time / record.duration)
-      item.poster.append(h('span', { class: 'cnys-hist__progress' }, [h('i', { style: `width: ${Math.round(part * 100)}%` })]))
-      if (item.state === 'done' && part < 0.95) {
-        item.foot.prepend(h('span', { class: 'cnys-hist__left', text: `${formatTime(record.time)} · ${timeLeft(record.duration - record.time)}` }))
+  // for this very episode. Then the shelf.
+  History.all()
+    .then(own => {
+      for (const item of items) {
+        const record = own[item.path]
+        if (!record?.duration || !(record.time > 30)) continue
+        if (item.season && (String(record.season) !== item.season || String(record.episode) !== item.episode)) continue
+        item.part = Math.min(1, record.time / record.duration)
+        item.poster.append(h('span', { class: 'cnys-hist__progress' }, [h('i', { style: `width: ${Math.round(item.part * 100)}%` })]))
+        if (item.state === 'done' && item.part < 0.95) {
+          item.left = timeLeft(record.duration - record.time)
+          item.status.prepend(h('span', { class: 'cnys-hist__left', text: `${formatTime(record.time)} · ${item.left}` }))
+        }
       }
-    }
-  })
+    })
+    .catch(() => {})
+    .finally(() => {
+      paintShelf()
+      apply()
+    })
 }
 
 // Settings: the Premium tab goes with the rest of the upsell. A subscriber keeps it: that is where the

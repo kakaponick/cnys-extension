@@ -104,6 +104,9 @@ function setupHeadroom() {
   document.addEventListener(
     'pointermove',
     event => {
+      // A band of a page that stands at the top while the header is away (the history's) keeps its place:
+      // pointing at its controls must not bring the header back over them.
+      if (event.target.closest?.('[data-cnys-band]')) return
       if (event.clientY <= bar.offsetHeight && !docked() && root.classList.contains('cnys-head-away')) set(false)
     },
     { passive: true },

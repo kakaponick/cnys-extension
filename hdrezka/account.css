@@ -678,23 +678,38 @@ html.cnys body .b-payments_history_newpayment {
   text-align: left;
 }
 
-/* ---------- Watch history: a timeline of cards ----------
-   account.js rebuilds the site's table: a bar with the search, three views and the kinds; cards grouped
-   by period under headings that stay in view; a rail of years. */
+/* ---------- Watch history: a diary ----------
+   account.js rebuilds the site's table: one band that stays on top (search, views, kind, the month in
+   view), a shelf of what is waiting to be finished, then rows grouped by month, the day in a column. */
 
 /* Until the page is built the table stays out of sight. */
 html.cnys:not(.cnys-history-ready) body #videosaves-list {
   visibility: hidden;
 }
 
+/* A list is read along its rows: on a wide window the page keeps the width of the header's capsule and
+   stands under it, rather than stretching a row across the screen. */
+html.cnys-history body .b-content__htitle,
+html.cnys-history .cnys-hist__bar,
+html.cnys-history .cnys-hist__shelf,
+html.cnys-history body #videosaves-list,
+html.cnys-history .cnys-hist__empty {
+  box-sizing: border-box;
+  width: auto;
+  max-width: var(--header-max);
+  margin-inline: auto;
+}
+
 /* Sticky parts hang under the header and follow it when it slides away and back (--header-space). */
 html.cnys-history .cnys-hist__bar,
-html.cnys-history .cnys-hist__group,
-html.cnys-history .cnys-hist__years,
 html.cnys-favourites body .b-favorites_content__sidebar {
   transition: top var(--slow) var(--ease);
 }
 
+/* The band: one solid layer from the top edge of the window down to its own lower edge, across the whole
+   width, so nothing shows through around the floating header or between the band and the header. The
+   border image paints past the box (up by the header's room, sideways to the window's edges) without
+   adding to the page's scroll width. Under it the rows fade instead of being cut. */
 html.cnys-history .cnys-hist__bar {
   position: sticky;
   top: var(--header-space);
@@ -702,19 +717,34 @@ html.cnys-history .cnys-hist__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2) var(--s-4);
-  margin: 0;
+  gap: var(--s-2) var(--s-3);
+  margin-block: 0;
   padding: var(--s-3) 0;
-  background: var(--c-bg);
+  border-image: conic-gradient(var(--c-bg) 0 0) fill 0 / / 0 100vmax;
 }
 
-/* The field gives way first: on a common window the whole bar is one line. */
+html.cnys-history .cnys-hist__bar.is-stuck {
+  border-image-outset: var(--header-space) 100vmax 0;
+}
+
+html.cnys-history .cnys-hist__bar.is-stuck::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--s-5);
+  border-image: linear-gradient(var(--c-bg), rgb(13 14 16 / 0)) fill 0 / / 0 100vmax;
+  pointer-events: none;
+}
+
 html.cnys-history .cnys-hist__search {
   --glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") 12px center / 18px no-repeat;
   flex: 1 1 200px;
   box-sizing: border-box;
   min-width: 180px;
-  max-width: 320px;
+  max-width: 300px;
+  height: 40px;
   padding-left: 42px;
   background: var(--c-surface-2) var(--glass) !important;
 }
@@ -731,7 +761,7 @@ html.cnys-history .cnys-hist__search::-webkit-search-cancel-button {
   appearance: none;
 }
 
-/* Views are one choice of three: a joined control. Kinds are an optional filter: separate chips. */
+/* Views: one choice of three, a joined control. */
 html.cnys-history .cnys-hist__views {
   display: flex;
   gap: 2px;
@@ -757,121 +787,407 @@ html.cnys-history .cnys-hist__views .cnys-chip.is-active {
   color: var(--c-text-1);
 }
 
-html.cnys-history .cnys-hist__kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
-html.cnys-history .cnys-hist__bar .cnys-chip small {
+html.cnys-history .cnys-hist__views .cnys-chip small {
   margin-left: 6px;
   font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-3);
 }
 
-html.cnys-history .cnys-hist__kinds .cnys-chip.is-active small {
-  color: inherit;
-  opacity: 0.6;
-}
-
-html.cnys-history .cnys-hist__bar .cnys-chip.is-empty:not(.is-active) {
+html.cnys-history .cnys-hist__views .cnys-chip.is-empty:not(.is-active) {
   opacity: 0.45;
 }
 
-/* The list and the rail of years beside it. */
-html.cnys-history .cnys-hist__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s-5);
-  align-items: start;
+/* Kind and month: a control that names its value and opens a sheet under itself. */
+html.cnys-history .cnys-hist__picker {
+  position: relative;
 }
 
-html.cnys-history .cnys-hist__main {
-  min-width: 0;
+/* The month in view stands at the far end of the band: it is where the reader is, not a filter. */
+html.cnys-history .cnys-hist__picker:has(.cnys-hist__pick--month) {
+  margin-left: auto;
 }
+
+html.cnys-history .cnys-hist__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2);
+  font: var(--t-ui);
+  color: var(--c-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys-history .cnys-hist__pick:hover,
+html.cnys-history .cnys-hist__pick[aria-expanded="true"] {
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__pick.is-set {
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__pick--month {
+  background: none;
+  font-weight: 650;
+  font-size: 15px;
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__chev {
+  display: inline-flex;
+  color: var(--c-text-3);
+  transition: rotate var(--slow) var(--ease);
+}
+
+html.cnys-history .cnys-hist__pick[aria-expanded="true"] .cnys-hist__chev {
+  rotate: 180deg;
+}
+
+html.cnys-history .cnys-hist__sheet {
+  position: absolute;
+  top: calc(100% + var(--float-gap));
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  min-width: 232px;
+  max-height: calc(100vh - var(--header-space) - var(--hist-bar-h, 64px) - var(--s-5));
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: var(--r-l);
+  background: var(--c-float);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
+  animation: cnys-hist-sheet var(--slow) var(--ease);
+}
+
+html.cnys-history .cnys-hist__sheet--month {
+  right: 0;
+  left: auto;
+  width: 488px;
+  padding: var(--s-2);
+}
+
+@keyframes cnys-hist-sheet {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+html.cnys-history .cnys-hist__option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  font: var(--t-ui);
+  color: var(--c-text-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+html.cnys-history .cnys-hist__option:hover,
+html.cnys-history .cnys-hist__option:focus-visible {
+  background: rgb(255 255 255 / 0.08);
+}
+
+html.cnys-history .cnys-hist__option:disabled {
+  color: var(--c-text-3);
+  opacity: 0.5;
+  cursor: default;
+}
+
+html.cnys-history .cnys-hist__option small {
+  margin-left: auto;
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3);
+}
+
+html.cnys-history .cnys-hist__tick {
+  display: inline-flex;
+  width: 18px;
+  color: var(--c-accent);
+  visibility: hidden;
+}
+
+html.cnys-history .cnys-hist__tick svg {
+  width: 18px;
+  height: 18px;
+}
+
+html.cnys-history .cnys-hist__option[aria-checked="true"] {
+  font-weight: 600;
+}
+
+html.cnys-history .cnys-hist__option[aria-checked="true"] .cnys-hist__tick {
+  visibility: visible;
+}
+
+/* The calendar: «Сегодня», «Вчера», then a line a year, a cell a month; a month with nothing is blank. */
+html.cnys-history .cnys-hist__near {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--s-2);
+}
+
+html.cnys-history .cnys-hist__near .cnys-hist__cell {
+  padding: 0 12px;
+}
+
+html.cnys-history .cnys-hist__cal {
+  display: grid;
+  grid-template-columns: 48px repeat(12, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+}
+
+html.cnys-history .cnys-hist__cal-year {
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3);
+}
+
+html.cnys-history .cnys-hist__cell {
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  font: var(--t-micro);
+  color: var(--c-text-1);
+  cursor: pointer;
+}
+
+html.cnys-history .cnys-hist__cell:hover,
+html.cnys-history .cnys-hist__cell:focus-visible {
+  background: rgb(255 255 255 / 0.1);
+}
+
+html.cnys-history .cnys-hist__cell:disabled {
+  color: var(--c-text-3);
+  opacity: 0.35;
+  cursor: default;
+}
+
+html.cnys-history .cnys-hist__cell:disabled:hover {
+  background: none;
+}
+
+html.cnys-history .cnys-hist__cell.is-current {
+  background: var(--c-text-1);
+  color: var(--c-bg);
+  font-weight: 650;
+}
+
+/* ---------- Shelf: what is waiting to be finished ---------- */
+
+html.cnys-history .cnys-hist__shelf {
+  padding-top: var(--s-4);
+}
+
+html.cnys-history .cnys-hist__shelf .cnys-row-title {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+html.cnys-history .cnys-hist__all {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+html.cnys-history .cnys-hist__tile {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: clamp(128px, 10vw, 168px);
+  scroll-snap-align: start;
+  text-decoration: none !important;
+}
+
+html.cnys-history .cnys-hist__cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 4px;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: var(--c-surface-2);
+}
+
+html.cnys-history .cnys-hist__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale var(--slow) var(--ease);
+}
+
+html.cnys-history .cnys-hist__tile:hover .cnys-hist__cover img {
+  scale: 1.04;
+}
+
+html.cnys-history .cnys-hist__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(13 14 16 / 0.45);
+  color: var(--c-text-1);
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys-history .cnys-hist__play svg {
+  width: 32px;
+  height: 32px;
+}
+
+html.cnys-history .cnys-hist__tile:hover .cnys-hist__play,
+html.cnys-history .cnys-hist__tile:focus-visible .cnys-hist__play {
+  opacity: 1;
+}
+
+html.cnys-history .cnys-hist__badge {
+  position: absolute;
+  top: var(--s-2);
+  left: var(--s-2);
+  padding: 3px 8px;
+  border-radius: var(--r-s);
+  background: var(--c-accent);
+  font: var(--t-micro);
+  font-weight: 650;
+  color: var(--c-on-accent);
+}
+
+html.cnys-history .cnys-hist__tile-title,
+html.cnys-history .cnys-hist__tile-info {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.cnys-history .cnys-hist__tile-title {
+  font: var(--t-card);
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__tile-info {
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+/* Place inside the film or the episode: on the shelf a bar inset at the foot of the cover, in a row the
+   foot of the small poster itself. */
+html.cnys-history .cnys-hist__progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgb(13 14 16 / 0.6);
+}
+
+html.cnys-history .cnys-hist__cover .cnys-hist__progress {
+  inset: auto var(--s-2) var(--s-2);
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.25);
+  overflow: hidden;
+}
+
+html.cnys-history .cnys-hist__progress i {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  background: var(--c-text-1);
+}
+
+/* ---------- Diary ---------- */
 
 html.cnys-history body #videosaves-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: var(--s-3) var(--s-4);
-  width: auto;
-  max-width: none;
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block: 0;
   padding: 0;
   border: 0;
   background: none;
 }
 
-/* Period: stays under the bar while its cards pass. */
 html.cnys-history .cnys-hist__group {
-  grid-column: 1 / -1;
-  position: sticky;
-  top: calc(var(--header-space) + var(--hist-bar-h, 64px));
-  z-index: 5;
   display: flex;
   align-items: baseline;
   gap: var(--s-2);
-  margin: var(--s-4) 0 0;
-  padding: var(--s-2) 0;
-  background: var(--c-bg);
-  font: var(--t-card);
-  font-size: 16px;
+  margin: var(--s-6) 0 var(--s-2);
+  font: 650 18px/24px var(--font);
   color: var(--c-text-1);
-  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px));
+  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
 }
 
 html.cnys-history .cnys-hist__group small {
   font: var(--t-meta);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-3);
 }
 
-/* A sparse view folds the periods into one list; the cards then say their own date, year included. */
+/* A sparse view folds the months into one list; every row then says its date in full. */
 html.cnys-history-flat .cnys-hist__group {
   display: none;
 }
 
 html.cnys-history-flat body #videosaves-list {
-  margin-top: var(--s-3);
-}
-
-html.cnys-history:not(.cnys-history-flat) .cnys-hist__when--day {
-  display: none;
-}
-
-html.cnys-history-flat .cnys-hist__when[data-year]::after {
-  content: attr(data-year);
+  margin-top: var(--s-4);
 }
 
 html.cnys-history .cnys-hist__group[hidden],
 html.cnys-history body .b-videosaves__list_item[hidden],
-html.cnys-history .cnys-hist__years[hidden],
+html.cnys-history .cnys-hist__shelf[hidden],
+html.cnys-history .cnys-hist__picker[hidden],
+html.cnys-history .cnys-hist__sheet[hidden],
+html.cnys-history .cnys-hist__all[hidden],
 html.cnys-history .cnys-hist__empty[hidden] {
   display: none;
 }
 
-/* Card. Off-screen cards are not rendered: the history runs to thousands of entries. */
+/* Row: day, poster, what was watched, actions. Off-screen rows are not rendered: the history runs to
+   thousands of entries. */
 html.cnys-history body .b-videosaves__list_item {
   position: relative;
-  display: flex;
-  gap: var(--s-3);
+  display: grid;
+  grid-template-columns: 52px 40px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 76px;
+  align-items: center;
+  column-gap: var(--s-4);
   box-sizing: border-box;
   width: auto;
-  height: 124px;
+  min-height: 76px;
   margin: 0;
-  padding: var(--s-2);
+  padding: var(--s-2) var(--s-3) var(--s-2) 0;
   border: 0;
-  border-radius: var(--r-l);
-  background: var(--c-surface-1);
+  border-radius: var(--r-m);
+  background: none;
   cursor: pointer;
   content-visibility: auto;
-  contain-intrinsic-size: auto 124px;
-  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-2));
+  contain-intrinsic-size: auto 76px;
+  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
   transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 
 html.cnys-history body .b-videosaves__list_item:hover,
 html.cnys-history body .b-videosaves__list_item:focus-within {
-  background: var(--c-surface-2);
+  background: var(--c-surface-1);
 }
 
 html.cnys-history body .b-videosaves__list_item.is-busy {
@@ -879,13 +1195,45 @@ html.cnys-history body .b-videosaves__list_item.is-busy {
   pointer-events: none;
 }
 
+/* Day: said once, on the first row of the day. Under a month: the number and the day of the week; in a
+   folded view: the number and the month. */
+html.cnys-history .cnys-hist__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: start;
+  padding-top: 6px;
+  visibility: hidden;
+}
+
+html.cnys-history .is-day .cnys-hist__day,
+html.cnys-history-flat .cnys-hist__day {
+  visibility: visible;
+}
+
+html.cnys-history .cnys-hist__day b {
+  font: 650 20px/24px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-1);
+}
+
+html.cnys-history .cnys-hist__day small {
+  font: var(--t-micro);
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+html.cnys-history:not(.cnys-history-flat) .cnys-hist__mon,
+html.cnys-history-flat .cnys-hist__wd {
+  display: none;
+}
+
 html.cnys-history .cnys-hist__poster {
   position: relative;
-  flex: none;
-  width: 72px;
-  height: 108px;
-  border-radius: var(--r-m);
-  background: var(--c-surface-3);
+  width: 40px;
+  height: 60px;
+  border-radius: var(--r-s);
+  background: var(--c-surface-2);
   overflow: hidden;
 }
 
@@ -896,96 +1244,90 @@ html.cnys-history .cnys-hist__poster img {
   object-fit: cover;
 }
 
-/* Position inside the film or the episode, along the bottom of the poster. */
-html.cnys-history .cnys-hist__progress {
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  background: rgb(13 14 16 / 0.6);
-}
-
-html.cnys-history .cnys-hist__progress i {
-  display: block;
-  min-width: 4px;
-  height: 100%;
-  background: var(--c-text-1);
-}
-
+/* On a wide window the body's parts are columns of the row itself. */
 html.cnys-history .cnys-hist__body {
-  flex: 1;
+  display: contents;
+}
+
+html.cnys-history .cnys-hist__head,
+html.cnys-history .cnys-hist__meta {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  padding: 2px var(--s-2) 2px 0;
-}
-
-html.cnys-history .cnys-hist__head {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font: var(--t-card);
 }
 
 html.cnys-history body .cnys-hist__title {
-  font: inherit;
+  overflow: hidden;
+  font: var(--t-card);
   color: var(--c-text-1) !important;
   text-decoration: none !important;
-}
-
-html.cnys-history .cnys-hist__year {
-  margin-left: 6px;
-  font: var(--t-meta);
-  color: var(--c-text-3);
-  white-space: nowrap;
-}
-
-html.cnys-history .cnys-hist__meta {
-  margin-top: 2px;
-  overflow: hidden;
-  font: var(--t-meta);
-  color: var(--c-text-2);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-html.cnys-history .cnys-hist__foot {
+html.cnys-history .cnys-hist__sub,
+html.cnys-history .cnys-hist__meta > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.cnys-history .cnys-hist__sub {
+  font: var(--t-micro);
+  color: var(--c-text-3);
+}
+
+html.cnys-history .cnys-hist__meta > span {
+  font: var(--t-meta);
+  color: var(--c-text-2);
+}
+
+html.cnys-history .cnys-hist__meta > small {
+  font: var(--t-micro);
+  color: var(--c-text-3);
+}
+
+/* A film has no episode: its voice-over takes the main line. */
+html.cnys-history .cnys-hist__meta > small:only-child {
+  font: var(--t-meta);
+  color: var(--c-text-2);
+}
+
+/* What is left: a quiet line. Another voice-over's new episode is the news of the page: the accent. */
+html.cnys-history .cnys-hist__status {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  min-height: 22px;
-  margin-top: auto;
+  min-width: 0;
 }
 
-/* What is left to watch. Another voice-over's new episode is the news of the page: the accent. */
 html.cnys-history body .cnys-hist__next {
   min-width: 0;
-  height: 22px;
-  padding: 0 8px;
   overflow: hidden;
-  border-radius: var(--r-s);
-  background: rgb(255 255 255 / 0.08);
   font: var(--t-micro);
-  font-weight: 600;
-  line-height: 22px;
-  color: var(--c-text-1) !important;
+  color: var(--c-text-3) !important;
   text-decoration: none !important;
   white-space: nowrap;
   text-overflow: ellipsis;
-  transition: background-color var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease);
 }
 
 html.cnys-history body .cnys-hist__next:hover {
-  background: rgb(255 255 255 / 0.16);
+  color: var(--c-text-1) !important;
 }
 
 html.cnys-history body .cnys-hist__next.is-fresh {
+  padding: 2px 8px;
+  border-radius: var(--r-s);
   background: var(--c-accent);
+  font-weight: 650;
   color: var(--c-on-accent) !important;
 }
 
 html.cnys-history body .cnys-hist__next.is-fresh:hover {
   background: var(--c-accent-hover);
+  color: var(--c-on-accent) !important;
 }
 
 html.cnys-history .cnys-hist__left {
@@ -994,20 +1336,12 @@ html.cnys-history .cnys-hist__left {
   white-space: nowrap;
 }
 
-html.cnys-history .cnys-hist__when {
-  margin-left: auto;
-  font: var(--t-micro);
-  color: var(--c-text-3);
-  white-space: nowrap;
-}
-
 html.cnys-history .cnys-hist__error {
   font: var(--t-micro);
   color: var(--c-rate-low);
 }
 
-/* Marked as watched: the entry steps back, its notice of episodes goes. The site fades the whole row
-   until it cannot be read; here the poster and the text step back and stay legible. */
+/* Marked as watched: the row steps back and says so; its notice of episodes goes. */
 html.cnys-history body .b-videosaves__list_item.watched-row:not(.is-busy) {
   opacity: 1;
 }
@@ -1022,20 +1356,17 @@ html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__next {
   display: none;
 }
 
-html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__foot::before {
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__status::before {
   content: "Просмотрено";
   font: var(--t-micro);
   color: var(--c-text-3);
 }
 
-/* Actions: over the end of the title, when the card is pointed at. The strip fades the text under it. */
+/* Actions: a column of their own at the end of the row, shown when the row is pointed at. */
 html.cnys-history .cnys-hist__actions {
-  position: absolute;
-  inset: var(--s-2) var(--s-2) auto auto;
   display: flex;
+  justify-content: flex-end;
   gap: var(--s-1);
-  padding-left: var(--s-6);
-  background: linear-gradient(to right, transparent, var(--c-surface-2) var(--s-5));
   opacity: 0;
   transition: opacity var(--fast) var(--ease);
 }
@@ -1043,6 +1374,12 @@ html.cnys-history .cnys-hist__actions {
 html.cnys-history body .b-videosaves__list_item:hover .cnys-hist__actions,
 html.cnys-history body .b-videosaves__list_item:focus-within .cnys-hist__actions {
   opacity: 1;
+}
+
+@media (hover: none) {
+  html.cnys-history .cnys-hist__actions {
+    opacity: 1;
+  }
 }
 
 html.cnys-history .cnys-hist__act {
@@ -1075,17 +1412,17 @@ html.cnys-history .watched-row .cnys-hist__act--seen {
   color: var(--c-bg);
 }
 
-/* The question before deleting stands on the card itself, beside the poster. */
+/* The question before deleting covers the row past its poster. */
 html.cnys-history .cnys-hist__ask {
   position: absolute;
-  inset: 0 0 0 calc(72px + var(--s-2) + var(--s-3));
+  inset: 0 0 0 calc(52px + 40px + 2 * var(--s-4) - var(--s-2));
   z-index: 2;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--s-3);
-  padding-right: var(--s-3);
-  border-radius: 0 var(--r-l) var(--r-l) 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: 0 var(--s-3) 0 var(--s-2);
+  border-radius: var(--r-m);
   background: var(--c-surface-2);
   font: var(--t-ui);
   color: var(--c-text-1);
@@ -1127,66 +1464,57 @@ html.cnys-history .cnys-hist__empty p {
   color: var(--c-text-2);
 }
 
-/* Years: a rail that follows the page and shows where in the history the window is. */
-html.cnys-history .cnys-hist__years {
-  position: sticky;
-  top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-2));
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-html.cnys-history .cnys-hist__years button {
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-m);
-  background: none;
-  font: var(--t-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--c-text-3);
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-html.cnys-history .cnys-hist__years button:hover {
-  background: var(--c-surface-1);
-  color: var(--c-text-1);
-}
-
-html.cnys-history .cnys-hist__years button.is-active {
-  background: var(--c-surface-2);
-  color: var(--c-text-1);
-}
-
-html.cnys-history .cnys-hist__years button:disabled {
-  background: none;
-  color: var(--c-text-3);
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* A narrow window: no room for the rail, and the bar takes two lines, so it is made lower. */
-@media (max-width: 1239px) {
-  html.cnys-history .cnys-hist__layout {
-    grid-template-columns: minmax(0, 1fr);
+@media (prefers-reduced-motion: reduce) {
+  html.cnys-history .cnys-hist__sheet {
+    animation: none;
   }
 
-  html.cnys-history .cnys-hist__years {
+  html.cnys-history .cnys-hist__cover img {
+    transition: none;
+  }
+}
+
+/* Below the width of three columns the row stacks: the title, then the episode and the voice-over on one
+   line, then what is next. */
+@media (max-width: 999px) {
+  html.cnys-history body .b-videosaves__list_item {
+    grid-template-columns: 52px 40px minmax(0, 1fr) auto;
+  }
+
+  html.cnys-history .cnys-hist__body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  html.cnys-history .cnys-hist__meta {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  html.cnys-history .cnys-hist__meta > small {
+    font: var(--t-meta);
+  }
+
+  html.cnys-history .cnys-hist__status:empty {
     display: none;
   }
+}
 
+/* A narrow window: the field takes a line of its own. */
+@media (max-width: 899px) {
   html.cnys-history .cnys-hist__bar {
     padding: var(--s-2) 0;
   }
 
   html.cnys-history .cnys-hist__search {
+    flex-basis: 100%;
     max-width: none;
   }
 
-  html.cnys-history .cnys-hist__kinds .cnys-chip {
-    height: 32px;
-    padding: 0 12px;
+  html.cnys-history .cnys-hist__sheet--month {
+    width: min(488px, calc(100vw - 2 * var(--gutter)));
   }
 }
 
