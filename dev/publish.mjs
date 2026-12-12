@@ -3,6 +3,7 @@
 //   npm run publish -- --status   the store's state: the live version and the one under review
 //   npm run publish -- --pack     only build .dev/cnys-<version>.zip
 //   npm run publish               build, upload and submit for review (published once Google approves)
+//   npm run publish -- --submit   submit the draft already uploaded (after fixing what the dashboard asked for)
 // Settings: .dev/publish.json (outside git) — { "keyFile": "<path to the service account's JSON key>",
 // "publisherId": "<Developer Dashboard → Account → Publisher ID>" }; CWS_KEY_FILE and CWS_PUBLISHER_ID override them.
 // The key and the token never reach the output.
@@ -141,7 +142,10 @@ async function call (auth, method, path, body, headers = {}) {
   const text = await response.text()
   let answer
   try { answer = JSON.parse(text) } catch { answer = { raw: text.slice(0, 400) } }
-  if (!response.ok) fail(`${method} ${path.replace(/\?.*/, '')} → ${response.status}: ${answer.error?.message || answer.raw || ''}`)
+  if (!response.ok) {
+    const details = (answer.error?.details || []).map(detail => '\n  ' + JSON.stringify(detail)).join('')
+    fail(`${method} ${path.replace(/\?.*/, '')} → ${response.status}: ${answer.error?.message || answer.raw || ''}${details}`)
+  }
   return answer
 }
 
@@ -187,6 +191,12 @@ const live = status.publishedItemRevisionStatus?.distributionChannels?.[0]?.crxV
 if (live && !newer(manifest.version, live)) fail(`manifest version ${manifest.version} is not above the live ${live}`)
 const dirty = execFileSync('git', ['status', '--porcelain', '--', ...ENTRIES], { cwd: root, encoding: 'utf8' }).trim()
 if (dirty && !args.has('--dirty')) fail('uncommitted changes in the extension files — commit them first (or pass --dirty):\n' + dirty)
+
+if (args.has('--submit')) {
+  const published = await call(auth, 'POST', item + ':publish', JSON.stringify({ publishType: 'DEFAULT_PUBLISH' }), { 'Content-Type': 'application/json' })
+  console.log(`submitted: ${published.state}`)
+  process.exit(0)
+}
 
 const data = pack()
 let upload = await call(auth, 'POST', `/upload${item}:upload`, data, { 'Content-Type': 'application/zip' })
