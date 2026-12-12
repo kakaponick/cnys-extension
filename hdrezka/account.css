@@ -373,7 +373,7 @@ html.cnys-history body .b-videosaves__list_item .controls-holder a {
   width: 32px !important;
   height: 32px !important;
   margin: 0 !important;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--c-surface-3) !important;
   position: relative;
   opacity: 1 !important;

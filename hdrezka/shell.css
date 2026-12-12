@@ -53,7 +53,9 @@ html.cnys body .b-topnav .b-tophead__logo {
   margin: 0 var(--s-2) 0 0;
   transform: scale(0.82);
   transform-origin: left center;
-  mix-blend-mode: lighten;
+  /* No blend mode here: it would make the whole bar an isolated group, and the frosted menus under it
+     would have nothing of the page to blur. */
+  mix-blend-mode: normal;
   opacity: 0.9;
 }
 
@@ -91,7 +93,7 @@ html.cnys body .b-topnav__item-link {
   height: 36px;
   margin: 0;
   padding: 0 10px;
-  border-radius: var(--r-s);
+  border-radius: var(--r-m);
   font: var(--t-ui);
   line-height: 36px;
   color: var(--c-text-2) !important;
@@ -117,31 +119,60 @@ html.cnys body .b-topnav__item-link .dropdwn {
 
 /* Popovers of the header: the section menus and the profile menu. They stay in the layout and are shown
    by the pointer through CSS alone, so opening and closing is one short fade with a rise — the site's
-   own script (it toggles display and animates opacity inline) is overruled. */
-html.cnys body .b-topnav__sub,
-html.cnys body .b-topnav .b-tophead-dropdown ul {
+   own script (it toggles display and animates opacity inline) is overruled.
+   The fade runs on the sheet itself: a faded parent would cut the sheet off from the page behind it and
+   the frosted backdrop would switch on only when the fade ends. */
+html.cnys body .b-topnav__sub {
   display: block !important;
+  top: 100% !important;
+  width: auto;
   height: auto !important;
+  padding-top: 0 !important;
   overflow: visible !important;
+  opacity: 1 !important;
   visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 110ms;
+}
+
+html.cnys body .b-topnav__sub_inner,
+html.cnys body .b-topnav .b-tophead-dropdown ul {
   opacity: 0 !important;
   transform: translateY(-6px);
-  pointer-events: none;
   transition:
     opacity 110ms var(--ease),
     transform 110ms var(--ease),
     visibility 0s linear 110ms;
 }
 
+html.cnys body .b-topnav .b-tophead-dropdown ul {
+  display: block !important;
+  height: auto !important;
+  overflow: visible !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* A short wait before opening: the pointer crossing the bar on its way elsewhere opens nothing. */
 html.cnys body .b-topnav__item:hover > .b-topnav__sub,
-html.cnys body .b-topnav__item:focus-within > .b-topnav__sub,
+html.cnys body .b-topnav__item:focus-within > .b-topnav__sub {
+  visibility: visible;
+  pointer-events: auto;
+  transition: visibility 0s linear 70ms;
+}
+
 html.cnys body .b-topnav .b-tophead-dropdown:hover ul,
 html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
   visibility: visible;
+  pointer-events: auto;
+}
+
+html.cnys body .b-topnav__item:hover > .b-topnav__sub > .b-topnav__sub_inner,
+html.cnys body .b-topnav__item:focus-within > .b-topnav__sub > .b-topnav__sub_inner,
+html.cnys body .b-topnav .b-tophead-dropdown:hover ul,
+html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
   opacity: 1 !important;
   transform: none;
-  pointer-events: auto;
   transition:
     opacity 180ms var(--ease) 70ms,
     transform 220ms var(--ease) 70ms,
@@ -149,89 +180,297 @@ html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.cnys body .b-topnav__sub,
+  html.cnys body .b-topnav__sub_inner,
   html.cnys body .b-topnav .b-tophead-dropdown ul {
     transform: none;
   }
 }
 
-html.cnys body .b-topnav__sub {
-  top: 100% !important;
-  padding-top: 0 !important;
-  width: auto;
-}
-
+/* ---------- Section menu ----------
+   Genres are what the menu is opened for: they take the sheet. Studio shortcuts stand beside them as a
+   rail of tiles, the «best of» finder closes the sheet as one sentence with two blanks. */
 html.cnys body .b-topnav__sub_inner {
-  display: block !important;
+  display: grid !important;
+  grid-template-columns: auto 224px;
+  grid-template-areas:
+    "genres rail"
+    "finder finder";
+  gap: 0 var(--s-5);
   height: auto !important;
-  opacity: 1 !important;
   margin-top: var(--s-2);
-  padding: var(--s-5);
+  padding: var(--s-3);
+  border: 0;
   border-radius: var(--r-l);
-  background: var(--c-surface-1) !important;
-  backdrop-filter: none;
-  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  background: var(--c-float) !important;
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
 }
 
-html.cnys body .b-topnav__sub_inner a {
+html.cnys body .b-topnav__sub_inner .left {
+  grid-area: genres;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-columns: max-content;
+  gap: 0 var(--s-2);
+  align-content: start;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-topnav__sub_inner .left li {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-topnav__sub_inner .left a {
+  display: block;
+  min-width: 132px;
+  height: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-s);
+  background: none;
+  font: var(--t-ui);
   color: var(--c-text-2) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
 }
 
-html.cnys body .b-topnav__sub_inner a:hover {
+html.cnys body .b-topnav__sub_inner .left a:hover {
+  background: rgb(255 255 255 / 0.08) !important;
   color: var(--c-text-1) !important;
 }
 
-html.cnys body .b-topnav_right-item a {
-  border-color: var(--c-line);
+/* The rail: «Лучшие новинки» across, studio marks two to a row. */
+html.cnys body .b-topnav__sub_inner .right {
+  grid-area: rail;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  align-content: start;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item,
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item.hot {
+  /* The site sizes the tiles in percent through a heavier selector; the floor outranks it. */
+  box-sizing: border-box;
+  min-width: 100%;
+  width: auto !important;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-topnav_right-item.hot {
+  grid-column: 1 / -1;
+}
+
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 var(--s-3) !important;
+  border: 0;
   border-radius: var(--r-m);
-}
-
-html.cnys body .b-topnav__findbest_block {
-  border-top-color: var(--c-line) !important;
-}
-
-html.cnys body .b-topnav__findbest_block .btn,
-html.cnys body.b-theme__template__night .sod_select,
-html.cnys body.b-theme__template__night .sod_select.above .sod_list_wrapper {
-  background: var(--c-surface-2) !important;
-  border-radius: var(--r-m);
-}
-
-html.cnys body .b-topnav__findbest_block .btn:hover {
-  background: var(--c-surface-3) !important;
-}
-
-/* «Найти лучшие …»: sentence case and the interface font instead of small capitals; the button is a
-   plain one — the accent stays for «Смотреть». */
-html.cnys body .b-topnav__findbest_block {
+  background-color: rgb(255 255 255 / 0.06);
   font: var(--t-ui);
-  color: var(--c-text-3) !important;
+  color: var(--c-text-1) !important;
+  text-decoration: none !important;
+  transition: background-color var(--fast) var(--ease);
 }
 
-html.cnys body .b-topnav__findbest_block .sod_select,
-html.cnys body .b-topnav__findbest_block .sod_select .sod_label,
-html.cnys body .b-topnav__findbest_block .sod_select .sod_option,
-html.cnys body .b-topnav__findbest_block .btn {
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item a:hover {
+  background-color: rgb(255 255 255 / 0.12) !important;
+}
+
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item a::before {
+  position: static;
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.72;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys body .b-topnav__sub_inner .b-topnav_right-item a:hover::before {
+  opacity: 1;
+}
+
+html.cnys body .b-topnav_right-item.hot a::before {
+  margin-right: var(--s-2);
+}
+
+/* The finder: «Найти лучшие фильмы [любого жанра] [за все время] →». */
+html.cnys body .b-topnav__findbest_block {
+  grid-area: finder;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  padding: var(--s-3) 0 0 var(--s-3);
+  border-top: 1px solid var(--c-line) !important;
+  font: var(--t-ui);
+  color: var(--c-text-2) !important;
+  white-space: nowrap;
+}
+
+html.cnys body .b-topnav__findbest_select {
+  margin: 0 0 0 var(--s-1);
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 176px;
+  height: 40px;
+  margin: 0;
+  padding: 0 40px 0 14px !important;
+  border: 0 !important;
+  border-radius: var(--r-m);
+  background: rgb(255 255 255 / 0.06) !important;
   font: var(--t-ui) !important;
-  letter-spacing: 0;
-  text-transform: lowercase;
+  line-height: 40px !important;
+  color: var(--c-text-1) !important;
+  text-transform: none;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
 }
 
-html.cnys body .b-topnav__findbest_block .sod_select .sod_label::first-letter,
-html.cnys body .b-topnav__findbest_block .sod_select .sod_option::first-letter,
-html.cnys body .b-topnav__findbest_block .btn::first-letter {
-  text-transform: uppercase;
+html.cnys body .b-topnav__findbest_block .sod_select:hover,
+html.cnys body .b-topnav__findbest_block .sod_select.open {
+  background: rgb(255 255 255 / 0.12) !important;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select .sod_label {
+  padding: 0;
+  font: var(--t-ui) !important;
+  line-height: 40px !important;
+  color: var(--c-text-1) !important;
+  text-transform: none;
+}
+
+/* One drawn chevron instead of the site's pair of triangle glyphs. */
+html.cnys body .b-topnav__findbest_block .sod_select::before {
+  content: none;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select::after {
+  content: "";
+  position: absolute;
+  inset: 12px 12px auto auto;
+  width: 16px;
+  height: 16px;
+  background: var(--c-text-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--slow) var(--ease);
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select.open::after {
+  transform: rotate(180deg);
+}
+
+/* The list of a select: a small sheet of its own. */
+html.cnys body.b-theme__template__night .b-topnav__findbest_block .sod_select .sod_list_wrapper,
+html.cnys body.b-theme__template__night .b-topnav__findbest_block .sod_select.above .sod_list_wrapper {
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  margin: 6px 0;
+  padding: 6px !important;
+  border: 0 !important;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  box-shadow: var(--shadow-float);
+  line-height: 20px;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select.above .sod_list_wrapper {
+  bottom: 100%;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select .sod_option {
+  padding: 8px 28px 8px 10px;
+  border-radius: var(--r-s);
+  font: var(--t-ui) !important;
+  color: var(--c-text-2) !important;
+  text-transform: none;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select .sod_option:hover,
+html.cnys body.b-theme__template__night .b-topnav__findbest_block .sod_select .sod_option.active {
+  background: var(--c-surface-3) !important;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select .sod_option.selected {
+  color: var(--c-text-1) !important;
 }
 
 html.cnys body #top-nav .b-topnav__findbest_block .btn {
-  background: var(--c-surface-3) !important;
-  color: var(--c-text-1) !important;
-  font-weight: 600 !important;
+  height: 40px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-m) !important;
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
+  font: var(--t-ui) !important;
+  font-weight: 650 !important;
+  text-transform: none;
+  transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
-  background: var(--c-text-1) !important;
-  color: var(--c-bg) !important;
+  background: #fff !important;
+}
+
+/* Narrow windows: the rail lies down above the genres, as a row. */
+@media (max-width: 1240px) {
+  html.cnys body .b-topnav__sub_inner {
+    grid-template-columns: auto;
+    grid-template-areas:
+      "rail"
+      "genres"
+      "finder";
+    gap: var(--s-3) 0;
+  }
+
+  html.cnys body .b-topnav__sub_inner .right {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  }
+
+  html.cnys body .b-topnav_right-item.hot {
+    grid-column: span 2;
+  }
+
+  html.cnys body .b-topnav__sub_inner .left a {
+    min-width: 0;
+  }
+
+  html.cnys body .b-topnav__findbest_block {
+    margin-top: 0;
+  }
 }
 
 /* Search */
@@ -307,9 +546,10 @@ html.cnys body #search .b-search__live {
   padding: var(--s-2);
   border: 0;
   border-radius: var(--r-l);
-  background: var(--c-surface-1) !important;
-  backdrop-filter: none;
-  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  background: var(--c-float) !important;
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -341,7 +581,7 @@ html.cnys body .b-search__section_list a {
 
 html.cnys body .b-search__section_list a:hover,
 html.cnys body .b-search__section_list li.hovered a {
-  background: var(--c-surface-2) !important;
+  background: rgb(255 255 255 / 0.08) !important;
 }
 
 html.cnys body .b-search__section_list a .enty {
@@ -398,7 +638,7 @@ html.cnys body .b-search__live_all {
   padding: 10px 12px;
   border: 0;
   border-radius: var(--r-s);
-  background: var(--c-surface-2) !important;
+  background: rgb(255 255 255 / 0.08) !important;
   font: var(--t-ui);
   line-height: 20px;
   color: var(--c-text-1) !important;
@@ -408,7 +648,7 @@ html.cnys body .b-search__live_all {
 }
 
 html.cnys body .b-search__live_all:hover {
-  background: var(--c-surface-3) !important;
+  background: rgb(255 255 255 / 0.14) !important;
 }
 
 /* Account */
@@ -432,7 +672,7 @@ html.cnys body .b-topnav .b-tophead-right > a {
   height: 36px;
   margin: 0;
   padding: 0 10px;
-  border-radius: var(--r-s);
+  border-radius: var(--r-m);
   font: var(--t-ui) !important;
   line-height: 36px;
   color: var(--c-text-2) !important;
@@ -485,7 +725,7 @@ html.cnys body .b-topnav .b-tophead__profile {
   height: 40px;
   margin: 0;
   padding: 0 6px 0 4px;
-  border-radius: 20px;
+  border-radius: var(--r-full);
   background: none;
   font-size: 0 !important;
   line-height: 0;
@@ -509,7 +749,7 @@ html.cnys body .b-topnav .b-tophead__ava {
   height: 32px;
   margin: 0;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--c-surface-3);
   color: var(--c-text-1);
   overflow: hidden;
@@ -553,8 +793,10 @@ html.cnys body .b-topnav .b-tophead-dropdown ul {
   padding: var(--s-2);
   border: 0;
   border-radius: var(--r-l);
-  background: var(--c-surface-1) !important;
-  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  background: var(--c-float) !important;
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
   transform-origin: top right;
 }
 
@@ -595,7 +837,7 @@ html.cnys body .b-topnav .b-tophead-dropdown li a {
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li a:hover {
-  background: var(--c-surface-2);
+  background: rgb(255 255 255 / 0.08);
   color: var(--c-text-1) !important;
 }
 

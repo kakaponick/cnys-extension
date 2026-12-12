@@ -55,7 +55,7 @@ html.cnys body .b-newest_slider .cntrl {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--c-surface-2) !important;
   color: var(--c-text-2);
   cursor: pointer;
@@ -183,7 +183,7 @@ html.cnys .cnys-resume__fresh {
 html.cnys .cnys-resume__progress {
   margin-top: auto;
   height: 3px;
-  border-radius: 3px;
+  border-radius: var(--r-full);
   background: var(--c-surface-3);
   overflow: hidden;
 }
@@ -434,10 +434,17 @@ html.cnys body .b-content__inline_sidebar {
   min-width: 0;
   max-height: calc(100vh - var(--header-h) - 2 * var(--s-4));
   margin: 0;
-  padding: var(--s-4) var(--s-2) var(--s-4) var(--s-4);
+  /* Rows carry their own side padding, so their hover fill has air on both sides. */
+  padding: 0 var(--s-2) var(--s-6);
   border-radius: var(--r-l);
   background: var(--c-surface-1);
   overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-surface-3) transparent;
+  /* The list fades out at the bottom edge: it reads as «there is more», not as a cut. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
   float: none;
 }
 
@@ -462,7 +469,7 @@ html.cnys-loading body .b-content__inline_inner_main:not(:has(.b-content__inline
 html.cnys body .b-content__inline_sidebar .b-content__htitle {
   display: block !important;
   margin: 0;
-  padding: 0 0 var(--s-3);
+  padding: var(--s-4) var(--s-2) var(--s-1);
   font: var(--t-card);
   font-size: 16px;
   letter-spacing: 0;
@@ -473,32 +480,30 @@ html.cnys body .b-seriesupdate__block {
   margin: 0;
 }
 
-html.cnys body .b-seriesupdate__block + .b-seriesupdate__block {
-  margin-top: var(--s-2);
-}
-
+/* The day stays in sight while its episodes scroll under it. */
 html.cnys body .b-seriesupdate__block_date,
 html.cnys body.b-theme__template__night .b-seriesupdate__block .b-seriesupdate__block_date.collapsible.expandable {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: var(--s-3);
   margin: 0;
-  padding: var(--s-2) 0 !important;
+  padding: var(--s-3) var(--s-2) 6px !important;
   border: 0;
   border-radius: 0;
-  background: none !important;
+  background: var(--c-surface-1) !important;
   font: var(--t-meta);
   font-weight: 600;
   color: var(--c-text-2) !important;
 }
 
-html.cnys body .b-seriesupdate__block_date small {
-  font: var(--t-micro);
-  color: var(--c-text-3);
-}
-
+html.cnys body .b-seriesupdate__block_date small,
 html.cnys body .b-seriesupdate__block_date .act {
   font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-3) !important;
   border: 0;
 }
@@ -515,6 +520,7 @@ html.cnys body .b-seriesupdate__block_date.collapsible:hover .act {
 html.cnys body .b-seriesupdate__block_list {
   gap: 0;
   margin: 0;
+  padding: 0;
 }
 
 html.cnys body .b-seriesupdate__block_list_item,
@@ -522,6 +528,7 @@ html.cnys body.b-theme__template__night .b-seriesupdate__block_list_item {
   display: block;
   min-height: 0;
   margin: 0;
+  padding: 0;
   border: 0;
   border-radius: var(--r-s);
   background: none !important;
@@ -532,48 +539,50 @@ html.cnys body.b-theme__template__night .b-seriesupdate__block_list_item:hover {
   background: var(--c-surface-2) !important;
 }
 
+/* A row is two lines of the same height everywhere: the title with the episode, the season with the
+   voice-over. The site's two cells dissolve into one grid, so the four pieces align across rows. */
 html.cnys body .b-seriesupdate__block_list_item_inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px var(--s-3);
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-3);
+  /* Right-hand pieces end on one line; the episode is a bare text node and can only be placed from here. */
+  justify-items: end;
   height: auto;
-  margin: 0 calc(-1 * var(--s-2));
+  margin: 0;
   padding: 7px var(--s-2) !important;
 }
 
-html.cnys body .b-seriesupdate__block_list_item_inner .cell-1 {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  font: var(--t-meta);
-  color: var(--c-text-3) !important;
+html.cnys body .b-seriesupdate__block_list_item_inner .cell {
+  display: contents;
 }
 
 html.cnys body .b-seriesupdate__block_list_link {
+  grid-area: 1 / 1;
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: var(--t-meta);
-  font-weight: 500;
+  font-weight: 550;
   color: var(--c-text-1) !important;
+  text-decoration: none !important;
 }
 
 html.cnys body .b-seriesupdate__block_list_item_inner .cell-1 .season {
-  color: var(--c-text-3) !important;
-}
-
-html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 {
-  flex: none;
-  max-width: 45%;
-  width: auto;
+  grid-area: 2 / 1;
+  justify-self: start;
   font: var(--t-micro);
-  font-weight: 450;
-  color: var(--c-text-2) !important;
-  text-align: right;
+  color: var(--c-text-3) !important;
 }
 
-html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 i {
-  display: block;
-  font-style: normal;
-  color: var(--c-text-3) !important;
+/* The episode is a bare text node of the cell: it takes the free place of the first line. */
+html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 {
+  font: var(--t-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2) !important;
+  white-space: nowrap;
 }
 
 /* Voice-over labels of the site's studio: text, not a magenta badge. */
@@ -581,9 +590,16 @@ html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 * {
   background: none !important;
   box-shadow: none !important;
   padding: 0 !important;
-  color: var(--c-text-3) !important;
-  font: inherit;
+  font: var(--t-micro);
   font-style: normal;
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 > i {
+  grid-area: 2 / 2;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 html.cnys body .b-seriesupdate__block_list_item_inner .cell-2 *::before,
@@ -600,6 +616,6 @@ html.cnys body .b-seriesupdate__block_list_item.tracked .b-seriesupdate__block_l
   width: 6px;
   height: 6px;
   margin: 0 6px 2px 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--c-accent);
 }

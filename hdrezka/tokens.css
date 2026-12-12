@@ -96,10 +96,22 @@
   --content: 1680px;
   --header-h: 56px;
 
-  /* Shape and motion */
+  /* Shape. Four radii, each with one job:
+     --r-s    marks and rows that sit inside a rounded parent: badges on posters, rows of menus and lists, tags
+     --r-m    controls and posters: buttons, fields, chips, tabs, header links, page numbers, cards
+     --r-l    surfaces: panels, popovers, dialogs, the player, the room bar, the large poster
+     --r-full icon buttons, avatars, dots, switches */
   --r-s: 6px;
   --r-m: 10px;
   --r-l: 16px;
+  --r-full: 999px;
+
+  /* Floating layers (header menus, live search, popovers): one frosted sheet. */
+  --c-float: rgb(22 24 27 / 0.8);
+  --float-blur: blur(28px) saturate(1.6);
+  --shadow-float: 0 0 0 1px var(--c-line), 0 24px 56px -12px rgb(0 0 0 / 0.75);
+
+  /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --fast: 120ms;
   --slow: 220ms;

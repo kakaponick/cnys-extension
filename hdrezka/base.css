@@ -43,7 +43,7 @@ html.cnys *::-webkit-scrollbar-thumb {
   background: var(--c-surface-3);
   border: 3px solid transparent;
   background-clip: padding-box;
-  border-radius: 10px;
+  border-radius: var(--r-full);
 }
 
 html.cnys *::-webkit-scrollbar-thumb:hover {
@@ -184,7 +184,8 @@ html.cnys body .b-content__main_filters_link.active {
   color: var(--c-bg) !important;
 }
 
-/* Pagination. */
+/* Pagination: page numbers are controls, the current page wears the «selected» look of the tabs,
+   the arrows are round buttons like the arrows of the rows. */
 html.cnys body .b-navigation {
   display: flex;
   flex-wrap: wrap;
@@ -204,6 +205,7 @@ html.cnys body .b-navigation > span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   min-width: 40px;
   height: 40px;
   margin: 0;
@@ -212,6 +214,7 @@ html.cnys body .b-navigation > span {
   background: transparent;
   color: var(--c-text-2) !important;
   font: var(--t-ui);
+  text-decoration: none !important;
 }
 
 html.cnys body .b-navigation > a:hover {
@@ -220,65 +223,129 @@ html.cnys body .b-navigation > a:hover {
 }
 
 html.cnys body .b-navigation > span:not(.nav_ext):not(.no-page) {
+  background: var(--c-text-1);
+  color: var(--c-bg) !important;
+  font-weight: 650;
+}
+
+html.cnys body .b-navigation > .nav_ext {
+  min-width: 24px;
+  padding: 0;
+  color: var(--c-text-3) !important;
+}
+
+/* Arrows */
+html.cnys body .b-navigation > a:has(> .i-sprt),
+html.cnys body .b-navigation > span.no-page {
+  width: 40px;
+  padding: 0;
+  border-radius: var(--r-full);
   background: var(--c-surface-2);
-  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-navigation > a:has(> .i-sprt):hover {
+  background: var(--c-surface-3);
+}
+
+html.cnys body .b-navigation > :has(> .b-navigation__prev) {
+  margin-right: var(--s-3);
+}
+
+html.cnys body .b-navigation > :has(> .b-navigation__next) {
+  margin-left: var(--s-3);
 }
 
 html.cnys body .b-navigation > span.no-page {
   opacity: 0.35;
 }
 
-/* Footer: one quiet line at content width. */
-html.cnys body .b-footer {
+html.cnys body .b-navigation .b-navigation__prev,
+html.cnys body .b-navigation .b-navigation__next {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  font-size: 0;
+  filter: none;
+  background: currentColor !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys body .b-navigation .b-navigation__prev {
+  transform: scaleX(-1);
+}
+
+/* Footer: a hairline across the window, one line at content width under it. The site gives #footer a
+   fixed width of 1000 px through its id, hence the id here. */
+html.cnys body #footer.b-footer {
   width: auto;
   max-width: none;
-  margin: 0 !important;
-  padding: var(--s-5) 0;
   height: auto;
-  background: transparent !important;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
   border-top: 1px solid var(--c-line);
+  background: transparent !important;
 }
 
 html.cnys body .b-footer__inner {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+  flex-wrap: wrap;
+  height: auto;
+  padding-top: var(--s-5);
+  padding-bottom: var(--s-6);
 }
 
 html.cnys body .b-footer__left,
 html.cnys body .b-footer__right {
   float: none;
   width: auto;
+  margin: 0;
   padding: 0;
 }
 
-html.cnys body .b-footer__left {
-  flex: 1;
-}
-
 html.cnys body .b-footer__right {
-  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
   white-space: nowrap;
 }
 
 html.cnys body .b-footer__menu {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-5);
+  gap: var(--s-2) var(--s-5);
+  width: auto;
   margin: 0;
+  padding: 0;
 }
 
 html.cnys body .b-footer__menu_item {
+  width: auto;
   margin: 0;
+  padding: 0;
   float: none;
 }
 
+html.cnys body .b-footer,
 html.cnys body .b-footer a,
-html.cnys body .b-footer__copyright {
+html.cnys body .b-footer__right,
+html.cnys body .b-footer__right * {
   font: var(--t-meta);
   color: var(--c-text-3) !important;
 }
 
 html.cnys body .b-footer a:hover {
   color: var(--c-text-1) !important;
+}
+
+/* The build of the extension that draws the page, set by shell.js. */
+html.cnys .cnys-version {
+  font-variant-numeric: tabular-nums;
 }
 
 html.cnys body #main {
@@ -425,4 +492,175 @@ html.cnys .cnys-rate[data-tone="low"] b {
 /* Full-bleed decoration (the title backdrop) is sized in vw, which includes the scrollbar. */
 html.cnys body #wrapper {
   overflow-x: clip;
+}
+
+/* ---------- Shape: the site's own corners brought to the four radii of tokens.css ---------- */
+
+/* Controls and posters. */
+html.cnys body .btn,
+html.cnys body .b-field,
+html.cnys body input[type="text"],
+html.cnys body input[type="password"],
+html.cnys body input[type="email"],
+html.cnys body textarea,
+html.cnys body select,
+html.cnys body .ms-choice,
+html.cnys body .medium-editor-element,
+html.cnys body .b-content__filters_link,
+html.cnys body .b-sidelinks__link,
+html.cnys body .share-btn-item,
+html.cnys body .b-tabs__main_link,
+html.cnys body .bb-panel .bb-btn,
+html.cnys body .title_spoiler a,
+html.cnys body .b-post_direct_download-link-item,
+html.cnys body .b-post__status__tracker__download,
+html.cnys body .b-person__popup_photo,
+html.cnys body .b-collections__item {
+  border-radius: var(--r-m) !important;
+}
+
+/* Marks and rows inside a rounded parent. */
+html.cnys body .text_spoiler,
+html.cnys body .b-comment__act_label,
+html.cnys body .b-comment__act_holder_labels,
+html.cnys body .b-content__catlabel,
+html.cnys body .tooltipster-default,
+html.cnys body .tooltipster-default .tooltipster-content,
+html.cnys body .b-post__partcontent_item .rating i,
+html.cnys body .ms-drop li label,
+html.cnys body .b-post_direct_download-dropdown-item {
+  border-radius: var(--r-s) !important;
+}
+
+/* Surfaces: popovers, dialogs, side lists. */
+html.cnys body .b-popup,
+html.cnys body .b-content__bubble,
+html.cnys body .ms-drop,
+html.cnys body .b-tophead-notifications-dropdown-inner,
+html.cnys body .b-post__direct_download_wrapper,
+html.cnys body .b-post__direct_download-dropdown-list-inner,
+html.cnys body .b-favorites_content__cats_list,
+html.cnys body .b-favorites_content__cats_nolist,
+html.cnys body .b-player-block-inform,
+html.cnys body #imagelightbox {
+  border-radius: var(--r-l) !important;
+}
+
+/* ---------- Collections: a grid of wide cards ---------- */
+
+html.cnys body .b-content__collections_list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: var(--s-5) var(--s-4);
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body .b-content__collections_list > :not(.b-content__collections_item) {
+  grid-column: 1 / -1;
+}
+
+html.cnys body .b-content__collections_item {
+  position: relative;
+  float: none;
+  width: auto;
+  height: auto;
+  aspect-ratio: 208 / 120;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-1);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+html.cnys body .b-content__collections_item .cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--slow) var(--ease);
+}
+
+html.cnys body .b-content__collections_item:hover .cover {
+  transform: scale(1.04);
+}
+
+html.cnys body .b-content__collections_item .num {
+  position: absolute;
+  inset: var(--s-2) var(--s-2) auto auto;
+  width: auto;
+  height: auto;
+  padding: 3px 7px;
+  border-radius: var(--r-s);
+  background: var(--c-scrim);
+  color: var(--c-text-1);
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .b-content__collections_item .title-layer {
+  position: absolute;
+  inset: auto 0 0;
+  height: auto;
+  padding: var(--s-6) var(--s-3) 10px;
+  background: linear-gradient(to top, rgb(13 14 16 / 0.92), rgb(13 14 16 / 0));
+  /* The site blurs the picture under the caption. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.cnys body .b-content__collections_item .title {
+  display: block;
+  font: var(--t-card);
+  color: var(--c-text-1) !important;
+  text-decoration: none !important;
+}
+
+/* ---------- Dialogs of the site (#ps-…): a sheet on the dimmed page ---------- */
+
+html.cnys body #ps-infomessage-content {
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--s-6);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+  box-shadow: var(--shadow-float);
+}
+
+html.cnys body #ps-infomessage-title {
+  padding: 0;
+  font: var(--t-title);
+  letter-spacing: -0.01em;
+  color: var(--c-text-1);
+}
+
+html.cnys body #ps-infomessage-body {
+  padding: var(--s-4) 0 0;
+  font: var(--t-ui);
+  color: var(--c-text-2);
+}
+
+/* The site paints the links of a dialog as light boxes. */
+html.cnys body #ps-infomessage-body a {
+  padding: 0;
+  background: none !important;
+  color: var(--c-text-1) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html.cnys body #ps-infomessage-body .btn {
+  margin-top: var(--s-4);
+}
+
+html.cnys body #ps-close {
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body #ps-close:hover {
+  background: var(--c-surface-3);
 }

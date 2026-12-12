@@ -6,6 +6,28 @@ const TITLE = {
   playerZone: () => $('.b-translators__block') || $('#player'),
 }
 
+// Where the page stops for watching: the watch zone right under the header. When the choice rows and the
+// video together are taller than the window, the page goes further, until the bottom of the video is in
+// view — the rows above it give way, the video never does.
+function watchScrollTop() {
+  const zone = TITLE.playerZone()
+  if (!zone) return null
+
+  const line = ($('#top-nav')?.getBoundingClientRect().height || 56) + 12
+  const zoneTop = zone.getBoundingClientRect().top
+  const video = ($('#ownplayer') || zone).getBoundingClientRect()
+  const overflow = line + (video.bottom - zoneTop) + 12 - window.innerHeight
+  const rows = video.top - zoneTop
+  return window.scrollY + zoneTop - line + Math.max(0, Math.min(overflow, rows))
+}
+
+function scrollToPlayer() {
+  const top = watchScrollTop()
+  if (top == null) return
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
+}
+
 function infoRows() {
   const rows = {}
   for (const row of $$('.b-post__info > tbody > tr')) {
@@ -94,7 +116,7 @@ function buildFirstScreen() {
   // Actions
   const watch = h('button', { class: 'cnys-btn cnys-btn--primary', type: 'button', html: `${ICON.play}<span>Смотреть</span>` })
   watch.addEventListener('click', () => {
-    TITLE.playerZone()?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToPlayer()
     window.postMessage({ cnys: 'play' }, location.origin)
   })
 
@@ -105,7 +127,7 @@ function buildFirstScreen() {
     html: `${ICON.together}<span>Смотреть вместе</span>`,
   })
   together.addEventListener('click', () => {
-    TITLE.playerZone()?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToPlayer()
     window.postMessage({ cnys: 'room-on' }, location.origin)
   })
 
@@ -260,6 +282,100 @@ function setupHistory() {
   })
 }
 
+// Sections of the page, in the header. Once the title has scrolled away, the site menu gives its place to
+// the name of the title and its sections — «Описание», «Плеер», … — so every part of a long page is one
+// click away and the current one is marked. Back at the top the menu returns.
+// The watch zone also docks: a scroll that ends a little short of it is carried on, so the choice rows and
+// the whole video stand in the window. Only a scroll moving towards the zone is carried — one that leaves
+// it is left alone, so the page never holds the viewer. (CSS scroll snap was tried first: with a mouse
+// wheel its «proximity» mode would not let go of the zone.)
+function setupSections() {
+  const nav = $('#top-nav nav.b-topnav')
+  const menu = $('#topnav-menu')
+  const heading = $('.b-post__title')
+  if (!nav || !menu || !heading) return
+
+  const related = $('.b-sidelist__holder')?.previousElementSibling
+  const sections = [
+    { label: 'Описание', node: $('.cnys-title') || heading, top: true },
+    { label: 'Плеер', node: TITLE.playerZone(), dock: true },
+    { label: 'График', node: $('.b-post__schedule') },
+    { label: 'Похожее', node: related?.classList.contains('b-sidetitle') ? related : null },
+    { label: 'Отзывы', node: $('#addcomment-title') },
+  ].filter(section => section.node)
+  if (sections.length < 2) return
+
+  for (const section of sections) {
+    section.link = h('button', {
+      class: 'cnys-sections__link',
+      type: 'button',
+      text: section.label,
+      onclick: () => {
+        if (section.top) window.scrollTo({ top: 0, behavior: 'smooth' })
+        else if (section.dock) scrollToPlayer()
+        else section.node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      },
+    })
+  }
+
+  menu.after(
+    h('div', { class: 'cnys-sections' }, [
+      h('span', { class: 'cnys-sections__title', text: TITLE.name() }),
+      ...sections.map(section => section.link),
+    ]),
+  )
+
+  const root = document.documentElement
+  const headerHeight = nav.getBoundingClientRect().height || 56
+  let shown = false
+  let queued = false
+
+  const update = () => {
+    queued = false
+    const show = heading.getBoundingClientRect().bottom < headerHeight
+    if (show !== shown) {
+      shown = show
+      root.classList.toggle('cnys-sections-on', show)
+      root.classList.toggle('cnys-sections-off', !show)
+    }
+
+    // The current section is the last one whose top has passed the upper third of the window.
+    const line = headerHeight + (window.innerHeight - headerHeight) / 3
+    let current = sections[0]
+    for (const section of sections) {
+      if (section.node.getBoundingClientRect().top <= line) current = section
+    }
+    for (const section of sections) section.link.classList.toggle('is-current', section === current)
+  }
+
+  const dockReach = 120
+  let lastY = window.scrollY
+  let direction = 0
+
+  const settle = () => {
+    const stop = watchScrollTop()
+    if (stop == null) return
+    const gap = stop - window.scrollY
+    const towards = (gap > 0 && direction > 0) || (gap < 0 && direction < 0)
+    if (!towards || Math.abs(gap) < 1 || Math.abs(gap) > dockReach) return
+    direction = 0
+    scrollToPlayer()
+  }
+
+  const schedule = () => {
+    const y = window.scrollY
+    if (y !== lastY) direction = y > lastY ? 1 : -1
+    lastY = y
+    if (queued) return
+    queued = true
+    requestAnimationFrame(update)
+  }
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('scrollend', settle, { passive: true })
+  window.addEventListener('resize', schedule, { passive: true })
+  update()
+}
+
 // Entry point, kept at the end: the steps read the constants above.
 // The first screen and the watch zone are rebuilt while the page is still being parsed, as soon as the
 // blocks they read are complete, so the page is painted once and in its final shape. The rest waits for
@@ -284,6 +400,7 @@ if (document.documentElement.classList.contains('cnys')) {
     titleStep('похожее', setupRelated)
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
+    titleStep('разделы', setupSections)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
   else finish()

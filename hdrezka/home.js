@@ -19,6 +19,16 @@ function setupUpdates() {
 
   const heading = $('.b-content__htitle', panel)
   if (heading) heading.textContent = 'Обновления сериалов'
+
+  // «(1 сезон)», «(AniBaza)», «(12 декабря 2026)»: the brackets go, the place in the row says what it is.
+  const bare = node => (node.textContent = text(node).replace(/^\(|\)$/g, ''))
+  $$('.season, .cell-2 > i', panel).forEach(bare)
+  for (const date of $$('.b-seriesupdate__block_date small', panel)) {
+    bare(date)
+    date.textContent = date.textContent.replace(/\s+\d{4}$/, '')
+  }
+  // Titles are cut to one line; the full one stays a hover away.
+  for (const link of $$('.b-seriesupdate__block_list_link', panel)) link.title = text(link)
 }
 
 const CONTINUE_KEY = 'cnys-continue'

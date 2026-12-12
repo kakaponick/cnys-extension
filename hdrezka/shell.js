@@ -32,6 +32,8 @@ function mergeHeader(nav) {
 }
 
 function finishHeader() {
+  run('shell: подвал', setupFooter)
+
   const nav = $('#top-nav nav.b-topnav')
   const account = nav && $('.b-tophead-right', nav)
   if (!account) return
@@ -91,6 +93,13 @@ function setupProfile(account) {
   $('.b-tophead-logout', menu)?.closest('li')?.classList.add('cnys-menu__last')
 }
 
+// The build that draws the page, next to the site's copyright: tells at a glance which version is loaded.
+function setupFooter() {
+  const place = $('.b-footer__right')
+  if (!place || $('.cnys-version', place)) return
+  place.append(h('span', { class: 'cnys-version', text: `CNYS ${chrome.runtime.getManifest().version}` }))
+}
+
 function setupSearch() {
   const field = $('#search-field')
   const form = $('#search')
@@ -105,8 +114,9 @@ function setupSearch() {
   field.setAttribute('data-default', '')
   field.placeholder = 'Поиск фильмов и сериалов'
   if (!onResults && field.value === hint) field.value = ''
-  field.addEventListener('focus', () => form.classList.add('focused'))
-  field.addEventListener('blur', () => form.classList.remove('focused'))
+  // The wide state of the field (.focused) is left to the site's own handlers: they drop it together with
+  // the list, 350 ms after the field loses focus. Dropping it at once made the form shrink while a result
+  // was being pressed, the list slid from under the pointer and the click was lost.
 
   // Live results: «Название (Original, сериал, 2016)» → the title and a line of facts under it.
   const results = $('#search-results')

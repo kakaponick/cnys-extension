@@ -730,7 +730,7 @@ html.cnys body .b-comment .ava {
 html.cnys body .b-comment .ava img {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   object-fit: cover;
 }
 
@@ -856,4 +856,92 @@ html.cnys body .b-comment__like_it::before {
   top: 50%;
   margin: -9px 0 0;
   opacity: 0.7;
+}
+
+/* ---------- Sections in the header ----------
+   title.js puts the name of the title and its sections into the header; while the page is scrolled they
+   take the place of the site menu. */
+html.cnys .cnys-sections {
+  order: 1;
+  flex: 0 1 auto;
+  display: none;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  height: var(--header-h);
+}
+
+html.cnys-sections-on .cnys-sections {
+  display: flex;
+  animation: cnys-sections-in var(--slow) var(--ease) both;
+}
+
+html.cnys-sections-on body #topnav-menu {
+  display: none;
+}
+
+/* Only after the sections were shown once: the menu must not fade in on every page load. */
+html.cnys-sections-off body #topnav-menu {
+  animation: cnys-sections-in var(--slow) var(--ease) both;
+}
+
+@keyframes cnys-sections-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys-sections-on .cnys-sections,
+  html.cnys-sections-off body #topnav-menu {
+    animation: none;
+  }
+}
+
+html.cnys .cnys-sections__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 300px;
+  margin-right: var(--s-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--t-ui);
+  font-weight: 650;
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-sections__link {
+  flex: none;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  font: var(--t-ui);
+  color: var(--c-text-2);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys .cnys-sections__link:hover {
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-sections__link.is-current {
+  background: var(--c-surface-2);
+  color: var(--c-text-1);
+}
+
+@media (max-width: 1240px) {
+  html.cnys .cnys-sections__title {
+    display: none;
+  }
+}
+
+/* Jumps to a section stop under the header, with a little air. */
+html.cnys-title-page {
+  scroll-padding-top: calc(var(--header-h) + var(--s-3));
 }
