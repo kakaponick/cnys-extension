@@ -10,7 +10,7 @@ const playerEl = document.querySelector('#player')
 
 let isSocketEvent = false
 let isCnysConnected = false
-// The server reports how many other viewers are on this page: 0 when alone, 1 with a second one.
+// The server reports how many other viewers are on this page: 0 when alone. There is no upper limit.
 let roomOthers = 0
 let lastEvent = ''
 let connectFailed = false
@@ -39,7 +39,7 @@ const blobClip = `
 const roomBar = document.createElement('div')
 roomBar.className = 'cnys-room'
 roomBar.dataset.state = 'connecting'
-// The tile comes first for the keyboard; cnys.css stacks the three from the bottom up.
+// The tile comes first for the keyboard; cnys.css puts the link to its left and the note above it.
 roomBar.innerHTML = `
   <button class="cnys-room__tile" type="button">
     ${blobClip}
@@ -47,7 +47,7 @@ roomBar.innerHTML = `
     <span class="cnys-room__row"><i class="cnys-room__dot"></i><span class="cnys-room__status"></span></span>
     <span class="cnys-room__aura" aria-hidden="true"><i class="cnys-room__blob"></i></span>
   </button>
-  <button class="cnys-room__copy" type="button" title="Скопировать ссылку-приглашение">${linkIcon}<span>Ссылка</span></button>
+  <button class="cnys-room__copy" type="button" title="Скопировать ссылку-приглашение" aria-label="Скопировать ссылку-приглашение">${linkIcon}</button>
   <p class="cnys-room__note" aria-live="polite" hidden></p>
 `
 document.body.append(roomBar)
@@ -115,10 +115,10 @@ function renderRoom() {
       : 'Смотреть вместе: откройте комнату и отправьте ссылку тому, у кого установлен CNYS. Пауза, запуск и перемотка станут общими'
   } else {
     state = others ? 'live' : 'waiting'
-    status = others ? 'Вместе' : 'Ждём второго'
+    status = others ? 'Вместе' : 'Комната открыта'
     tip = others
       ? 'Пауза, запуск и перемотка общие. Нажмите, чтобы выйти из комнаты'
-      : 'Комната открыта, ждём второго зрителя: отправьте ему ссылку. Нажмите, чтобы закрыть комнату'
+      : 'Комната открыта, вы в ней одни: отправьте ссылку. Нажмите, чтобы закрыть комнату'
   }
 
   const count = socket.connected ? String(others + 1) : ''
@@ -128,7 +128,7 @@ function renderRoom() {
   roomToggle.title = tip
   roomToggle.setAttribute('aria-label', tip)
   roomToggle.setAttribute('aria-pressed', String(isCnysConnected))
-  // A viewer came or left: the number answers. Someone is here with you: the tile answers once.
+  // A viewer came or left: the number answers. You are no longer alone in the room: the tile answers once.
   if (roomCount.textContent !== count) {
     const first = !roomCount.textContent || !count
     roomCount.textContent = count
@@ -137,17 +137,21 @@ function renderRoom() {
   if (state === 'live' && was !== 'live') replay(roomToggle, 'is-joined')
 }
 
-// What the other viewer just did: a line above the tile, and over the video while it is full screen.
+// A line above the tile for a moment.
 let noteTimer = 0
-function announce(message) {
-  lastEvent = message
-  renderRoom()
-
+function note(message) {
   roomNote.textContent = message
   roomNote.hidden = false
   replay(roomNote, 'is-shown')
   clearTimeout(noteTimer)
   noteTimer = setTimeout(() => (roomNote.hidden = true), 2600)
+}
+
+// What another viewer just did: the line above the tile, and over the video while it is full screen.
+function announce(message) {
+  lastEvent = message
+  renderRoom()
+  note(message)
 
   const host = document.fullscreenElement
   if (!host) return
@@ -200,19 +204,15 @@ roomToggle.addEventListener('click', () => {
 })
 
 roomCopy.addEventListener('click', async () => {
-  const label = roomCopy.querySelector('span')
   const url = `${location.origin}${location.pathname}#cnys`
   try {
     await navigator.clipboard.writeText(url)
-    label.textContent = 'Скопировано'
+    note('Ссылка скопирована')
     roomCopy.classList.add('is-done')
+    setTimeout(() => roomCopy.classList.remove('is-done'), 2000)
   } catch {
-    label.textContent = 'Не вышло'
+    note('Не удалось скопировать ссылку')
   }
-  setTimeout(() => {
-    label.textContent = 'Ссылка'
-    roomCopy.classList.remove('is-done')
-  }, 2000)
 })
 
 // Buttons on the first screen of the page (title.js, the extension's own world) talk through messages.
@@ -231,11 +231,11 @@ async function enableSocketEvents() {
 
   socket.on('play', () => {
     player.api('play')
-    announce('Второй зритель включил воспроизведение')
+    announce('Зритель включил воспроизведение')
   })
   socket.on('pause', () => {
     player.api('pause')
-    announce('Второй зритель поставил на паузу')
+    announce('Зритель поставил на паузу')
   })
   socket.on('seek', time => {
     player.api('seek', time)

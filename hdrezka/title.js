@@ -3,22 +3,15 @@
 const TITLE = {
   name: () => text($('.b-post__title h1')),
   poster: () => $('.b-sidecover img')?.getAttribute('src') || '',
-  playerZone: () => $('.b-translators__block') || $('#player'),
 }
 
-// Where the page stops for watching: the watch zone right under the header. When the choice rows and the
-// video together are taller than the window, the page goes further, until the bottom of the video is in
-// view — the rows above it give way, the video never does.
-function watchScrollTop() {
-  const zone = TITLE.playerZone()
-  if (!zone) return null
+// The watch stage: #player, one window tall, with the choice rows and the video (title.css).
+const stageNode = () => $('#player.b-player')
 
-  const line = (headerRoom() || 56) + 12
-  const zoneTop = zone.getBoundingClientRect().top
-  const video = ($('#cdnplayer-container') || $('#ownplayer') || zone).getBoundingClientRect()
-  const overflow = line + (video.bottom - zoneTop) + 12 - window.innerHeight
-  const rows = video.top - zoneTop
-  return window.scrollY + zoneTop - line + Math.max(0, Math.min(overflow, rows))
+// Where the page stops for watching: the top of the stage at the top of the window.
+function watchScrollTop() {
+  const stage = stageNode()
+  return stage ? Math.round(stage.getBoundingClientRect().top + window.scrollY) : null
 }
 
 function scrollToPlayer() {
@@ -212,8 +205,14 @@ function joinNodes(nodes, separator = ', ') {
   return out
 }
 
-// Voice-over, season, episode: labelled rows above the player. Long voice-over lists fold to two rows.
+// Voice-over, season, episode: labelled rows at the top of the stage. The site keeps the voice-over block
+// outside #player; it is moved in, so the stage is one box. Long voice-over lists fold to two rows; a long
+// list of episodes scrolls inside its two rows, with the current episode kept in view.
 function setupWatchZone() {
+  const stage = stageNode()
+  const block = $('.b-translators__block')
+  if (stage && block && block.parentElement !== stage) stage.prepend(block)
+
   const list = $('#translators-list')
   if (list) {
     const fold = () => {
@@ -234,6 +233,29 @@ function setupWatchZone() {
     fold()
     document.fonts.ready.then(fold)
   }
+}
+
+// The current episode stays inside the two visible lines of its list.
+function setupEpisodes() {
+  const tabs = $('#simple-episodes-tabs')
+  if (!tabs) return
+  const reveal = () => {
+    const active = $('.b-simple_episode__item.active', tabs)
+    const list = active?.closest('.b-simple_episodes__list')
+    if (!list || list.scrollHeight <= list.clientHeight + 1) return
+    list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2
+  }
+  reveal()
+  // The site redraws the lists when the voice-over or the season changes, and marks the episode on a click.
+  let queued = false
+  new MutationObserver(() => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(() => {
+      queued = false
+      reveal()
+    })
+  }).observe(tabs, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
 }
 
 function setupRelated() {
@@ -285,98 +307,111 @@ function setupHistory() {
   })
 }
 
-// Sections of the page, in the header. Once the title has scrolled away, the site menu gives its place to
-// the name of the title and its sections — «Описание», «Плеер», … — so every part of a long page is one
-// click away and the current one is marked. Back at the top the menu returns.
-// The watch zone also docks: a scroll that ends a little short of it is carried on, so the choice rows and
-// the whole video stand in the window. Only a scroll moving towards the zone is carried — one that leaves
-// it is left alone, so the page never holds the viewer. (CSS scroll snap was tried first: with a mouse
-// wheel its «proximity» mode would not let go of the zone.)
-function setupSections() {
-  const nav = $('#top-nav nav.b-topnav')
-  const menu = $('#topnav-menu')
-  const heading = $('.b-post__title')
-  if (!nav || !menu || !heading) return
+// The page has two stops, and the wheel moves between them: the description and the watch stage.
+// One notch down from the description lands on the stage, one notch up on the stage goes back. Below the
+// stage — related titles, reviews — the page scrolls freely; coming back up, the last half-window before
+// the stage docks on it.
+// A description taller than the window has a second stop at its end, so nothing of it is skipped: from
+// the top the wheel first shows the end of the description, then the stage. Taller than two windows, it
+// scrolls freely until the stage is one window away.
+// Docked, the stage is marked with cnys-stage-on: the header is away (shell.js), the room button stands
+// in the stage's corner (cnys.css). Only the wheel is taken; the keyboard and the scrollbar stay the
+// browser's, and a scroll of theirs that ends near the stage is carried onto it.
+function setupStage() {
+  const stage = stageNode()
+  if (!stage) return
+  const root = document.documentElement
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const stageTop = () => Math.round(stage.getBoundingClientRect().top + window.scrollY)
+  const go = top => window.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' })
 
-  const related = $('.b-sidelist__holder')?.previousElementSibling
-  const sections = [
-    { label: 'Описание', node: $('.cnys-title') || heading, top: true },
-    { label: 'Плеер', node: TITLE.playerZone(), dock: true },
-    { label: 'График', node: $('.b-post__schedule') },
-    { label: 'Похожее', node: related?.classList.contains('b-sidetitle') ? related : null },
-    { label: 'Отзывы', node: $('#addcomment-title') },
-  ].filter(section => section.node)
-  if (sections.length < 2) return
-
-  for (const section of sections) {
-    section.link = h('button', {
-      class: 'cnys-sections__link',
-      type: 'button',
-      text: section.label,
-      onclick: () => {
-        if (section.top) window.scrollTo({ top: 0, behavior: 'smooth' })
-        else if (section.dock) scrollToPlayer()
-        else section.node.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      },
-    })
+  // An inner list that can still scroll the way the wheel turns keeps the wheel.
+  const scrollsInside = (node, delta) => {
+    for (let el = node; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
+      if (el.scrollHeight <= el.clientHeight + 1) continue
+      const overflow = getComputedStyle(el).overflowY
+      if (overflow !== 'auto' && overflow !== 'scroll') continue
+      if (delta > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true
+    }
+    return false
   }
 
-  menu.after(
-    h('div', { class: 'cnys-sections' }, [
-      h('span', { class: 'cnys-sections__title', text: TITLE.name() }),
-      ...sections.map(section => section.link),
-    ]),
+  // One gesture, one move: a trackpad keeps sending the tail of the swipe long after the page has moved.
+  let held = false
+  let heldUntil = 0
+  let lastWheel = 0
+
+  window.addEventListener(
+    'wheel',
+    event => {
+      if (event.ctrlKey || event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      if (document.fullscreenElement || scrollsInside(event.target, event.deltaY)) return
+
+      const now = performance.now()
+      if (held) {
+        if (now < heldUntil || now - lastWheel < 150) {
+          lastWheel = now
+          event.preventDefault()
+          return
+        }
+        held = false
+      }
+      lastWheel = now
+
+      const top = stageTop()
+      const y = window.scrollY
+      const view = window.innerHeight
+      const down = event.deltaY > 0
+      let target = null
+
+      if (down && y < top - 1) {
+        // Towards the stage: straight to it when it is within a window, else to the end of the description.
+        if (top - y <= view + 1) target = top
+        else if (top - y <= 2 * view) target = top - view
+      } else if (!down && Math.abs(y - top) <= 1) {
+        target = Math.max(0, top - view)
+      } else if (!down && y > top && y - top <= view / 2) {
+        target = top
+      } else if (!down && y > 0 && y < top && y <= view) {
+        target = 0
+      }
+      if (target == null) return
+
+      event.preventDefault()
+      held = true
+      heldUntil = now + 450
+      go(target)
+    },
+    { passive: false },
   )
 
-  const root = document.documentElement
-  const headerHeight = headerRoom() || 56
-  let shown = false
-  let queued = false
-
-  const update = () => {
-    queued = false
-    const show = heading.getBoundingClientRect().bottom < headerHeight
-    if (show !== shown) {
-      shown = show
-      root.classList.toggle('cnys-sections-on', show)
-      root.classList.toggle('cnys-sections-off', !show)
-    }
-
-    // The current section is the last one whose top has passed the upper third of the window.
-    const line = headerHeight + (window.innerHeight - headerHeight) / 3
-    let current = sections[0]
-    for (const section of sections) {
-      if (section.node.getBoundingClientRect().top <= line) current = section
-    }
-    for (const section of sections) section.link.classList.toggle('is-current', section === current)
-  }
-
-  const dockReach = 120
   let lastY = window.scrollY
   let direction = 0
-
-  const settle = () => {
-    const stop = watchScrollTop()
-    if (stop == null) return
-    const gap = stop - window.scrollY
-    const towards = (gap > 0 && direction > 0) || (gap < 0 && direction < 0)
-    if (!towards || Math.abs(gap) < 1 || Math.abs(gap) > dockReach) return
-    direction = 0
-    scrollToPlayer()
+  let queued = false
+  const mark = () => {
+    queued = false
+    root.classList.toggle('cnys-stage-on', Math.abs(window.scrollY - stageTop()) <= 1)
   }
-
-  const schedule = () => {
+  const onScroll = () => {
     const y = window.scrollY
     if (y !== lastY) direction = y > lastY ? 1 : -1
     lastY = y
     if (queued) return
     queued = true
-    requestAnimationFrame(update)
+    requestAnimationFrame(mark)
   }
-  window.addEventListener('scroll', schedule, { passive: true })
+  // The keyboard or the scrollbar stopped a little short of the stage, moving towards it: carry it on.
+  const settle = () => {
+    const gap = stageTop() - window.scrollY
+    const towards = (gap > 0 && direction > 0) || (gap < 0 && direction < 0)
+    if (!towards || Math.abs(gap) <= 1 || Math.abs(gap) > 120) return
+    direction = 0
+    go(stageTop())
+  }
+  window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', settle, { passive: true })
-  window.addEventListener('resize', schedule, { passive: true })
-  update()
+  window.addEventListener('resize', onScroll, { passive: true })
+  mark()
 }
 
 // Entry point, kept at the end: the steps read the constants above.
@@ -395,7 +430,8 @@ function titleStep(name, fn) {
 if (document.documentElement.classList.contains('cnys')) {
   // .b-post__actions (bookmarks) is the last block the first screen reads; a sibling after it means it is whole.
   whenParsed('.b-post__actions ~ *', () => titleStep('первый экран', buildFirstScreen))
-  whenParsed('.b-translators__block ~ *', () => titleStep('зона просмотра', setupWatchZone))
+  // #player comes after the voice-over block: once its start is parsed, the block can move into it.
+  whenParsed('#player.b-player', () => titleStep('зона просмотра', setupWatchZone))
 
   const finish = () => {
     titleStep('первый экран', buildFirstScreen)
@@ -403,7 +439,8 @@ if (document.documentElement.classList.contains('cnys')) {
     titleStep('похожее', setupRelated)
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
-    titleStep('разделы', setupSections)
+    titleStep('серии', setupEpisodes)
+    titleStep('сцена', setupStage)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
   else finish()

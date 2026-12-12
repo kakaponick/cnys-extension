@@ -53,8 +53,11 @@ function finishHeader() {
 }
 
 // The header goes away on the way down the page and comes back on any move up. It stays while the page
-// is near its top, while the pointer or the keyboard is in it (an open menu), while the pointer is at
-// the top edge of the window, and on a title once it carries the sections of the page (title.js).
+// is near its top, while the pointer or the keyboard is in it (an open menu), and comes back when the
+// pointer reaches the top edge of the window.
+// On a title docked on its watch stage (title.js, cnys-stage-on) the header is away whatever the scroll
+// did, and the pointer does not call it: the top of the stage is the row of voice-overs. One notch of the
+// wheel up leaves the stage and brings the header back.
 // Small moves are summed until they pass a step, so a trackpad's jitter does not shake the bar.
 // A script that scrolls the page on purpose may set cnys-head-away itself first: the direction of its
 // scroll keeps it.
@@ -66,13 +69,18 @@ function setupHeadroom() {
   let queued = false
 
   const set = away => root.classList.toggle('cnys-head-away', away)
-  const held = () =>
-    root.classList.contains('cnys-sections-on') || bar.matches(':hover, :focus-within')
+  const held = () => bar.matches(':hover, :focus-within')
+  const docked = () => root.classList.contains('cnys-stage-on')
 
   const update = () => {
     queued = false
     const y = window.scrollY
     const room = bar.offsetHeight * 2
+    if (docked() && !held()) {
+      set(true)
+      last = y
+      return
+    }
     if (y < room || held()) {
       set(false)
       last = y
@@ -96,13 +104,19 @@ function setupHeadroom() {
   document.addEventListener(
     'pointermove',
     event => {
-      if (event.clientY <= bar.offsetHeight && root.classList.contains('cnys-head-away')) set(false)
+      if (event.clientY <= bar.offsetHeight && !docked() && root.classList.contains('cnys-head-away')) set(false)
     },
     { passive: true },
   )
   bar.addEventListener('focusin', () => set(false))
+  bar.addEventListener('focusout', () => requestAnimationFrame(update))
+  bar.addEventListener('pointerleave', () => requestAnimationFrame(update))
+  // Docking may come without a scroll event of its own (a resize, a page opened on the stage).
+  let wasDocked = docked()
   new MutationObserver(() => {
-    if (root.classList.contains('cnys-sections-on')) set(false)
+    if (docked() === wasDocked) return
+    wasDocked = docked()
+    if (wasDocked && !held()) set(true)
   }).observe(root, { attributes: true, attributeFilter: ['class'] })
 }
 

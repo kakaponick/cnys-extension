@@ -322,13 +322,53 @@ html.cnys body.b-theme__template__night .b-post__info .persons-list-holder .pers
   color: var(--c-accent) !important;
 }
 
-/* ---------- Watch zone ---------- */
+/* ---------- Watch stage ----------
+   The most important screen of the skin. #player is a stage exactly one window tall: the choice rows —
+   voice-over, season, episode — at the top, the video in everything that is left. Nothing of it is ever
+   below the fold: more rows make the video smaller, never push it out.
+   title.js moves the voice-over block into #player (the site keeps it outside), docks the page on the
+   stage with the wheel and marks the docked state with cnys-stage-on; the header is away then.
+   The room button keeps its corner of the window (cnys.css); the picture is sized to stay clear of it.
+   The stage is as wide as the window between the gutters, so on a wide display it grows out of the text
+   column, centred on it. */
+html.cnys body .b-player {
+  --stage-w: calc(100vw - 2 * var(--gutter) - 16px);
+  --row-label: 76px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* voice-over, season, episode, video, shortcuts; the last row takes the site's empty holders. */
+  grid-template-rows: auto auto auto minmax(280px, 1fr) auto auto;
+  box-sizing: border-box;
+  width: var(--stage-w);
+  min-height: 100dvh;
+  margin: 0 0 var(--s-7) min(0px, calc((100% - var(--stage-w)) / 2));
+  padding: var(--s-4) 0 var(--s-3);
+  background: none;
+  text-align: left !important;
+}
 
-html.cnys body .b-translators__block {
+html.cnys body .b-player > * {
+  grid-column: 1 / -1;
+  grid-row: 6;
+  min-width: 0;
+}
+
+html.cnys body .b-player > .b-translators__block {
+  grid-area: 1 / 1;
   margin: 0 0 var(--s-3);
   padding: 0;
   background: none;
   border: 0;
+}
+
+html.cnys body .b-player > #simple-seasons-tabs {
+  grid-area: 2 / 1;
+  margin: 0 0 var(--s-3);
+}
+
+html.cnys body .b-player > #simple-episodes-tabs {
+  grid-area: 3 / 1;
+  margin: 0 0 var(--s-3);
 }
 
 html.cnys body .b-translators__title {
@@ -340,6 +380,8 @@ html.cnys body .b-translators__title {
   overflow: hidden;
 }
 
+/* A row: its name on the left, the chips after it; chips of a second line start under the first chip,
+   not under the name. */
 html.cnys body .b-translators__list,
 html.cnys body .b-simple_seasons__list,
 html.cnys body .b-simple_episodes__list {
@@ -355,32 +397,51 @@ html.cnys body .b-simple_episodes__list {
   cursor: default !important;
 }
 
-/* The site indents the episodes through a rule with an id; the rows start on one line. */
+html.cnys body .b-player .b-translators__list,
+html.cnys body .b-player > #simple-seasons-tabs,
+html.cnys body .b-player > #simple-episodes-tabs {
+  position: relative;
+  /* The site indents the seasons and the episodes through rules with ids. */
+  padding: 0 0 0 calc(var(--row-label) + var(--s-2)) !important;
+}
+
 html.cnys body .b-player .b-simple_episodes__list {
   padding: 0 !important;
 }
 
-html.cnys body .b-translators__list::before,
-html.cnys body .b-simple_seasons__list::before,
-html.cnys body .b-simple_episodes__list::before {
-  flex: none;
-  width: 76px;
+html.cnys body .b-player .b-translators__list::before,
+html.cnys body .b-player > #simple-seasons-tabs:has(li)::before,
+html.cnys body .b-player > #simple-episodes-tabs:has(li)::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--row-label);
   font: var(--t-meta);
+  line-height: 36px;
   color: var(--c-text-3);
 }
 
-html.cnys body .b-translators__list::before {
+html.cnys body .b-player .b-translators__list::before {
   content: "Озвучка";
 }
 
-html.cnys body .b-simple_seasons__list::before {
+html.cnys body .b-player > #simple-seasons-tabs:has(li)::before {
   content: "Сезон";
 }
 
-html.cnys body .b-simple_episodes__list::before {
+html.cnys body .b-player > #simple-episodes-tabs:has(li)::before {
   content: "Серия";
 }
 
+/* A row without chips takes no place. */
+html.cnys body .b-player > #simple-seasons-tabs:not(:has(li)),
+html.cnys body .b-player > #simple-episodes-tabs:not(:has(li)) {
+  margin: 0;
+  padding: 0 !important;
+}
+
+/* Long lists keep to two lines: voice-overs fold behind a button, episodes scroll inside their row
+   (title.js keeps the current one in view). */
 html.cnys body .b-translators__list.is-folded {
   max-height: 80px;
   overflow: hidden;
@@ -391,15 +452,20 @@ html.cnys body .b-translators__list.is-folded .b-translator__item.active {
   order: -1;
 }
 
-html.cnys body .b-translators__list::before {
-  order: -2;
-}
-
 html.cnys .cnys-fold {
-  margin: var(--s-2) 0 0 calc(76px + var(--s-2));
+  margin: var(--s-2) 0 0 calc(var(--row-label) + var(--s-2));
   height: 32px;
   background: none;
   box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+html.cnys body .b-player .b-simple_episodes__list {
+  position: relative;
+  max-height: 80px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-surface-3) transparent;
 }
 
 html.cnys body .b-translator__item,
@@ -429,6 +495,35 @@ html.cnys body.b-theme__template__night .b-simple_episode__item {
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
+/* The row already says «Сезон» and «Серия»: a chip carries the number alone, taken from the attribute
+   the site keeps on it, so a season of twenty-odd episodes is one line. The site's own words stay in
+   the markup for a screen reader. */
+html.cnys body .b-simple_season__item[data-tab_id],
+html.cnys body .b-simple_episode__item[data-episode_id],
+html.cnys body.b-theme__template__night .b-simple_season__item[data-tab_id],
+html.cnys body.b-theme__template__night .b-simple_episode__item[data-episode_id] {
+  justify-content: center;
+  /* The site fixes the width of these chips through a rule with an id. */
+  width: auto !important;
+  min-width: 36px !important;
+  padding: 0 10px;
+  font-size: 0;
+}
+
+html.cnys body .b-simple_season__item[data-tab_id]::after,
+html.cnys body .b-simple_episode__item[data-episode_id]::after {
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .b-simple_season__item[data-tab_id]::after {
+  content: attr(data-tab_id);
+}
+
+html.cnys body .b-simple_episode__item[data-episode_id]::after {
+  content: attr(data-episode_id);
+}
+
 html.cnys body.b-theme__template__night .b-translator__item:hover,
 html.cnys body.b-theme__template__night .b-simple_season__item:hover,
 html.cnys body.b-theme__template__night .b-simple_episode__item:hover {
@@ -446,6 +541,9 @@ html.cnys body.b-theme__template__night .b-simple_season__item.active {
 html.cnys body.b-theme__template__night .b-simple_episode__item.active {
   background: var(--c-accent) !important;
   color: var(--c-on-accent) !important;
+}
+
+html.cnys body .b-simple_episode__item.active::after {
   font-weight: 650;
 }
 
@@ -460,72 +558,68 @@ html.cnys body .b-translator__item .advanced {
   opacity: 0.75;
 }
 
-html.cnys body .b-simple_episode__item {
-  min-width: 44px;
-  justify-content: center;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Seasons and episodes sit together above the video. Their nodes stay in .b-player; only the order changes. */
-/* The video is as large as the window allows: its height is the limit. On wide displays that is more than
-   the text column, so the video (with the room bar under it) grows out of the column, centred on it. */
-html.cnys body .b-player {
-  --player-w: min(calc(100vw - 2 * var(--gutter) - 16px), calc((100vh - var(--header-room) - 140px) * 16 / 9));
-  --player-x: min(0px, calc((100% - var(--player-w)) / 2));
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 var(--s-7);
-  padding: 0;
+/* The video: #cdnplayer-container with the site's player, #ownplayer when the site shows its region or
+   licence stub instead, #youtubeplayer for an embedded trailer. The holder is the cell the rows left;
+   the picture inside is the largest 16:9 box that fits the cell, by its width or by its height. */
+html.cnys body .b-player > #cdnplayer-container,
+html.cnys body .b-player > #ownplayer,
+html.cnys body .b-player > #youtubeplayer {
+  grid-area: 4 / 1 / 5 / -1;
+  container-type: size;
+  display: grid;
+  place-items: start center;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0;
+  margin: 0 !important;
+  aspect-ratio: auto;
+  border-radius: 0;
+  overflow: visible;
   background: none;
-  text-align: left !important;
 }
 
-html.cnys body .b-player > * {
-  order: 4;
-}
-
-html.cnys body .b-player > #simple-seasons-tabs {
-  order: 1;
-  margin: 0 0 var(--s-3);
-  /* The site indents the seasons by 14 px; the three rows share one left edge. */
-  padding: 0 !important;
-}
-
-html.cnys body .b-player > #simple-episodes-tabs {
-  order: 2;
-  margin: 0 0 var(--s-3);
-  padding: 0;
-}
-
-/* The video holder: #cdnplayer-container with the site's player, #ownplayer when the site shows its
-   region or licence stub instead, #youtubeplayer for an embedded trailer. */
-html.cnys body .b-player > #cdnplayer-container,
-html.cnys body .b-player > #ownplayer,
-html.cnys body .b-player > #youtubeplayer {
-  order: 3;
-}
-
-/* The player fits the window: the choice rows and the video share one screen. */
-html.cnys body .b-player > #cdnplayer-container,
-html.cnys body .b-player > #ownplayer,
-html.cnys body .b-player > #youtubeplayer {
-  width: var(--player-w) !important;
-  min-width: min(100%, 640px);
-  margin: var(--s-2) 0 0 var(--player-x) !important;
+html.cnys body .b-player > #cdnplayer-container > #cdnplayer,
+html.cnys body .b-player > #ownplayer > #videoplayer,
+html.cnys body .b-player > #youtubeplayer > iframe {
+  width: min(100cqw, calc(100cqh * 16 / 9)) !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+  margin: 0 !important;
   border-radius: var(--r-l);
   overflow: hidden;
   background: #000;
 }
 
-/* Region or licence stub of the site: the same 16:9 box the video would take, the message in its centre. */
-html.cnys body .b-player > #ownplayer:has(.b-player__restricted) {
-  background: var(--c-surface-1);
+/* The room button and its link stand in the lower right corner of the window, where the player keeps
+   its own buttons. The picture never goes under them: it is the larger of the two boxes that stay clear —
+   one narrow enough to end before the button (the picture is centred, so it gives way on both sides),
+   one short enough to end above it.
+   --clear-x: from the right edge of the stage to the left edge of the link, and a gap.
+   --clear-y: from the bottom of the video's cell to the top of the button, and a gap. */
+html.cnys body:has(> .cnys-room) .b-player > #cdnplayer-container > #cdnplayer,
+html.cnys body:has(> .cnys-room) .b-player > #ownplayer > #videoplayer,
+html.cnys body:has(> .cnys-room) .b-player > #youtubeplayer > iframe {
+  --clear-x: calc(224px - var(--gutter));
+  --clear-y: 56px;
+  width: max(
+    min(100cqw - 2 * var(--clear-x), 100cqh * 16 / 9),
+    min(100cqw, (100cqh - var(--clear-y)) * 16 / 9)
+  ) !important;
 }
 
-/* #videoplayer keeps its 16:9 shape from legacy.css; as a grid it stretches the stub over itself. */
-html.cnys body #ownplayer:has(.b-player__restricted) #videoplayer {
+/* Shortcuts: one quiet line under the picture. */
+html.cnys body .b-player > .cnys-keys {
+  grid-area: 5 / 1 / 6 / -1;
+  justify-content: center;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+}
+
+/* Region or licence stub of the site: the same 16:9 box the video would take, the message in its centre. */
+/* #videoplayer is the 16:9 box; as a grid it stretches the stub over itself. */
+html.cnys body .b-player > #ownplayer:has(.b-player__restricted) > #videoplayer {
   display: grid;
-  background: none;
+  background: var(--c-surface-1);
 }
 
 html.cnys body .b-player__restricted {
@@ -884,91 +978,6 @@ html.cnys body .b-comment__like_it::before {
   top: 50%;
   margin: -9px 0 0;
   opacity: 0.7;
-}
-
-/* ---------- Sections in the header ----------
-   title.js puts the name of the title and its sections into the header; while the page is scrolled they
-   take the place of the site menu. */
-html.cnys .cnys-sections {
-  order: 1;
-  flex: 0 1 auto;
-  display: none;
-  align-items: center;
-  gap: var(--s-1);
-  min-width: 0;
-  height: var(--header-h);
-  margin: 0 auto;
-}
-
-html.cnys-sections-on .cnys-sections {
-  display: flex;
-  animation: cnys-sections-in var(--slow) var(--ease) both;
-}
-
-html.cnys-sections-on body #topnav-menu {
-  display: none;
-}
-
-/* Only after the sections were shown once: the menu must not fade in on every page load. */
-html.cnys-sections-off body #topnav-menu {
-  animation: cnys-sections-in var(--slow) var(--ease) both;
-}
-
-@keyframes cnys-sections-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.cnys-sections-on .cnys-sections,
-  html.cnys-sections-off body #topnav-menu {
-    animation: none;
-  }
-}
-
-html.cnys .cnys-sections__title {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 300px;
-  margin-right: var(--s-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: var(--t-ui);
-  font-weight: 650;
-  color: var(--c-text-1);
-}
-
-html.cnys .cnys-sections__link {
-  flex: none;
-  height: 40px;
-  margin: 0;
-  padding: 0 12px;
-  border: 0;
-  /* In the header capsule: round like it (tokens.css, --r-full). */
-  border-radius: var(--r-full);
-  background: none;
-  font: var(--t-ui);
-  color: var(--c-text-2);
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-html.cnys .cnys-sections__link:hover {
-  color: var(--c-text-1);
-}
-
-html.cnys .cnys-sections__link.is-current {
-  background: var(--c-surface-2);
-  color: var(--c-text-1);
-}
-
-@media (max-width: 1240px) {
-  html.cnys .cnys-sections__title {
-    display: none;
-  }
 }
 
 /* Jumps to a section stop under the header, with a little air. */
