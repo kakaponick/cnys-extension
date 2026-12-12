@@ -14,7 +14,7 @@ On an HDRezka title page with a video player, the extension connects to its sync
 
 Once you press «Смотреть вместе», the extension also sends the player's actions in that room: play, pause, seek with its time, and, when another viewer joins, the current position, voice-over, season and episode. The server relays them to the other viewers of the room.
 
-The extension sends no name, email, HDRezka account, cookies or password. The data are not sold, are not shared with third parties, and are not used for advertising or any purpose other than the synchronisation described above.
+The extension sends no name, email, HDRezka account, cookies or password. The server has no database: a room lives in its memory only while someone is connected to it. When a viewer joins a room, the server writes the position, voice-over, season and episode it relays to its console log, kept by the hosting provider (Fly.io) for a short time; like any web server, the host also sees the IP address of the connection. The data are not sold, are not shared with third parties, and are not used for advertising or any purpose other than the synchronisation described above.
 
 ## Contact
 
@@ -38,7 +38,7 @@ CNYS — расширение браузера для сайта HDRezka (hdrezk
 
 После нажатия «Смотреть вместе» расширение отправляет в эту комнату ещё и действия плеера: пуск, паузу, перемотку со временем, а когда подключается другой зритель — текущую позицию, озвучку, сезон и серию. Сервер передаёт их остальным зрителям комнаты.
 
-Расширение не отправляет имени, email, аккаунта HDRezka, cookies или паролей. Данные не продаются, не передаются третьим лицам и не используются для рекламы или для чего-либо, кроме описанной синхронизации.
+Расширение не отправляет имени, email, аккаунта HDRezka, cookies или паролей. Базы данных у сервера нет: комната живёт в его памяти, только пока к ней кто-то подключён. Когда зритель присоединяется к комнате, сервер записывает передаваемые позицию, озвучку, сезон и серию в свой журнал, который хостинг (Fly.io) хранит недолго; как и любой веб-сервер, хостинг видит IP-адрес подключения. Данные не продаются, не передаются третьим лицам и не используются для рекламы или для чего-либо, кроме описанной синхронизации.
 
 ## Связь
 
