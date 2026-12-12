@@ -79,7 +79,7 @@ a,
 .b-content__section_description,
 .b-collections__newest,
 .b-content__crumbs,
-.b-content__inline_inner_mainprobar > div:nth-child(2),
+.b-content__inline_inner_mainprobar > div:nth-child(2):not(.b-content__inline_items),
 .glory {
   display: none !important;
 }
@@ -1409,13 +1409,6 @@ body .b-post__description {
   border-radius: var(--r-l);
 }
 
-@media (max-width: 1366px) {
-  #cdnplayer,
-  #cdnplayer-container {
-    height: 75vh !important;
-  }
-}
-
 @media (max-width: 1498px) {
   body .b-newest_slider {
     max-width: 1350px;
@@ -1779,38 +1772,12 @@ body #cdnplayer_control_cc_icon0 + pjsdiv {
   height: 36px !important;
 }
 
-/* Player options icon */
-body #cdnplayer_control_cc + pjsdiv > pjsdiv:nth-child(2) {
-  top: -10px !important;
-  left: -10px !important;
-}
-
-/* Player options click area */
-body #cdnplayer_control_cc + pjsdiv > pjsdiv:nth-child(3) {
-  top: -19px !important;
-  left: -14px !important;
-  width: 32px !important;
-  height: 36px !important;
-}
+/* The settings and full-screen marks are centred on their anchors by the player itself. The offsets
+   that stood here were written for an older markup of the player and pushed both marks 10 px up. */
 
 /* Player options hd icon */
 body #cdnplayer_control_cc + pjsdiv > pjsdiv:nth-child(4) {
   left: 0px !important;
-}
-
-/* Player fullscreen & exit fullscreen icon */
-body #cdnplayer_control_fullscreen > pjsdiv:nth-child(2),
-body #cdnplayer_control_fullscreen > pjsdiv:nth-child(3) {
-  top: -10px !important;
-  left: -5px !important;
-}
-
-/* Player fullscreen click area */
-body #cdnplayer_control_fullscreen > pjsdiv:nth-child(4) {
-  top: -20px !important;
-  left: -12px !important;
-  width: 33px !important;
-  height: 36px !important;
 }
 
 body #cdnplayer_control_cc_icon0:before {

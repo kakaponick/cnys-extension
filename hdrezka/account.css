@@ -115,9 +115,10 @@ html.cnys body .b-tabs__main_link.active {
   color: var(--c-text-1) !important;
 }
 
-/* The Premium tabs of the settings page go with the rest of the upsell. */
-html.cnys body .b-tabs__main_item:has(> a[href*="premium"]),
-html.cnys body .b-tabs__main_item:has(> a[href*="payments"]) {
+/* The Premium tabs of the settings page go with the rest of the upsell — for accounts without Premium.
+   A subscriber manages the subscription and sees the payments there. */
+html.cnys body:not(.b-premium_user__body) .b-tabs__main_item:has(> a[href*="premium"]),
+html.cnys body:not(.b-premium_user__body) .b-tabs__main_item:has(> a[href*="payments"]) {
   display: none;
 }
 
@@ -402,11 +403,19 @@ html.cnys-history body .b-videosaves__list_item .controls-holder .delete::after 
 
 /* ---------- Favourites ---------- */
 
+/* The subscriber's variant of the page keeps a strip for a side column; the page has none. */
 html.cnys-favourites body .b-content__inline_inner_mainprobar {
   display: flex;
   flex-direction: row-reverse;
   align-items: flex-start;
   gap: var(--s-5);
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Beside the panel the cards keep the width they have in the other lists. */
+html.cnys-favourites body .b-content__inline_inner_mainprobar .b-content__inline_items {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
 }
 
 html.cnys-favourites body .b-favorites_content__sidebar {
@@ -466,6 +475,340 @@ html.cnys-favourites body .b-userset__fav_link {
 
 html.cnys-favourites body .b-favorites_content__holder {
   flex: 1;
+  min-width: 0;
+}
+
+/* Sections of the bookmarks: a panel of rows — grip, name, count, edit. The panel follows the page. */
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-favorites_content__sidebar {
+  position: sticky;
+  top: calc(var(--header-h) + var(--s-4));
+  padding: var(--s-2);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  border: 0;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item::before,
+html.cnys-favourites body .b-favorites_content__cats_list_item::after {
+  content: none;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item:hover,
+html.cnys-favourites body .b-favorites_content__cats_list_item:has(> .b-favorites_content__cats_list_link.active) {
+  background: var(--c-surface-2);
+}
+
+/* Grip: the site's three bullets give way to a drawn mark; it shows when the row is pointed at
+   and there is another row to swap with. */
+html.cnys-favourites body .b-favorites_content__cats_list_item .draggable {
+  position: static;
+  flex: none;
+  width: 28px;
+  height: 40px;
+  margin: 0;
+  background: currentColor;
+  color: var(--c-text-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-6 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-6 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-6 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-6 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E") center / 16px no-repeat;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item .draggable b {
+  display: none;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item:not(:only-child):hover .draggable {
+  opacity: 1;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--s-3) 0 0;
+  background: none !important;
+  font: var(--t-ui);
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+  transition: color var(--fast) var(--ease);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item:hover .b-favorites_content__cats_list_link,
+html.cnys-favourites body .b-favorites_content__cats_list_link.active {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_link .name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* «(12)» → a quiet number: the brackets are bare text. Pointing at the row puts the edit button
+   in its place. */
+html.cnys-favourites body .b-favorites_content__cats_list_link .num-holder {
+  flex: none;
+  min-width: 16px;
+  font-size: 0;
+  line-height: 0;
+  text-align: right;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_link .num-holder b {
+  display: block;
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item:hover .num-holder {
+  opacity: 0;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item .edit-cat {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--c-text-2);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item:hover .edit-cat {
+  opacity: 1;
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item .edit-cat:hover {
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_list_item .edit-cat::before {
+  content: "";
+  position: static;
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5h4L19 9l-4-4L4.5 15.5v4zM13 7l4 4'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5h4L19 9l-4-4L4.5 15.5v4zM13 7l4 4'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+/* «Создать новый раздел» closes the list as its last row. */
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-userset__fav_addcat_wrapper {
+  margin: var(--s-2) 0 0;
+  padding: var(--s-2) 0 0;
+  border-top: 1px solid var(--c-line);
+}
+
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-userset__fav_addcat_inner {
+  padding: 0;
+}
+
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-userset__fav_link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 var(--s-3) 0 6px;
+  border-radius: var(--r-s);
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-userset__fav_link::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys-favourites:not(.cnys-favourites-empty) body .b-userset__fav_link:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
+/* The name of a new section: a field and its button on one line. */
+html.cnys-favourites body .b-userset__fav_addcat_editor {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-1);
+}
+
+html.cnys-favourites body .b-userset__fav_addcat_editor[style*="block"] {
+  display: flex !important;
+}
+
+html.cnys-favourites body .b-userset__fav_addcat_editor .field {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 var(--s-3);
+  float: none;
+}
+
+html.cnys-favourites body .b-userset__fav_addcat_editor .btn {
+  flex: none;
+  width: auto;
+  margin: 0;
+  float: none;
+}
+
+html.cnys-favourites body .b-userset__fav_addcat_editor .errors {
+  order: 3;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  font: var(--t-meta);
+  color: var(--c-rate-low);
+}
+
+html.cnys-favourites body .b-userset__fav_addcat_editor .errors:empty {
+  display: none;
+}
+
+/* The dialog of a section: rename, delete. */
+html.cnys body #ps-favorites-content {
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--s-6);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+  box-shadow: var(--shadow-float);
+}
+
+html.cnys body #ps-favorites-title {
+  padding: 0;
+  font: var(--t-title);
+  letter-spacing: -0.01em;
+  color: var(--c-text-1);
+}
+
+html.cnys body #ps-favorites-case {
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+html.cnys body #ps-favorites-case > li {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: none;
+}
+
+html.cnys body #ps-favorites-case > li::before {
+  content: none;
+}
+
+html.cnys body #ps-favorites-case .change-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+html.cnys body #ps-favorites-case .change-name-link {
+  border: 0;
+  font: var(--t-ui);
+  color: var(--c-text-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+html.cnys body #ps-favorites-case .change-name-field {
+  flex: 1;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2);
+  color: var(--c-text-1);
+  font: var(--t-ui);
+  outline: none;
+  float: none;
+}
+
+html.cnys body #ps-favorites-case .change-name-field:focus {
+  box-shadow: inset 0 0 0 1px var(--c-text-3);
+}
+
+html.cnys body #ps-favorites-case .btn {
+  flex: none;
+  margin: 0;
+  float: none;
+}
+
+html.cnys body #ps-favorites-case .errors {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  font: var(--t-meta);
+  color: var(--c-rate-low);
+}
+
+html.cnys body #ps-favorites-case .errors:empty {
+  display: none;
+}
+
+html.cnys body #ps-favorites-holderbuttons {
+  display: flex;
+  justify-content: flex-start;
+  margin: var(--s-5) 0 0;
+  padding: var(--s-4) 0 0;
+  border-top: 1px solid var(--c-line);
+  text-align: left;
+}
+
+/* Deleting is the rare, final act: it stays in the corner and takes the warning colour. */
+html.cnys body #ps-favorites-holderbuttons .btn {
+  margin: 0;
+  float: none;
+  color: var(--c-rate-low) !important;
 }
 
 /* Nothing saved yet: the explanation takes the centre of the page. */
@@ -475,7 +818,7 @@ html.cnys-favourites-empty body .b-content__main_filters {
 
 html.cnys-favourites-empty body .b-content__inline_inner_mainprobar {
   justify-content: center;
-  padding: var(--s-7) 0;
+  padding: var(--s-7) 0 !important;
 }
 
 html.cnys-favourites-empty body .b-favorites_content__sidebar {
@@ -504,4 +847,30 @@ html.cnys body .b-info__message {
   margin-top: var(--s-2);
   font: var(--t-body);
   color: var(--c-text-2) !important;
+}
+
+/* Subscriber's settings: «Продлить Premium» is hidden everywhere as upsell; here it is the action of
+   the tab. It takes the look of the main button of a form, the payments link stays a plain one. */
+html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
+  display: inline-block !important;
+  height: 40px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-m) !important;
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
+  font: var(--t-ui);
+  font-weight: 650;
+  line-height: 40px;
+  text-decoration: none !important;
+  text-transform: none;
+}
+
+html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover {
+  background: #fff !important;
+}
+
+html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-payment_hist {
+  margin-left: var(--s-2);
 }

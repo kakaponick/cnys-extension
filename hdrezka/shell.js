@@ -71,7 +71,6 @@ function setupProfile(account) {
   }
   profile.classList.add('cnys-profile')
   profile.title = 'Профиль'
-  profile.append(h('span', { class: 'cnys-profile__chev', html: ICON.down }))
 
   // «Досмотреть ( 748 )» → «История просмотра» with the count as a quiet number. The counter node is the
   // site's own, it keeps updating it.
@@ -91,6 +90,26 @@ function setupProfile(account) {
     $(selector, menu)?.prepend(h('span', { class: 'cnys-menu__icon', html: icon }))
   }
   $('.b-tophead-logout', menu)?.closest('li')?.classList.add('cnys-menu__last')
+
+  // Premium: «Осталось N дней / Premium доступа / Продлить» → one status block at the top of the menu:
+  // the site's mark, the plan, what is left of it, and the action.
+  const premium = $('.b-tophead-premuser', menu)
+  const left = premium && text($('b', premium))
+  if (left) {
+    const renew = $('a', premium)
+    const mark = avatar ? getComputedStyle(avatar, '::after').backgroundImage : 'none'
+    renew?.classList.add('cnys-prem__renew')
+    premium.classList.add('cnys-prem')
+    premium.replaceChildren(
+      h('span', {
+        class: 'cnys-prem__mark',
+        style: `background-image: ${mark !== 'none' ? mark : 'url(/templates/hdrezka/images/prem-icon.svg)'}`,
+      }),
+      h('span', { class: 'cnys-prem__text' }, [h('b', { text: 'Premium' }), h('span', { text: `осталось ${left}` })]),
+      ...(renew ? [renew] : []),
+    )
+    menu.prepend(premium)
+  }
 }
 
 // The build that draws the page, next to the site's copyright: tells at a glance which version is loaded.

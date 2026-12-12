@@ -505,6 +505,7 @@ html.cnys body #wrapper #search .b-search__field {
   background: var(--c-surface-2) !important;
   color: var(--c-text-1) !important;
   font: var(--t-ui);
+  text-overflow: ellipsis;
   box-shadow: none;
   outline: none;
   transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
@@ -772,14 +773,31 @@ html.cnys body .b-topnav .b-tophead__ava.is-default img {
   display: none;
 }
 
-html.cnys .cnys-profile__chev {
-  display: inline-flex;
+/* The chevron is drawn by the stylesheet, so the pill has its final width from the first paint. */
+html.cnys body .b-topnav .b-tophead__profile::after {
+  content: "";
+  position: static;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") center / contain no-repeat;
   transition: transform var(--slow) var(--ease);
 }
 
-html.cnys body .b-topnav .b-tophead-dropdown:hover .cnys-profile__chev,
-html.cnys body .b-topnav .b-tophead-dropdown:focus-within .cnys-profile__chev {
+html.cnys body .b-topnav .b-tophead-dropdown:hover .b-tophead__profile::after,
+html.cnys body .b-topnav .b-tophead-dropdown:focus-within .b-tophead__profile::after {
   transform: rotate(180deg);
+}
+
+/* The account links wait for their place in the profile menu: shown in the bar first, they would
+   push the search field and then let it go. Inside the menu they are no longer direct children. */
+html.cnys body .b-topnav .b-tophead-right > .b-tophead__favs,
+html.cnys body .b-topnav .b-tophead-right > .b-tophead__contwatch {
+  display: none !important;
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown ul {
@@ -873,6 +891,113 @@ html.cnys body .b-topnav .b-tophead-dropdown li a > i {
 html.cnys body #wrapper #search .b-search__field::placeholder {
   color: var(--c-text-3);
   opacity: 1;
+}
+
+/* ---------- Premium account ---------- */
+
+/* The site's mark on the avatar: a badge on its edge, not a speck cut by the circle. */
+html.cnys body .b-topnav .b-tophead__ava img {
+  border-radius: var(--r-full);
+}
+
+html.cnys body.b-premium_user__body .b-topnav .b-tophead__ava {
+  position: relative;
+  overflow: visible;
+}
+
+html.cnys body.b-premium_user__body .b-topnav .b-tophead__ava::after {
+  inset: -3px -3px auto auto;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  background-color: var(--c-bg);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
+}
+
+/* The status block in the profile menu; shell.js builds it from the site's three lines. */
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--s-2);
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--r-s);
+  background: rgb(255 255 255 / 0.06) !important;
+  text-align: left;
+}
+
+html.cnys .cnys-prem__mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: center / contain no-repeat;
+}
+
+html.cnys .cnys-prem__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: var(--t-micro);
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown .cnys-prem__text b {
+  font: var(--t-ui);
+  font-weight: 600;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem a.cnys-prem__renew {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  background: rgb(255 255 255 / 0.1) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-meta) !important;
+  font-weight: 600 !important;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem a.cnys-prem__renew:hover {
+  background: rgb(255 255 255 / 0.18) !important;
+}
+
+/* The mode switch of the site holds one mode («Основной») for now: a choice of one is not shown.
+   With a second mode it becomes a two-part switch. */
+html.cnys body .b-topnav .b-tophead-dropdown li.b-tophead-premmode:not(:has(> :nth-child(2))) {
+  display: none;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.b-tophead-premmode {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 var(--s-2);
+  padding: 2px;
+  border-radius: var(--r-m);
+  background: rgb(255 255 255 / 0.06);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.b-tophead-premmode > * {
+  flex: 1;
+  justify-content: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  font: var(--t-meta) !important;
+  text-transform: none;
+  color: var(--c-text-2) !important;
+  cursor: pointer;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.b-tophead-premmode > .active {
+  background: rgb(255 255 255 / 0.12);
+  color: var(--c-text-1) !important;
 }
 
 /* Narrow windows: the wordmark gives way to the HD badge, the menu tightens. */

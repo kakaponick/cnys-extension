@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const extDir = join(root, '.dev', 'ext')
-const profileDir = join(root, '.dev', 'profile')
+// CNYS_PROFILE=<name> keeps a second sign-in (a guest, a Premium account) beside the default one.
+const profileDir = join(root, '.dev', process.env.CNYS_PROFILE || 'profile')
 const port = process.env.CNYS_CDP_PORT || '9333'
 const url = process.argv[2] || 'https://rezka.ag/'
 

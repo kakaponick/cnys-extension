@@ -218,6 +218,17 @@ html.cnys body .cnys-title__fav .b-userset__fav_link {
   border: 0;
 }
 
+/* «Раздел (12)» → the name and a quiet number, as on the bookmarks page. */
+html.cnys body .cnys-title__fav .hd-label-row label small {
+  margin-left: var(--s-2);
+  font-size: 0;
+}
+
+html.cnys body .cnys-title__fav .hd-label-row label small b {
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
 /* Description */
 html.cnys body .cnys-title .b-post__description {
   margin: var(--s-5) 0 0;
@@ -344,6 +355,11 @@ html.cnys body .b-simple_episodes__list {
   cursor: default !important;
 }
 
+/* The site indents the episodes through a rule with an id; the rows start on one line. */
+html.cnys body .b-player .b-simple_episodes__list {
+  padding: 0 !important;
+}
+
 html.cnys body .b-translators__list::before,
 html.cnys body .b-simple_seasons__list::before,
 html.cnys body .b-simple_episodes__list::before {
@@ -396,6 +412,8 @@ html.cnys body.b-theme__template__night .b-simple_episode__item {
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  /* The site gives voice-overs of a film one fixed width; a chip is as wide as its name. */
+  width: auto;
   height: 36px;
   min-width: 0;
   margin: 0;
@@ -431,6 +449,12 @@ html.cnys body.b-theme__template__night .b-simple_episode__item.active {
   font-weight: 650;
 }
 
+/* Premium voice-over: the site's own mark, spaced by the chip's gap. */
+html.cnys body .b-translator__item.b-prem_translator::before {
+  flex: none;
+  margin: 0;
+}
+
 html.cnys body .b-translator__item .advanced {
   font: var(--t-micro);
   opacity: 0.75;
@@ -463,30 +487,34 @@ html.cnys body .b-player > * {
 html.cnys body .b-player > #simple-seasons-tabs {
   order: 1;
   margin: 0 0 var(--s-3);
+  /* The site indents the seasons by 14 px; the three rows share one left edge. */
+  padding: 0 !important;
 }
 
 html.cnys body .b-player > #simple-episodes-tabs {
   order: 2;
   margin: 0 0 var(--s-3);
+  padding: 0;
 }
 
+/* The video holder: #cdnplayer-container with the site's player, #ownplayer when the site shows its
+   region or licence stub instead, #youtubeplayer for an embedded trailer. */
+html.cnys body .b-player > #cdnplayer-container,
 html.cnys body .b-player > #ownplayer,
 html.cnys body .b-player > #youtubeplayer {
   order: 3;
 }
 
 /* The player fits the window: the choice rows and the video share one screen. */
-html.cnys body .b-player > #ownplayer {
+html.cnys body .b-player > #cdnplayer-container,
+html.cnys body .b-player > #ownplayer,
+html.cnys body .b-player > #youtubeplayer {
   width: var(--player-w) !important;
   min-width: min(100%, 640px);
   margin: var(--s-2) 0 0 var(--player-x) !important;
   border-radius: var(--r-l);
   overflow: hidden;
   background: #000;
-}
-
-html.cnys body #cdnplayer-container {
-  border-radius: var(--r-l);
 }
 
 /* Region or licence stub of the site: the same 16:9 box the video would take, the message in its centre. */

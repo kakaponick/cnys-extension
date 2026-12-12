@@ -86,8 +86,10 @@ run('history page', () => {
   if (heading && !$('h1', heading)) heading.textContent = 'История просмотра'
 })
 
-// Settings: the Premium tab goes with the rest of the upsell.
+// Settings: the Premium tab goes with the rest of the upsell. A subscriber keeps it: that is where the
+// subscription is managed.
 run('settings tabs', () => {
+  if (document.body.classList.contains('b-premium_user__body')) return
   for (const link of $$('.b-tabs__main_link')) {
     if (/premium/i.test(text(link))) link.closest('.b-tabs__main_item')?.setAttribute('hidden', '')
   }

@@ -15,7 +15,7 @@ function watchScrollTop() {
 
   const line = ($('#top-nav')?.getBoundingClientRect().height || 56) + 12
   const zoneTop = zone.getBoundingClientRect().top
-  const video = ($('#ownplayer') || zone).getBoundingClientRect()
+  const video = ($('#cdnplayer-container') || $('#ownplayer') || zone).getBoundingClientRect()
   const overflow = line + (video.bottom - zoneTop) + 12 - window.innerHeight
   const rows = video.top - zoneTop
   return window.scrollY + zoneTop - line + Math.max(0, Math.min(overflow, rows))
@@ -120,10 +120,13 @@ function buildFirstScreen() {
     window.postMessage({ cnys: 'play' }, location.origin)
   })
 
+  // The page that carries the player's holder gets the room button at once, so the buttons after it do
+  // not move when the player starts; the region stub has no holder and keeps the button hidden.
+  const playable = $('.b-player > #cdnplayer-container') && !$('.b-player__restricted')
   const together = h('button', {
     class: 'cnys-btn cnys-btn--ghost cnys-title__together',
     type: 'button',
-    hidden: '',
+    hidden: playable ? null : '',
     html: `${ICON.together}<span>Смотреть вместе</span>`,
   })
   together.addEventListener('click', () => {
@@ -179,7 +182,7 @@ function buildFirstScreen() {
     together.hidden = false
     return true
   }
-  if (!reveal()) {
+  if (!playable && !reveal()) {
     const zone = $('#player')
     if (zone) {
       const observer = new MutationObserver(() => reveal() && observer.disconnect())

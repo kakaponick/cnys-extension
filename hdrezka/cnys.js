@@ -37,8 +37,9 @@ roomBar.innerHTML = `
   </div>
 `
 
-const ownPlayer = document.querySelector('.b-player > #ownplayer')
-if (ownPlayer) ownPlayer.after(roomBar)
+// The video holder is #cdnplayer-container; #ownplayer exists only around the site's region stub.
+const videoHolder = document.querySelector('.b-player > #cdnplayer-container, .b-player > #ownplayer')
+if (videoHolder) videoHolder.after(roomBar)
 else (playerEl || document.body).append(roomBar)
 
 const roomTitle = roomBar.querySelector('.cnys-room__title')
