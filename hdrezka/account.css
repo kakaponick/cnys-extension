@@ -126,12 +126,22 @@ html.cnys body .b-tabs__main_item[hidden] {
   display: none;
 }
 
-/* ---------- Profile settings ---------- */
+/* ---------- Profile settings ----------
+   Five tabs of one form. Each is a single column: a heading, its fields or switches, the button. */
+
+html.cnys body .b-user__settings .b-content__inline {
+  max-width: 560px;
+}
+
+html.cnys body .b-user__settings .b-content__inline:has(.b-payments_history_table) {
+  max-width: 1120px;
+}
 
 html.cnys body .b-user__settings .b-profile__cols {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-7);
+  padding: 0;
 }
 
 html.cnys body .b-user__settings .b-profile__col_item {
@@ -143,7 +153,8 @@ html.cnys body .b-user__settings .b-profile__col_item {
 html.cnys body .b-user__settings label,
 html.cnys body .b-profile_input-group label {
   display: block;
-  margin: 0 0 var(--s-1);
+  margin: 0 0 var(--s-2);
+  padding: 0;
   font: var(--t-meta);
   color: var(--c-text-3) !important;
 }
@@ -160,15 +171,440 @@ html.cnys body .b-profile_input-group .b-field {
   min-width: 300px;
 }
 
-html.cnys body .b-user__settings .hd-label-row label {
-  display: inline;
-  font: var(--t-meta);
-  color: var(--c-rate-low) !important;
+/* Avatar: a round picture with the button to change it on its edge. */
+html.cnys body .b-userprofile__avatar_wrapper {
+  width: 96px;
+  height: 96px;
+  margin: 0;
 }
 
 html.cnys body .b-userprofile__avatar_holder {
+  width: 96px;
+  height: 96px;
   border: 0;
+  border-radius: var(--r-full);
   background: var(--c-surface-2);
+}
+
+html.cnys body .b-userprofile__avatar_holder > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-full);
+  object-fit: cover;
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder {
+  inset: auto -4px -4px auto;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-surface-3);
+  box-shadow: 0 0 0 3px var(--c-bg);
+  overflow: hidden;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder:hover {
+  background: var(--c-text-1);
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder::after {
+  content: none;
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: var(--c-text-1);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z'/%3E%3Ccircle cx='12' cy='13' r='3.25'/%3E%3C/svg%3E") center / 18px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z'/%3E%3Ccircle cx='12' cy='13' r='3.25'/%3E%3C/svg%3E") center / 18px no-repeat;
+  pointer-events: none;
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder:hover::before {
+  background: var(--c-bg);
+}
+
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder input {
+  cursor: pointer;
+}
+
+/* With the stock picture there is nothing to delete. */
+html.cnys body .b-profile__col_item:has(.b-userprofile__avatar_holder img[src*="noavatar"]) > .hd-label-row {
+  display: none;
+}
+
+html.cnys body .b-user__settings .b-profile__col_item > .hd-label-row {
+  margin-top: var(--s-4);
+}
+
+/* Checkbox: the site hides the input and draws the box with the label's pseudo-elements. The box
+   stands before the text, the mark shows when the input is checked. */
+html.cnys body .b-user__settings .hd-label-row {
+  display: block;
+}
+
+html.cnys body .b-user__settings .hd-label-row label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  font: var(--t-ui);
+  text-indent: 0;
+  color: var(--c-text-2) !important;
+  cursor: pointer;
+  transition: color var(--fast) var(--ease);
+}
+
+html.cnys body .b-user__settings .hd-label-row label:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-user__settings .hd-label-row label::before {
+  content: "";
+  position: static;
+  order: -1;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--c-surface-3);
+  opacity: 1;
+  transform: none;
+  /* The site keeps this part hidden until the box is checked and lifts it above the other one. */
+  visibility: visible;
+  z-index: 0;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-user__settings .hd-label-row label::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0;
+  border: 0;
+  border-radius: 0;
+  /* The site paints this part as the box, through the night theme's heavier selector. */
+  background: var(--c-on-accent) !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.5 4.5 8.5-9.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.5 4.5 8.5-9.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+  z-index: 1;
+  opacity: 0;
+  transform: none;
+  transition: opacity var(--fast) var(--ease);
+}
+
+/* Checked, the site turns this part into a tick drawn with two borders. */
+html.cnys body .b-user__settings .hd-label-row input:checked + label::before {
+  border: 0;
+  background: var(--c-accent);
+  transform: none;
+}
+
+html.cnys body .b-user__settings .hd-label-row input:checked + label::after {
+  opacity: 1;
+}
+
+html.cnys body .b-user__settings .hd-label-row input:focus-visible + label::before {
+  box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-text-2);
+}
+
+/* The tabs built as a table: a heading row, then one row per field or switch. */
+html.cnys body .b-user__settings .tableform,
+html.cnys body .b-user__settings .tableform > tbody,
+html.cnys body .b-user__settings .tableform > tbody > tr,
+html.cnys body .b-user__settings .tableform > tbody > tr > td {
+  display: block;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html.cnys body .b-user__settings .tableform td.sep-title {
+  padding: 0 0 var(--s-3) !important;
+  font: var(--t-card);
+  font-size: 16px;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-user__settings .tableform tr:not(:first-child) > td.sep-title {
+  padding-top: var(--s-6) !important;
+}
+
+/* A field: the label with its help mark on one line, the input under them. */
+html.cnys body .b-user__settings .tableform td:has(> .b-field) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
+  max-width: 320px;
+  padding-bottom: var(--s-4);
+}
+
+html.cnys body .b-user__settings .tableform td:has(> .b-field) > label {
+  margin: 0;
+  line-height: 24px;
+}
+
+html.cnys body .b-user__settings .tableform td:has(> .b-field) > br {
+  display: none;
+}
+
+html.cnys body .b-user__settings .tableform td:has(> .b-field) > .b-field {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  width: 100%;
+  margin: var(--s-1) 0 0;
+}
+
+/* Help mark beside a label. */
+html.cnys body .b-passhelp {
+  display: inline-flex;
+  margin: 0;
+  vertical-align: middle;
+  cursor: help;
+}
+
+html.cnys body .b-passhelp i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: var(--r-full);
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-3);
+  font: 600 11px/1 var(--font);
+  font-style: normal;
+  color: var(--c-text-3);
+  transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .b-passhelp i::before {
+  content: "?";
+}
+
+html.cnys body .b-passhelp:hover i {
+  box-shadow: inset 0 0 0 1.5px var(--c-text-1);
+  color: var(--c-text-1);
+}
+
+/* Switches: a setting is a line with its name on the left and the switch on the right. */
+html.cnys body .b-user__settings .tableform td:has(> .hd-label-row) {
+  border-bottom: 1px solid var(--c-line);
+}
+
+html.cnys body .b-user__settings .tableform .hd-label-row label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-5);
+  min-height: 52px;
+  font: var(--t-ui);
+  font-size: 15px;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-user__settings .tableform .hd-label-row label::before {
+  order: 2;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--r-full);
+}
+
+html.cnys body .b-user__settings .tableform .hd-label-row label::after {
+  inset: 50% 18px auto auto;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0;
+  border-radius: var(--r-full);
+  background: var(--c-text-2) !important;
+  -webkit-mask: none;
+  mask: none;
+  opacity: 1;
+  transition: transform var(--slow) var(--ease), background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-user__settings .tableform .hd-label-row input:checked + label::after {
+  background: var(--c-on-accent) !important;
+  transform: translateX(16px);
+}
+
+html.cnys body .b-user__settings .fieldsubmit {
+  margin: var(--s-5) 0 0;
+  padding: 0;
+}
+
+/* Subscription: one panel with the term and what can be done with it. */
+html.cnys body .b-user__settings .tableform:has(.btn-prem) {
+  padding: var(--s-5);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+}
+
+html.cnys body .b-user__settings .tableform:has(.btn-prem) td.sep-title {
+  padding-bottom: var(--s-4) !important;
+  font: var(--t-ui);
+  font-size: 15px;
+  color: var(--c-text-2);
+}
+
+html.cnys body .b-user__settings .tableform:has(.btn-prem) td.sep-title b {
+  display: block;
+  margin-top: var(--s-1);
+  font: var(--t-title);
+  letter-spacing: -0.01em;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-user__settings .tableform:has(.btn-prem) td:has(> .btn) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* ---------- Payments: a quiet table, account.js names its columns ---------- */
+
+html.cnys body .b-payments_history_table {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  background: none;
+  font: var(--t-ui);
+  color: var(--c-text-2);
+}
+
+html.cnys body .b-payments_history_table th,
+html.cnys body .b-payments_history_table td {
+  padding: 0 var(--s-5) 0 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--c-line) !important;
+  background: none;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+html.cnys body .b-payments_history_table th {
+  height: 36px;
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+html.cnys body .b-payments_history_table td {
+  height: 52px;
+  color: var(--c-text-2);
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-payments_history_table tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+/* The running number says nothing the order of the rows does not. */
+html.cnys body .b-payments_history_table [data-col="n"] {
+  display: none;
+}
+
+html.cnys body .b-payments_history_table td[data-col="date"] {
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-payments_history_table td[data-col="sum"] {
+  font-weight: 600;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-payments_history_table [data-col="sum"],
+html.cnys body .b-payments_history_table [data-col="days"] {
+  text-align: right;
+}
+
+html.cnys body .b-payments_history_table td[data-col="id"] {
+  font: 12px/16px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--c-text-3);
+}
+
+html.cnys body .b-payments_history_table [data-col="more"] {
+  padding-right: 0;
+  text-align: right;
+}
+
+html.cnys body .b-payments_history_table td[data-col="more"] a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+  transition: color var(--fast) var(--ease);
+}
+
+html.cnys body .b-payments_history_table td[data-col="more"] a::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys body .b-payments_history_table td[data-col="more"] a:hover {
+  color: var(--c-text-1) !important;
+}
+
+/* State of a payment: a dot and a word. */
+html.cnys .cnys-pay__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--c-text-2) !important;
+}
+
+html.cnys .cnys-pay__state::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--c-text-3);
+}
+
+html.cnys .cnys-pay__state[data-state="ok"] {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys .cnys-pay__state[data-state="ok"]::before {
+  background: var(--c-rate-high);
+}
+
+html.cnys .cnys-pay__state[data-state="fail"]::before {
+  background: var(--c-rate-low);
+}
+
+html.cnys .cnys-pay__state[data-state="wait"]::before {
+  background: var(--c-rate-mid);
+}
+
+html.cnys body .b-payments_history_newpayment {
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  text-align: left;
 }
 
 /* ---------- Watch history: a grid of cards instead of a table ---------- */
@@ -872,5 +1308,5 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover {
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-payment_hist {
-  margin-left: var(--s-2);
+  margin: 0;
 }

@@ -1340,7 +1340,8 @@ body #imagelightbox {
   border-radius: var(--r-l);
 }
 
-body .tooltipster-base {
+body .tooltipster-base:has(.b-person__popup_inner),
+body .tooltipster-base:has(.b-tt_popup__loader) {
   min-width: 300px !important;
   min-height: 210px;
 }

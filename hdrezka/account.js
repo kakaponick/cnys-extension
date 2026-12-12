@@ -95,6 +95,37 @@ run('settings tabs', () => {
   }
 })
 
+// Security: «Еще раз» under «Новый пароль» does not say what to repeat when read on its own.
+run('settings password', () => {
+  const again = $('.b-user__settings label[for="password2"]')
+  if (again) again.textContent = 'Новый пароль ещё раз'
+})
+
+// Payments: the columns get names from their headings, so the styles do not count cells, and the state
+// of a payment becomes one element in every row (the site wraps only two of its three states).
+run('payments', () => {
+  const table = $('.b-payments_history_table')
+  if (!table) return
+
+  const names = { '#': 'n', id: 'id', платежка: 'gate', сумма: 'sum', дней: 'days', статус: 'status', 'дата платежа': 'date', '': 'more' }
+  const heads = $$('thead th', table)
+  const columns = heads.map(head => names[text(head).toLowerCase()] || 'other')
+  heads.forEach((head, index) => {
+    head.dataset.col = columns[index]
+    if (columns[index] === 'gate') head.textContent = 'Платёжная система'
+  })
+
+  for (const row of $$('tbody tr', table)) {
+    $$('td', row).forEach((cell, index) => {
+      cell.dataset.col = columns[index] || 'other'
+      if (columns[index] !== 'status') return
+      const word = text(cell)
+      const state = /успеш/i.test(word) ? 'ok' : /неудач|отмен|ошиб/i.test(word) ? 'fail' : 'wait'
+      cell.replaceChildren(h('span', { class: 'cnys-pay__state', 'data-state': state, text: word }))
+    })
+  }
+})
+
 run('favourites page', () => {
   const side = $('.b-favorites_content__sidebar')
   if (!side) return
