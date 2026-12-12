@@ -6,7 +6,8 @@
     "browser": "node dev/browser.mjs",
     "reload": "node dev/reload.mjs",
     "probe": "node dev/probe.mjs",
-    "room-check": "node dev/room-check.mjs"
+    "room-check": "node dev/room-check.mjs",
+    "publish": "node dev/publish.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.0"
