@@ -723,6 +723,8 @@ html.cnys body #ps-close:hover {
   }
 }
 
+/* Opening a title (card → page) takes 340 ms; going back into the card (morph.js marks it cnys-close) is
+   quicker, 300 ms. The page's crossfade ends before the poster lands. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 200ms;
@@ -730,8 +732,18 @@ html.cnys body #ps-close:hover {
 
 ::view-transition-group(cnys-poster),
 ::view-transition-group(cnys-name) {
-  animation-duration: 420ms;
+  animation-duration: 340ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root:active-view-transition-type(cnys-close)::view-transition-old(root),
+:root:active-view-transition-type(cnys-close)::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+
+:root:active-view-transition-type(cnys-close)::view-transition-group(cnys-poster),
+:root:active-view-transition-type(cnys-close)::view-transition-group(cnys-name) {
+  animation-duration: 300ms;
 }
 
 /* The two posters are one picture at two sizes. The picture the flight starts from is the one on screen and
@@ -775,7 +787,11 @@ html.cnys body #ps-close:hover {
 }
 
 ::view-transition-old(cnys-name) {
-  animation-duration: 160ms;
+  animation-duration: 140ms;
+}
+
+:root:active-view-transition-type(cnys-close)::view-transition-old(cnys-name) {
+  animation-duration: 120ms;
 }
 
 /* A side without its pair (the other page had no card or poster in view) leaves or arrives with the page's

@@ -136,8 +136,11 @@ addEventListener('pagereveal', event => {
   const fromTitle = from && titlePath(from)
   const traverse = navigation.activation?.navigationType === 'traverse'
   const card = fromTitle && (traverse || !onTitlePage()) ? cardOf(fromTitle) : null
-  if (card) namePair(cardSide(card), event.viewTransition)
-  else if (onTitlePage()) namePair(titleSide(), event.viewTransition)
+  if (card) {
+    // The poster goes back into its card: the shorter flight (base.css).
+    event.viewTransition.types?.add('cnys-close')
+    namePair(cardSide(card), event.viewTransition)
+  } else if (onTitlePage()) namePair(titleSide(), event.viewTransition)
 })
 
 // The page may grow after its first frame (rows the extension builds from its storage): the scroll is set
