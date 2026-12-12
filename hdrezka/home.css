@@ -329,7 +329,7 @@ html.cnys body .b-newest_slider_wrapper {
 html.cnys body .b-newest_slider {
   position: relative;
   width: auto;
-  max-width: calc(var(--content) + 2 * var(--gutter));
+  max-width: var(--page-max);
   margin: 0 auto;
   padding: var(--s-6) var(--gutter) 0;
   background: transparent !important;
@@ -386,25 +386,70 @@ html.cnys body .b-newest_slider__wrapper {
   overflow: visible;
 }
 
+/* The row of new titles is a native scroller. The site's carousel moves the list by its left margin,
+   one window of eight at a time, and wraps around through copies of the first and the last window; both
+   are switched off: home.js hides the copies and the arrows scroll the list. The row shows as many cards
+   as fit — eight, ten on a wide window, twelve on a very wide one — always a whole number. */
 html.cnys body .b-newest_slider__inner {
+  --per-view: 8;
   container-type: inline-size;
   width: auto;
-  margin: -8px -16px 0 0;
-  padding: 8px 0 0;
-  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
 }
 
-/* The site clips the list itself; the holder above already clips the row, with room for a card to rise. */
 html.cnys body .b-newest_slider__list {
   display: flex;
-  overflow: visible;
+  gap: var(--s-4);
+  width: auto !important;
+  /* Room above for a card to rise on hover; the scroller would cut it. */
+  margin: -8px 0 0 !important;
+  padding: 8px 0 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
   background: transparent !important;
+}
+
+html.cnys body .b-newest_slider__list::-webkit-scrollbar {
+  display: none;
 }
 
 html.cnys body .b-newest_slider__list .b-content__inline_item {
   flex: none;
-  width: calc(100cqw / 8 - 16px);
-  margin: 0 16px 0 0 !important;
+  width: calc((100cqw - (var(--per-view) - 1) * var(--s-4)) / var(--per-view));
+  margin: 0 !important;
+  scroll-snap-align: start;
+}
+
+html.cnys body .b-newest_slider__list .b-content__inline_item.cnys-clone {
+  display: none;
+}
+
+@container (max-width: 1100px) {
+  html.cnys body .b-newest_slider__list .b-content__inline_item {
+    --per-view: 6;
+  }
+}
+
+@container (min-width: 1700px) {
+  html.cnys body .b-newest_slider__list .b-content__inline_item {
+    --per-view: 10;
+  }
+}
+
+@container (min-width: 2300px) {
+  html.cnys body .b-newest_slider__list .b-content__inline_item {
+    --per-view: 12;
+  }
+}
+
+/* An arrow with nowhere to go. */
+html.cnys body .b-newest_slider .cntrl.is-off {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 html.cnys body .b-newest_slider .cntrl {

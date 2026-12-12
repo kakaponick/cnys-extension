@@ -58,11 +58,18 @@ html.cnys *::-webkit-scrollbar-track {
    the html.cnys prefix keeps the gutters above that rule. */
 html.cnys body .b-wrapper {
   width: auto;
-  max-width: calc(var(--content) + 2 * var(--gutter));
+  max-width: var(--page-max);
   padding-left: var(--gutter);
   padding-right: var(--gutter);
   margin-left: auto;
   margin-right: auto;
+}
+
+/* The bar and the footer span the window on every page, so the logo and the profile button do not
+   change place between the catalogue and a title. */
+html.cnys body #top-nav .b-wrapper,
+html.cnys body #footer .b-wrapper {
+  max-width: none;
 }
 
 html.cnys body .b-wrapper .b-wrapper {
@@ -550,10 +557,11 @@ html.cnys body #imagelightbox {
 
 html.cnys body .b-content__collections_list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
   gap: var(--s-5) var(--s-4);
   width: auto;
-  margin: 0;
+  /* The site spaces the cards with side margins of 21 px and pulls the list out by as much. */
+  margin: 0 !important;
   padding: 0;
 }
 
@@ -567,7 +575,7 @@ html.cnys body .b-content__collections_item {
   width: auto;
   height: auto;
   aspect-ratio: 208 / 120;
-  margin: 0;
+  margin: 0 !important;
   padding: 0;
   border-radius: var(--r-m);
   background: var(--c-surface-1);

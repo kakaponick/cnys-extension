@@ -94,6 +94,9 @@
   --s-8: 72px;
   --gutter: clamp(24px, 3vw, 56px);
   --content: 1680px;
+  /* Width of a page between the gutters. Reading pages (a title, a text page) keep the --content column;
+     the catalogue — home, lists, search — takes the window: early.js marks it with cnys-wide. */
+  --page-max: calc(var(--content) + 2 * var(--gutter));
   --header-h: 56px;
 
   /* Shape. Four radii, each with one job:
@@ -136,4 +139,8 @@ html.cnys body.b-theme__template__night {
   --border: var(--c-line);
   --player-color: rgb(255 255 255 / 0.8);
   --player-bg: rgb(22 24 27 / 0.86);
+}
+
+html.cnys-wide {
+  --page-max: none;
 }

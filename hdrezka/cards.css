@@ -1,6 +1,8 @@
 /* Poster card (.b-content__inline_item) and the grids it lives in: catalogue, search, favourites, related row. */
 
-/* Grid. Column counts divide the site's page size of 36, so the last row is always full. */
+/* Grid. The count grows with the window, the card stays between 135 and 210 px wide. The counts divide
+   36, the site's page size, so the last row is full; a subscriber's page holds 45 titles, which only
+   nine columns divide — on other counts its last row is short. */
 html.cnys body .b-content__inline_items {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -20,6 +22,18 @@ html.cnys body .b-content__inline_items {
   }
 }
 
+@media (min-width: 2400px) {
+  html.cnys body .b-content__inline_items {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 3400px) {
+  html.cnys body .b-content__inline_items {
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1239px) {
   html.cnys body .b-content__inline_items {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -31,15 +45,29 @@ html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
   grid-template-columns: repeat(9, minmax(0, 1fr));
 }
 
+@media (min-width: 2100px) {
+  html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 3000px) {
+  html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1239px) {
   html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
+/* The site pulls the list to the left by a margin that grows with the window (6 px at 1440, 21 px
+   at 2560); the list starts on the line of the heading. */
 html.cnys body .b-content__inline_inner,
 html.cnys body .b-content__inline_inner_mainprobar {
-  margin: 0;
+  margin: 0 !important;
   padding: 0;
   width: auto;
   float: none;

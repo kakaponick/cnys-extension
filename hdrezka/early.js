@@ -21,6 +21,9 @@ if (!STANDALONE.test(location.pathname)) {
   // cnys-loading lasts while the page is being parsed: rules under it hold the place of blocks that the
   // parser has not reached yet.
   document.documentElement.classList.add('cnys', 'cnys-loading')
+  // The catalogue takes the whole window; a title or a text page (their addresses end in .html) keeps
+  // a column that is comfortable to read. Decided by the address, so the width is right at first paint.
+  if (!/\.html$/.test(location.pathname)) document.documentElement.classList.add('cnys-wide')
   const loaded = () => document.documentElement.classList.remove('cnys-loading')
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loaded, { once: true })
   else loaded()

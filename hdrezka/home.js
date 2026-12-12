@@ -9,9 +9,81 @@ run('home', () => {
 
   // early.js rebuilds the heading of the new titles while the page is parsed; this is the late fallback.
   if (!$('.cnys-row-filters')) run('home: новинки', setupNewest)
+  run('home: ряд новинок', setupSlider)
   run('home: обновления', setupUpdates)
   setupFirstScreen().catch(error => console.warn('[CNYS] home: первый экран', error))
 })
+
+// The row of new titles scrolls natively (home.css). The site's carousel wraps around through copies of
+// the last window put before the list and of the first window put after it; the copies are hidden, and
+// the arrows scroll the list by one window instead of moving it by its margin.
+function setupSlider() {
+  const list = $('#newest-slider-content')
+  if (!list) return
+
+  const arrows = [
+    [$('.b-newest_slider .cntrl.prev'), -1],
+    [$('.b-newest_slider .cntrl.next'), 1],
+  ]
+
+  const tidy = () => {
+    const items = [...list.children]
+    const ids = items.map(item => item.dataset.id)
+    const extra = items.length - new Set(ids).size
+    const half = extra / 2
+    // [copy of the last window][the titles][copy of the first window]
+    const framed =
+      extra > 0 &&
+      Number.isInteger(half) &&
+      ids.slice(0, half).join() === ids.slice(-2 * half, -half).join() &&
+      ids.slice(-half).join() === ids.slice(half, 2 * half).join()
+    const seen = new Set()
+    items.forEach((item, index) => {
+      const copy = framed ? index < half || index >= items.length - half : seen.has(ids[index])
+      seen.add(ids[index])
+      item.classList.toggle('cnys-clone', copy)
+    })
+    // In this row the site breaks the status in two lines («1 сезон<br>8 серия»); on the card it is one
+    // line, as in the catalogue below: «1 сезон, 8 серия», «Завершен (все серии)».
+    for (const line of $$('.info br', list)) {
+      line.replaceWith(/^\s*\(/.test(line.nextSibling?.textContent || '') ? ' ' : ', ')
+    }
+  }
+
+  const mark = () => {
+    const end = list.scrollWidth - list.clientWidth
+    for (const [arrow, direction] of arrows) {
+      arrow?.classList.toggle('is-off', direction < 0 ? list.scrollLeft < 2 : list.scrollLeft > end - 2)
+    }
+  }
+
+  for (const [arrow, direction] of arrows) {
+    arrow?.addEventListener(
+      'click',
+      event => {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const gap = parseFloat(getComputedStyle(list).columnGap) || 0
+        list.scrollBy({ left: direction * (list.clientWidth + gap), behavior: 'smooth' })
+      },
+      true,
+    )
+  }
+
+  // The filter chips replace the titles; the row starts over.
+  let first = list.firstElementChild
+  new MutationObserver(() => {
+    tidy()
+    if (list.firstElementChild !== first && !list.firstElementChild?.classList.contains('cnys-clone')) list.scrollLeft = 0
+    first = list.firstElementChild
+    mark()
+  }).observe(list, { childList: true })
+  list.addEventListener('scroll', mark, { passive: true })
+  window.addEventListener('resize', mark)
+
+  tidy()
+  mark()
+}
 
 function setupUpdates() {
   const panel = $('.b-content__inline_sidebar')
