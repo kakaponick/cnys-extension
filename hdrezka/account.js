@@ -400,10 +400,19 @@ function buildHistory(list) {
 
 // Settings: the Premium tab goes with the rest of the upsell. A subscriber keeps it: that is where the
 // subscription is managed.
+// On a narrow window the row of tabs scrolls sideways: the open tab is brought into it.
 run('settings tabs', () => {
-  if (document.body.classList.contains('b-premium_user__body')) return
-  for (const link of $$('.b-tabs__main_link')) {
-    if (/premium/i.test(text(link))) link.closest('.b-tabs__main_item')?.setAttribute('hidden', '')
+  if (!document.body.classList.contains('b-premium_user__body')) {
+    for (const link of $$('.b-tabs__main_link')) {
+      if (/premium/i.test(text(link))) link.closest('.b-tabs__main_item')?.setAttribute('hidden', '')
+    }
+  }
+  const row = $('.b-tabs__main')
+  const open = row && $('.b-tabs__main_link.active', row)
+  if (open && row.scrollWidth > row.clientWidth) {
+    const tab = open.getBoundingClientRect()
+    const box = row.getBoundingClientRect()
+    row.scrollLeft += tab.left + tab.width / 2 - (box.left + box.width / 2)
   }
 })
 

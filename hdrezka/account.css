@@ -78,41 +78,112 @@ html.cnys body .btn.btn-mini {
   line-height: 32px;
 }
 
-/* Tabs */
+/* Tabs: the sections of one page. Labels on a divider, the open one marked by a straight bar that covers
+   the divider (the divider is the row's background). The bar is a pseudo-element: the link keeps the
+   rounded corners of every control (base.css) for its focus ring, a rounded border bent the bar into an arc.
+   Each link has 10px of room on either side for its focus ring, taken back by negative margins; the row
+   widens by as much and draws its divider inside, so labels and divider line up with the heading.
+   One weight for every label, so the labels keep their places from tab to tab.
+   On a narrow window the row scrolls sideways instead of wrapping into a second row of tabs. */
 html.cnys body .b-tabs__main {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-5);
-  margin: 0 0 var(--s-6);
-  padding: 0;
+  flex-wrap: nowrap;
+  gap: var(--s-6);
+  margin: 0 -10px var(--s-6);
+  padding: 0 10px;
   border: 0;
-  border-bottom: 1px solid var(--c-line);
+  background: linear-gradient(var(--c-line), var(--c-line)) 10px 100% / calc(100% - 20px) 1px no-repeat;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* A row that scrolls fades at the edge that has more tabs behind it. The fade follows the scroll; a row
+   that fits has no scroll timeline, the animation does not run and nothing fades. */
+@property --cnys-tabs-fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --cnys-tabs-fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cnys-tabs-fade {
+  from { --cnys-tabs-fade-l: 0px; --cnys-tabs-fade-r: 48px; }
+  8% { --cnys-tabs-fade-l: 48px; }
+  92% { --cnys-tabs-fade-r: 48px; }
+  to { --cnys-tabs-fade-l: 48px; --cnys-tabs-fade-r: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  html.cnys body .b-tabs__main {
+    mask-image: linear-gradient(to right, transparent, #000 var(--cnys-tabs-fade-l),
+      #000 calc(100% - var(--cnys-tabs-fade-r)), transparent);
+    animation: cnys-tabs-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 html.cnys body .b-tabs__main_item {
+  flex: none;
   margin: 0;
   float: none;
 }
 
 html.cnys body .b-tabs__main_link {
-  display: block;
-  margin: 0 0 -1px;
-  padding: var(--s-3) 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin: 0 -10px;
+  padding: 0 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
   background: none !important;
-  font: var(--t-ui);
+  font: 500 15px/20px var(--font);
+  white-space: nowrap;
   color: var(--c-text-2) !important;
+  text-decoration: none;
+  transition: color 160ms var(--ease);
+}
+
+html.cnys body .b-tabs__main_link::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--c-text-1);
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
 }
 
 html.cnys body .b-tabs__main_link:hover {
   color: var(--c-text-1) !important;
 }
 
+html.cnys body .b-tabs__main_link:hover::after {
+  opacity: 0.24;
+}
+
 html.cnys body .b-tabs__main_link.active {
-  border-bottom-color: var(--c-text-1);
   color: var(--c-text-1) !important;
+  font-weight: 500;
+}
+
+html.cnys body .b-tabs__main_link.active::after {
+  opacity: 1;
+}
+
+html.cnys body .b-tabs__main_link:focus-visible {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: -2px;
+  box-shadow: none;
 }
 
 /* The Premium tabs of the settings page go with the rest of the upsell — for accounts without Premium.
