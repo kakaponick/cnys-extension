@@ -45,7 +45,10 @@ html.cnys body #oframecdnplayer > .cnys-pl *::after {
   box-sizing: border-box;
 }
 
-html.cnys body .cnys-pl button {
+/* The reset of the overlay's buttons weighs no more than the rules of the buttons themselves, which come
+   later and win: at full weight (.cnys-pl button) it took the padding of the menu rows, the menu's head
+   and «Продолжить с …», whose own rules weigh one element less. */
+html.cnys body .cnys-pl :where(button) {
   margin: 0;
   padding: 0;
   border: 0;
