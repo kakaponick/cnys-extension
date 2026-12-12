@@ -204,7 +204,8 @@ html.cnys body .b-topnav__sub_inner {
     "finder finder";
   gap: 0 var(--s-5);
   height: auto !important;
-  margin-top: var(--s-2);
+  /* The holder hangs from the bottom of the bar; the 36px section link ends above it. */
+  margin-top: calc(var(--float-gap) - (var(--header-h) - 36px) / 2);
   padding: var(--s-3);
   border: 0;
   border-radius: var(--r-l);
@@ -545,7 +546,7 @@ html.cnys body #search .b-search__submit {
 
 /* Live results under the field: a title, a line of facts under it, the score on the right. */
 html.cnys body #search .b-search__live {
-  top: 48px;
+  top: calc(100% + var(--float-gap));
   left: 0;
   right: 0;
   width: auto;
@@ -822,7 +823,8 @@ html.cnys body .b-topnav .b-tophead-dropdown ul {
   --menu-pad: var(--s-2);
   --menu-inset: calc(var(--s-2) + var(--s-3));
   position: absolute;
-  top: calc(100% - 4px);
+  /* Under the 40px profile pill, centred in the bar. */
+  top: calc(50% + 20px + var(--float-gap));
   right: 0;
   left: auto;
   width: auto;

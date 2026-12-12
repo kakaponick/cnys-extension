@@ -113,6 +113,8 @@
   --c-float: rgb(22 24 27 / 0.8);
   --float-blur: blur(28px) saturate(1.6);
   --shadow-float: 0 0 0 1px var(--c-line), 0 24px 56px -12px rgb(0 0 0 / 0.75);
+  /* From the lower edge of the control that opens a sheet to the sheet: the same for every sheet. */
+  --float-gap: var(--s-2);
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
