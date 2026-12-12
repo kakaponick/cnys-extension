@@ -390,10 +390,15 @@ html.cnys body .b-newest_slider__wrapper {
    one window of eight at a time, and wraps around through copies of the first and the last window; both
    are switched off: home.js hides the copies and the arrows scroll the list. The row shows as many cards
    as fit — eight, ten on a wide window, twelve on a very wide one — always a whole number. */
+/* Switching the kind, the site fixes the holder's height through its inline style, measured as if the
+   cards stood in a column (some 9000 px) — under a single row that left screens of empty page. The row is
+   as tall as its cards. */
 html.cnys body .b-newest_slider__inner {
   --per-view: 8;
   container-type: inline-size;
   width: auto;
+  height: auto !important;
+  min-height: 0 !important;
   margin: 0;
   padding: 0;
   overflow: visible;
