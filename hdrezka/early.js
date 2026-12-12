@@ -63,6 +63,9 @@ if (!STANDALONE.test(location.pathname)) {
 
   // The heading of the row of new titles is rebuilt as soon as it is parsed in full (its next sibling exists).
   whenParsed('.b-newest_slider__title ~ *', () => setupNewest())
+
+  // The «Отображать» kinds of a catalogue are put in reading order once their list is parsed in full.
+  whenParsed('.b-content__main_filters ~ *', orderFilterTypes, orderFilterTypes)
 }
 
 // «Новые фильмы, сериалы, мультфильмы и аниме (отобразить все новинки)» → a heading and filter chips.
@@ -87,12 +90,40 @@ function setupNewest() {
   title.textContent = ''
   title.append(h('h2', { class: 'cnys-row-title', text: 'Новинки' }), chips)
 
+  // The site's chips are spans: they are made reachable and pressable from the keyboard.
+  const spans = $$('span[data-id]', chips)
+  for (const span of spans) {
+    span.tabIndex = 0
+    span.setAttribute('role', 'button')
+    span.addEventListener('keydown', pressOnKey)
+  }
+
   const mark = () => {
-    const active = $$('span[data-id]', chips).some(span => span.classList.contains('active'))
+    const active = spans.some(span => span.classList.contains('active'))
     all.classList.toggle('cnys-active', !active)
+    for (const span of spans) {
+      const pressed = span.classList.contains('active') || span.classList.contains('cnys-active')
+      span.setAttribute('aria-pressed', String(pressed))
+    }
   }
   mark()
   new MutationObserver(mark).observe(chips, { attributes: true, subtree: true, attributeFilter: ['class'] })
+}
+
+// Enter and Space press a control the site made of a span or a div, as they press a button.
+function pressOnKey(event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  event.currentTarget.click()
+}
+
+// «Отображать: Аниме Мультфильмы … Все»: the site writes the kinds backwards and floats them right. Put in
+// reading order, they lay out left to right without reversing the row, and Tab follows what the eye reads.
+function orderFilterTypes() {
+  for (const box of $$('.b-content__filters_types:not([data-cnys-ordered])')) {
+    for (const child of [...box.children].reverse()) box.append(child)
+    box.dataset.cnysOrdered = ''
+  }
 }
 
 function firstScreenKind() {

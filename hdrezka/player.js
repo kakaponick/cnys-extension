@@ -60,12 +60,15 @@
   }
   const speedLabel = value => (Number(value) === 1 ? 'Обычная' : `${String(value).replace('.', ',')}×`)
 
+  // The poster: the box after the video's. cnys.js names it #player_poster only once the page has loaded,
+  // later than the layer is built, so it is found by its place too.
+  const POSTER = '#player_poster, #pjsfrrscdnplayer + pjsdiv + pjsdiv'
   // Playerjs draws each control as a box with the same inline signature; its subtitles and notices are
   // boxes of their own and stay. Boxes the player adds later (an advertisement, a notice) are left alone.
   const isNative = node =>
     node.tagName === 'PJSDIV' &&
     !node.querySelector('video') &&
-    node.id !== 'player_poster' &&
+    !node.matches(POSTER) &&
     !/text-align:\s*center/.test(node.getAttribute('style') || '') &&
     !/rgb\(225, 226, 137\)|color:\s*rgb\(34, 34, 34\)/.test(node.getAttribute('style') || '') &&
     (!!node.querySelector('svg, #cdnplayer_settings, #cdnplayer_playlist') ||
@@ -97,7 +100,7 @@
       <div class="cnys-pl__spin" aria-hidden="true"></div>
       <div class="cnys-pl__flash" aria-hidden="true"></div>
       <div class="cnys-pl__bar">
-        <div class="cnys-pl__track" role="slider" tabindex="0" aria-label="Перемотка" aria-valuemin="0">
+        <div class="cnys-pl__track" role="slider" tabindex="0" title="Перемотка · ← →" aria-label="Перемотка" aria-valuemin="0">
           <div class="cnys-pl__rail"><i class="cnys-pl__buffered"></i><i class="cnys-pl__hovered"></i><i class="cnys-pl__played"></i></div>
           <i class="cnys-pl__knob"></i>
           <span class="cnys-pl__peek"><span class="cnys-pl__still" hidden></span><span class="cnys-pl__tip"></span></span>
@@ -114,9 +117,9 @@
           <div class="cnys-pl__deck"></div>
           <div class="cnys-pl__group">
             <div class="cnys-pl__room"></div>
-            <button class="cnys-pl__btn cnys-pl__next" type="button" hidden>${ICONS.next}</button>
-            <button class="cnys-pl__btn cnys-pl__cc" type="button" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
-            <button class="cnys-pl__btn cnys-pl__gear" type="button" aria-label="Настройки" aria-haspopup="true" aria-expanded="false">${ICONS.settings}</button>
+            <button class="cnys-pl__btn cnys-pl__next" type="button" title="Следующая серия" hidden>${ICONS.next}</button>
+            <button class="cnys-pl__btn cnys-pl__cc" type="button" title="Субтитры · C" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
+            <button class="cnys-pl__btn cnys-pl__gear" type="button" title="Настройки" aria-label="Настройки" aria-haspopup="true" aria-expanded="false">${ICONS.settings}</button>
             <button class="cnys-pl__btn cnys-pl__full" type="button" aria-label="На весь экран">${ICONS.expand}</button>
           </div>
         </div>
@@ -139,6 +142,7 @@
       hovered: $('.cnys-pl__hovered'),
       knob: $('.cnys-pl__knob'),
       tip: $('.cnys-pl__tip'),
+      bar: $('.cnys-pl__bar'),
       peek: $('.cnys-pl__peek'),
       still: $('.cnys-pl__still'),
       play: $('.cnys-pl__play'),
@@ -171,16 +175,24 @@
 
     const set = (name, on) => el.classList.toggle(name, !!on)
 
-    const paintTime = time => {
+    // Until the length is known (a series reads it late) there is no time to show and nothing to seek.
+    // A screen reader on the track would read the time out every second while the film plays: it hears
+    // where the film is when it stands, when it is dragged or sought (force), or when the track is not
+    // the focus.
+    const paintTime = (time, force = false) => {
       const total = duration()
       const part = total ? Math.min(1, Math.max(0, time / total)) : 0
+      set('has-duration', total > 0)
+      if (ui.track.inert !== !(total > 0)) ui.track.inert = !(total > 0)
       ui.played.style.transform = `scaleX(${part})`
       ui.knob.style.left = `${part * 100}%`
       ui.now.textContent = clock(time)
       ui.total.textContent = clock(total)
       ui.track.setAttribute('aria-valuemax', String(Math.round(total)))
-      ui.track.setAttribute('aria-valuenow', String(Math.round(time)))
-      ui.track.setAttribute('aria-valuetext', `${spoken(time)} из ${spoken(total)}`)
+      if (force || dragging || !playing() || document.activeElement !== ui.track) {
+        ui.track.setAttribute('aria-valuenow', String(Math.round(time)))
+        ui.track.setAttribute('aria-valuetext', `${spoken(time)} из ${spoken(total)}`)
+      }
     }
     const paintBuffer = () => {
       const v = video()
@@ -207,6 +219,7 @@
       ui.big.setAttribute('aria-label', from < 5 ? 'Смотреть' : `Продолжить с ${clock(from)}`)
       ui.play.innerHTML = on ? ICONS.pause : ICONS.play
       ui.play.setAttribute('aria-label', on ? 'Пауза' : 'Смотреть')
+      ui.play.title = on ? 'Пауза · K' : 'Смотреть · K'
       if (!on) wake()
     }
     const paintVolume = () => {
@@ -216,7 +229,9 @@
       const silent = muted || level === 0
       ui.mute.innerHTML = silent ? ICONS.muted : level < 0.5 ? ICONS.volumeLow : ICONS.volume
       ui.mute.setAttribute('aria-label', silent ? 'Включить звук' : 'Выключить звук')
+      ui.mute.title = silent ? 'Включить звук · M' : 'Выключить звук · M'
       ui.level.value = String(silent ? 0 : level)
+      ui.level.setAttribute('aria-valuetext', silent ? 'Звук выключен' : `${Math.round(level * 100)}%`)
       ui.level.style.setProperty('--level', `${(silent ? 0 : level) * 100}%`)
     }
     const paintFull = () => {
@@ -224,6 +239,7 @@
       set('is-fs', on)
       ui.full.innerHTML = on ? ICONS.collapse : ICONS.expand
       ui.full.setAttribute('aria-label', on ? 'Выйти из полноэкранного режима' : 'На весь экран')
+      ui.full.title = on ? 'Выйти из полноэкранного режима · F' : 'На весь экран · F'
     }
 
     // What is on: for the title in full screen and the next-episode button.
@@ -272,8 +288,11 @@
       lastY = event.clientY
       wake()
     }
-    // A sheet of the deck open in the bar holds the controls, as the settings menu does.
-    const held = () => menuOpen || dragging || !!el.querySelector('.cnys-pick.is-open')
+    // A sheet of the deck open in the bar holds the controls, as the settings menu does; so do the pointer
+    // resting on the bar and the keyboard's focus inside the player — the bar going away under them would
+    // let the next press land on the picture.
+    const held = () =>
+      menuOpen || dragging || !!el.querySelector('.cnys-pick.is-open, :focus-visible') || ui.bar.matches(':hover')
     const rest = delay => {
       clearTimeout(idleTimer)
       if (!playing()) return
@@ -288,6 +307,28 @@
     el.addEventListener('focusin', wake)
     el.addEventListener('pointerleave', () => rest(700))
 
+    // What a press found before anything answered it (the document closes the menu and the sheets on the
+    // way down, the bar wakes): a press that only closes them, or only brings back the hidden bar, does
+    // not also play or pause the film.
+    let dismiss = false
+    let wasIdle = false
+    el.addEventListener(
+      'pointerdown',
+      () => {
+        dismiss = menuOpen || !!el.querySelector('.cnys-pick.is-open')
+        wasIdle = el.classList.contains('is-idle')
+      },
+      true,
+    )
+
+    // Playerjs listens for keys on the document: the keys of the bar's own controls and of the settings
+    // menu stay with them (Space on a button presses it, the arrows move in the menu and the sliders).
+    const keep = event => {
+      if (event.target.closest?.('button, input, [role="slider"], .cnys-pl__menu')) event.stopPropagation()
+    }
+    el.addEventListener('keydown', keep)
+    el.addEventListener('keyup', keep)
+
     // ---------- Feedback in the middle ----------
     let flashTimer = 0
     const flash = (icon, label = '') => {
@@ -296,7 +337,8 @@
       void ui.flash.offsetWidth
       ui.flash.classList.add('is-shown')
       clearTimeout(flashTimer)
-      flashTimer = setTimeout(() => ui.flash.classList.remove('is-shown'), 700)
+      // As long as its animation (player.css): a calm fade is longer.
+      flashTimer = setTimeout(() => ui.flash.classList.remove('is-shown'), calm.matches ? 900 : 700)
     }
 
     // ---------- Actions ----------
@@ -308,7 +350,7 @@
       const total = duration()
       const target = Math.max(0, Math.min(total ? total - 0.5 : time, time))
       api('seek', target)
-      paintTime(target)
+      paintTime(target, true)
     }
     const seekBy = delta => {
       seekTo(current() + delta)
@@ -349,17 +391,23 @@
       return now
     }
     // The neighbouring episode: pressed as the viewer would press it, then played once the site switched.
+    // The site marks it active at once and loads the file after; a play sent before the file is there is
+    // lost, so the wait is for another source with a frame ready (as title.js's playWhenActive waits).
     const nextEpisode = () => {
       const next = activeEpisode()?.nextElementSibling
       if (!next) return
+      const playerVideo = () => document.querySelector('#oframecdnplayer video')
+      const before = playerVideo()?.currentSrc || ''
       next.click()
-      const started = Date.now()
+      const since = Date.now()
       const wait = setInterval(() => {
-        const done = next.classList.contains('active')
-        if (!done && Date.now() - started < 8000) return
+        const active = next.classList.contains('active')
+        const v = playerVideo()
+        const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
+        if (!ready && Date.now() - since < 8000) return
         clearInterval(wait)
-        if (done) api('play')
-      }, 120)
+        if (active) api('play')
+      }, 150)
     }
 
     ui.big.addEventListener('click', () => api('play'))
@@ -370,15 +418,30 @@
     ui.cc.addEventListener('click', toggleSubtitles)
     ui.next.addEventListener('click', nextEpisode)
 
-    // The picture: a click plays or pauses, a double click opens full screen (the two clicks of it cancel out).
+    // Play or pause, and the sign of what was done.
+    const toggleShown = () => {
+      const was = playing()
+      toggle()
+      flash(was ? ICONS.pause : ICONS.play)
+    }
+
+    // The picture: a click plays or pauses, a double click opens full screen. The click waits a moment for
+    // a second one, so a double click sends the room neither a play nor a pause.
+    let clickTimer = 0
     el.addEventListener('click', event => {
       if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
-      if (menuOpen) return closeMenu()
-      toggle()
-      flash(playing() ? ICONS.pause : ICONS.play)
+      if (dismiss || menuOpen) {
+        if (menuOpen) closeMenu()
+        return
+      }
+      if (wasIdle && event.clientY >= ui.bar.getBoundingClientRect().top) return wake()
+      if (event.detail > 1) return
+      clearTimeout(clickTimer)
+      clickTimer = setTimeout(toggleShown, 220)
     })
     el.addEventListener('dblclick', event => {
       if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
+      clearTimeout(clickTimer)
       toggleFull()
     })
 
@@ -530,7 +593,7 @@
           .join('')
       } else {
         ui.menu.innerHTML =
-          `<button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>${page.name}</span></button>` +
+          `<button class="cnys-pl__item cnys-pl__head" type="button" role="menuitem" data-back>${ICONS.back}<span>${page.name}</span></button>` +
           page.options
             .map(
               option =>
@@ -572,6 +635,28 @@
     document.addEventListener('pointerdown', event => {
       if (menuOpen && !event.target.closest('.cnys-pl__menu, .cnys-pl__gear')) closeMenu()
     })
+    // The keys of a menu: the arrows go round its rows, Home and End to its ends.
+    ui.menu.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const items = [...ui.menu.querySelectorAll('button')]
+      if (!items.length) return
+      const at = items.indexOf(event.target.closest('button'))
+      const last = items.length - 1
+      const to = {
+        ArrowDown: at < 0 || at === last ? 0 : at + 1,
+        ArrowUp: at <= 0 ? last : at - 1,
+        Home: 0,
+        End: last,
+      }[event.key]
+      if (to === undefined) return
+      event.preventDefault()
+      items[to].focus()
+    })
+    // Tab out of the menu closes it; the focus lost to nowhere (a row redrawn under it) does not.
+    ui.menu.addEventListener('focusout', event => {
+      const next = event.relatedTarget
+      if (menuOpen && next && !next.closest?.('.cnys-pl__menu, .cnys-pl__gear')) closeMenu()
+    })
 
     // ---------- Keys ----------
     // Taken while the player is what the viewer looks at: in full screen, on the docked stage (title.js),
@@ -606,24 +691,32 @@
           return
         }
         const onControl = target.closest?.('button, a, [role="button"]')
-        const run = action => {
+        // A switch acts once per press: a key held down repeats, and every play or pause of it would go
+        // to the room too. The repeats are still taken from Playerjs.
+        const run = (action, once = false) => {
           event.preventDefault()
           event.stopImmediatePropagation()
           taken.add(event.code)
+          if (once && event.repeat) return
           action()
           wake()
         }
         switch (event.code) {
           case 'Space':
             if (onControl) return
-            return run(() => {
-              toggle()
-              flash(playing() ? ICONS.pause : ICONS.play)
-            })
+            return run(toggleShown, true)
           case 'KeyK':
+            return run(toggleShown, true)
+          // The track as a slider: to its ends, or a minute at a time.
+          case 'Home':
+          case 'End':
+          case 'PageUp':
+          case 'PageDown':
+            if (target !== ui.track) return
             return run(() => {
-              toggle()
-              flash(playing() ? ICONS.pause : ICONS.play)
+              if (event.code === 'Home') seekTo(0)
+              else if (event.code === 'End') seekTo(duration())
+              else seekBy(event.code === 'PageUp' ? 60 : -60)
             })
           case 'ArrowLeft':
           case 'KeyJ':
@@ -645,15 +738,15 @@
             return run(() => {
               const on = toggleMute()
               flash(on ? ICONS.muted : ICONS.volume)
-            })
+            }, true)
           case 'KeyF':
-            return run(toggleFull)
+            return run(toggleFull, true)
           case 'KeyC':
             if (ui.cc.hidden) return
             return run(() => {
               const now = toggleSubtitles()
               flash(ICONS.subtitles, now || 'Выкл.')
-            })
+            }, true)
           case 'Escape':
             if (menuOpen) return run(closeMenu)
             return
@@ -691,7 +784,7 @@
       v.addEventListener('seeking', () => set('is-waiting', !v.paused))
       v.addEventListener('seeked', () => {
         set('is-waiting', false)
-        if (!dragging) paintTime(v.currentTime)
+        if (!dragging) paintTime(v.currentTime, true)
         if (!started) paintPlay()
       })
       v.addEventListener('canplay', () => set('is-waiting', false))
@@ -723,12 +816,15 @@
           if (node.querySelector?.('video') || node.tagName === 'VIDEO') bind(video())
         }
     }).observe(frame, { childList: true, subtree: false })
-    // The site moves .active between episodes and voice-overs as it switches them.
+    // The site moves .active between episodes and voice-overs as it switches them. Only those lists name
+    // what is on: the classes of the player's own layer and of the ambient light change all the time.
     const lists = document.querySelector('#player')
+    const naming =
+      '#translators-list, #simple-seasons-tabs, #simple-episodes-tabs, .b-translator__item, .b-simple_season__item, .b-simple_episode__item'
     if (lists) {
       let queued = false
-      new MutationObserver(() => {
-        if (queued) return
+      new MutationObserver(records => {
+        if (queued || !records.some(record => record.target.closest?.(naming))) return
         queued = true
         requestAnimationFrame(() => {
           queued = false
@@ -765,21 +861,32 @@
     const context = canvas.getContext('2d', { alpha: false })
     if (!context) return
 
+    // A class is added only when it is missing: every write of the attribute is a change to the page.
+    const mark = name => {
+      if (!canvas.classList.contains(name)) canvas.classList.add(name)
+    }
     const draw = source => {
       try {
         context.drawImage(source, 0, 0, canvas.width, canvas.height)
-        canvas.classList.add('is-lit')
+        mark('is-lit')
       } catch {}
     }
-    const poster = document.querySelector('#player_poster')
-    const url = poster && getComputedStyle(poster).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
-    if (url) {
+    // Playerjs paints the poster a little after the layer is built: it is looked for until it is there.
+    const posterStarted = Date.now()
+    const findPoster = () => {
+      const poster = frame.querySelector(POSTER)
+      const url = poster && getComputedStyle(poster).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
+      if (!url) {
+        if (Date.now() - posterStarted < 10000 && !canvas.classList.contains('has-frame')) setTimeout(findPoster, 250)
+        return
+      }
       const image = new Image()
       image.onload = () => {
         if (!canvas.classList.contains('has-frame')) draw(image)
       }
       image.src = url
     }
+    findPoster()
 
     let seen = true
     new IntersectionObserver(entries => {
@@ -787,27 +894,24 @@
       if (seen) run()
     }).observe(holder)
 
+    // Seven frames a second are enough for a light this blurred: a timer, not a loop at the display's rate.
     let handle = 0
-    let last = 0
     const frameOf = () => {
       const v = video()
       if (v && v.readyState >= 2) {
         draw(v)
-        canvas.classList.add('has-frame')
+        mark('has-frame')
       }
     }
-    const step = now => {
+    const step = () => {
       handle = 0
       if (!playing() || !seen || document.hidden) return
-      if (now - last > 140) {
-        last = now
-        frameOf()
-      }
-      handle = requestAnimationFrame(step)
+      frameOf()
+      handle = setTimeout(step, 140)
     }
     const run = () => {
       if (calm.matches) return frameOf()
-      if (!handle) handle = requestAnimationFrame(step)
+      if (!handle) step()
     }
     const v = video()
     v?.addEventListener('play', run)

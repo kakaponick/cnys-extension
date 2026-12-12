@@ -115,11 +115,13 @@ function buildHistory(list) {
 
     const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, 'aria-label': title, html: icon })
     item.seen = button('seen', '', ICON.check)
+    item.drop = button('drop', 'Удалить из истории', ICON.close)
 
     // The day, in a column of its own. Under a month: the number and the day of the week, on the first row
-    // of the day only. In a sparse view the months fold, and every row says its date in full.
+    // of the day only. In a sparse view the months fold, and every row says its date in full. A repeated
+    // day is hidden from sight and from a screen reader alike.
     const dated = item.group.month != null
-    item.day = h('div', { class: 'cnys-hist__day', 'aria-hidden': 'true' }, [
+    item.day = h('div', { class: 'cnys-hist__day' }, [
       dated ? h('b', { text: date.getDate() }) : null,
       dated ? h('small', { class: 'cnys-hist__wd', text: HISTORY_WEEK[date.getDay()] }) : null,
       h('small', {
@@ -147,7 +149,7 @@ function buildHistory(list) {
         ]),
         item.status,
       ]),
-      h('div', { class: 'cnys-hist__actions' }, [item.seen, button('drop', 'Удалить из истории', ICON.close)]),
+      h('div', { class: 'cnys-hist__actions' }, [item.seen, item.drop]),
     )
 
     row.addEventListener('click', event => {
@@ -173,7 +175,8 @@ function buildHistory(list) {
   for (const item of items) {
     if (!last || last.key !== item.group.key) {
       const count = h('small')
-      const node = h('h2', { class: 'cnys-hist__group' }, [h('span', { text: item.group.label }), count])
+      // A jump from the calendar leaves the keyboard on the heading of the month.
+      const node = h('h2', { class: 'cnys-hist__group', tabindex: '-1' }, [h('span', { text: item.group.label }), count])
       item.row.before(node)
       last = { ...item.group, node, count, items: [] }
       groups.push(last)
@@ -195,15 +198,28 @@ function buildHistory(list) {
     chip('fresh')('Новые серии'),
   ])
 
-  // A menu under a control of the band: one open at a time; a click outside or Escape closes it.
+  // A sheet under a control of the band (a menu or a calendar): one open at a time; a click outside, focus
+  // leaving it or Escape closes it. The sheet itself takes focus from a click on its empty parts, so such a
+  // click does not count as leaving.
   const pickers = []
-  const picker = (name, fill) => {
+  const picker = (name, popup, fill) => {
     const label = h('span', { class: 'cnys-hist__pick-label' })
-    const button = h('button', { class: `cnys-hist__pick cnys-hist__pick--${name}`, type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [
-      label,
-      h('span', { class: 'cnys-hist__chev', html: ICON.down }),
-    ])
-    const sheet = h('div', { class: `cnys-hist__sheet cnys-hist__sheet--${name}`, hidden: '' })
+    const button = h('button', {
+      class: `cnys-hist__pick cnys-hist__pick--${name}`,
+      type: 'button',
+      id: `cnys-hist-pick-${name}`,
+      'aria-haspopup': popup,
+      'aria-expanded': 'false',
+      'aria-controls': `cnys-hist-sheet-${name}`,
+    }, [label, h('span', { class: 'cnys-hist__chev', html: ICON.down })])
+    const sheet = h('div', {
+      class: `cnys-hist__sheet cnys-hist__sheet--${name}`,
+      id: `cnys-hist-sheet-${name}`,
+      role: popup,
+      'aria-labelledby': button.id,
+      tabindex: '-1',
+      hidden: '',
+    })
     const wrap = h('div', { class: 'cnys-hist__picker' }, [button, sheet])
     const self = { wrap, label, button, sheet }
     self.close = focus => {
@@ -225,13 +241,14 @@ function buildHistory(list) {
       event.stopPropagation()
       self.close(true)
     })
+    wrap.addEventListener('focusout', event => !wrap.contains(event.relatedTarget) && self.close())
     pickers.push(self)
     return self
   }
   document.addEventListener('pointerdown', event => pickers.forEach(each => !each.wrap.contains(event.target) && each.close()))
 
   const present = Object.entries(HISTORY_KINDS).filter(([key]) => items.some(item => item.kind === key))
-  const kinds = picker('kind', () =>
+  const kinds = picker('kind', 'menu', () =>
     [['', 'Все типы'], ...present].map(([key, label]) => {
       const count = items.filter(item => matches(item, { state, kind: key, query })).length
       return h('button', { class: 'cnys-hist__option', type: 'button', role: 'menuitemradio', 'aria-checked': String(key === kind), disabled: count ? null : '', dataset: { kind: key } }, [
@@ -248,28 +265,42 @@ function buildHistory(list) {
     kinds.close(true)
     apply()
   })
+  // The arrows, Home and End walk the kinds there are.
+  kinds.sheet.addEventListener('keydown', event => {
+    const options = $$('.cnys-hist__option:not(:disabled)', kinds.sheet)
+    const at = options.indexOf(document.activeElement)
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: options.length - 1 }[event.key]
+    if (to == null || !options.length) return
+    event.preventDefault()
+    options[(to + options.length) % options.length].focus()
+  })
 
-  // The month in view, and a calendar of all the others: a line a year, a cell a month.
+  // The month in view, and a calendar of all the others: a line a year, a cell a month. A cell says the
+  // month in full to a screen reader.
   let current = null
-  const months = picker('month', () => {
+  const months = picker('month', 'dialog', () => {
     const shown = groups.filter(group => !group.node.hidden)
-    const cell = (group, label) =>
+    const cell = (group, label, full) =>
       h('button', {
         class: `cnys-hist__cell${group === current ? ' is-current' : ''}`,
         type: 'button',
         disabled: group ? null : '',
         title: group ? `${group.label}: ${group.count.textContent}` : null,
+        'aria-label': full,
+        'aria-current': group && group === current ? 'true' : null,
         dataset: group ? { key: group.key } : {},
         text: label,
       })
     const near = shown.filter(group => group.month == null && group.key !== 'none')
     const years = [...new Set(shown.map(group => group.year).filter(Boolean))]
     return [
-      near.length ? h('div', { class: 'cnys-hist__near' }, near.map(group => cell(group, group.label))) : null,
+      near.length ? h('div', { class: 'cnys-hist__near' }, near.map(group => cell(group, group.label, group.label))) : null,
       ...years.map(year =>
         h('div', { class: 'cnys-hist__cal' }, [
           h('span', { class: 'cnys-hist__cal-year', text: year }),
-          ...HISTORY_SHORT.map((label, month) => cell(shown.find(group => group.year === year && group.month === month), label)),
+          ...HISTORY_SHORT.map((label, month) =>
+            cell(shown.find(group => group.year === year && group.month === month), label, `${HISTORY_MONTHS[month]} ${year}`),
+          ),
         ]),
       ),
     ].filter(Boolean)
@@ -351,10 +382,12 @@ function buildHistory(list) {
     } catch {}
   })
 
+  // «Досмотреть» holds what the shelf holds, its «Показать все» opens it: the extension's own records
+  // (item.part) come later, and apply() runs again once they are read.
   function matches(item, by) {
     return (
       !item.gone &&
-      (by.state === 'all' || (item.state === by.state && !item.watched)) &&
+      (by.state === 'all' || (by.state === 'next' ? waiting(item) : item.state === by.state && !item.watched)) &&
       (!by.kind || item.kind === by.kind) &&
       (!by.query || item.search.includes(by.query))
     )
@@ -418,9 +451,11 @@ function buildHistory(list) {
     query = search.value = ''
     apply()
   })
-  // «/» goes to the search from anywhere on the page, Escape clears it.
+  // «/» goes to the search from anywhere on the page, Escape clears it. The key is matched by its place
+  // too: on the Russian layout it types «.».
   document.addEventListener('keydown', event => {
-    if (event.key === '/' && !/^(input|textarea|select)$/i.test(event.target.tagName) && !event.target.isContentEditable) {
+    const slash = event.key === '/' || (event.code === 'Slash' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey)
+    if (slash && !/^(input|textarea|select)$/i.test(event.target.tagName) && !event.target.isContentEditable) {
       event.preventDefault()
       search.focus()
     } else if (event.key === 'Escape' && event.target === search && search.value) {
@@ -470,11 +505,17 @@ function buildHistory(list) {
   function jump(group) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // The first month of the list is the top of the page itself.
-    if (group === groups.find(each => !each.node.hidden)) return window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
-    // The header leaves on the way down and comes back on the way up; the stop is counted for the header
-    // as it will be when the page gets there.
-    root.classList.toggle('cnys-head-away', anchor(group).getBoundingClientRect().top > 0)
-    anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    if (group === groups.find(each => !each.node.hidden)) window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
+    else {
+      // The header leaves on the way down and comes back on the way up; the stop is counted for the header
+      // as it will be when the page gets there.
+      root.classList.toggle('cnys-head-away', anchor(group).getBoundingClientRect().top > 0)
+      anchor(group).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    }
+    // The keyboard goes with the page: to the month's heading, or to its first title when the months fold.
+    const flat = root.classList.contains('cnys-history-flat')
+    const target = flat ? $('.cnys-hist__title', group.items.find(item => !item.row.hidden)?.row || group.node) : group.node
+    target?.focus({ preventScroll: true })
   }
 
   // ---------- Actions ----------
@@ -487,16 +528,30 @@ function buildHistory(list) {
     setTimeout(() => note.remove(), 4000)
   }
 
+  // The buttons of the question carry it for a screen reader. Escape keeps the entry; the keyboard goes
+  // back to the × it came from.
+  let asked = 0
   const confirmDrop = item => {
     if ($('.cnys-hist__ask', item.row)) return
-    const yes = h('button', { class: 'cnys-btn cnys-hist__yes', type: 'button', text: 'Удалить' })
-    const no = h('button', { class: 'cnys-btn cnys-btn--ghost', type: 'button', text: 'Оставить' })
-    const ask = h('div', { class: 'cnys-hist__ask' }, [h('span', { text: 'Удалить из истории?' }), h('div', {}, [no, yes])])
-    const close = () => ask.remove()
-    no.addEventListener('click', close)
-    item.row.addEventListener('mouseleave', close, { once: true })
+    const id = `cnys-hist-ask-${++asked}`
+    const yes = h('button', { class: 'cnys-btn cnys-hist__yes', type: 'button', 'aria-describedby': id, text: 'Удалить' })
+    const no = h('button', { class: 'cnys-btn cnys-btn--ghost', type: 'button', 'aria-describedby': id, text: 'Оставить' })
+    const ask = h('div', { class: 'cnys-hist__ask' }, [h('span', { id, text: 'Удалить из истории?' }), h('div', {}, [no, yes])])
+    const close = back => {
+      const inside = ask.contains(document.activeElement)
+      ask.remove()
+      if (back && inside) item.drop.focus()
+    }
+    no.addEventListener('click', () => close(true))
+    ask.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      close(true)
+    })
+    // The pointer leaving the row takes the question away, and leaves the row unmarked.
+    item.row.addEventListener('mouseleave', () => close(false), { once: true })
     yes.addEventListener('click', () => {
-      close()
+      close(true)
       item.row.classList.add('is-busy')
       post('cdn_saves_remove.php', item.id)
         .then(answer => {
@@ -580,6 +635,11 @@ run('settings tabs', () => {
   }
 })
 
+// Avatar: the file field under the camera mark has no name of its own.
+run('settings avatar', () => {
+  $('.b-user__settings input#choose-avatar')?.setAttribute('aria-label', 'Сменить аватар')
+})
+
 // Security: «Еще раз» under «Новый пароль» does not say what to repeat when read on its own.
 run('settings password', () => {
   const again = $('.b-user__settings label[for="password2"]')
@@ -622,4 +682,22 @@ run('favourites page', () => {
     nothing.textContent = 'В закладках пусто'
     nothing.after(h('p', { class: 'cnys-fav__hint', text: 'Добавить фильм или сериал можно кнопкой «В закладки» на его странице.' }))
   }
+
+  // The pencil of a section is a bare span the site listens to for clicks: it becomes a button the
+  // keyboard reaches, also on a section added later.
+  const mark = () => {
+    for (const edit of $$('.edit-cat:not([role])', side)) {
+      edit.setAttribute('role', 'button')
+      edit.setAttribute('tabindex', '0')
+      edit.setAttribute('aria-label', 'Изменить раздел')
+    }
+  }
+  mark()
+  new MutationObserver(mark).observe(side, { childList: true, subtree: true })
+  side.addEventListener('keydown', event => {
+    const edit = event.target.closest?.('.edit-cat')
+    if (!edit || (event.key !== 'Enter' && event.key !== ' ')) return
+    event.preventDefault()
+    edit.click()
+  })
 })

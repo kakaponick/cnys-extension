@@ -54,8 +54,14 @@ function buildFirstScreen() {
   // Facts line: year · country · genres · duration · age · quality · status
   const facts = h('p', { class: 'cnys-title__facts' })
   const addFact = node => node && facts.append(node)
-  const linksOf = (cell, limit = 3) =>
-    cell && $$('a', cell).length ? h('span', {}, joinNodes($$('a', cell).slice(0, limit).map(a => a.cloneNode(true)))) : null
+  // A list longer than the facts line shows stays whole in the details: what is cut here is not lost.
+  const linksOf = (label, limit) => {
+    const row = rows[label]
+    const links = row ? $$('a', valueCell(row)) : []
+    if (!links.length) return null
+    if (links.length <= limit) used.push(row)
+    return h('span', {}, joinNodes(links.slice(0, limit).map(a => a.cloneNode(true))))
+  }
 
   const date = take('дата выхода')
   const yearLink = date && $('a', date)
@@ -66,8 +72,8 @@ function buildFirstScreen() {
   } else if (date) {
     addFact(h('span', { text: text(date) }))
   }
-  addFact(linksOf(take('страна'), 2))
-  addFact(linksOf(take('жанр'), 3))
+  addFact(linksOf('страна', 2))
+  addFact(linksOf('жанр', 3))
   const duration = take('время')
   if (duration) addFact(h('span', { text: text(duration) }))
   const age = take('возраст')
@@ -167,6 +173,8 @@ function buildFirstScreen() {
 
   anchors.table.before(hero)
   used.forEach(row => row.classList.add('cnys-used'))
+  // The labels of the details are the site's h2: they would stand in the outline beside the sections.
+  for (const label of $$('h2', anchors.info)) label.setAttribute('role', 'none')
   document.documentElement.classList.add('cnys-title-ready')
 
   // The room button appears once the player exists: without it there is nothing to sync.
@@ -453,6 +461,39 @@ function setupRelated() {
 
   const schedule = $('.b-post__schedule .b-sidetitle')
   if (schedule) schedule.textContent = 'График выхода серий'
+
+  // The site draws the section titles as divs: here they are the page's headings, under the h1.
+  for (const title of $$('.b-sidetitle')) {
+    title.setAttribute('role', 'heading')
+    title.setAttribute('aria-level', '2')
+  }
+
+  setupSchedule()
+}
+
+// The schedule's controls — «свернуть», «загрузить еще серии», «Показать полный график» — are bare spans
+// and divs that take only the mouse: here they take the keyboard too. The site adds rows and blocks as
+// they load, so the controls that come with them are prepared as they appear.
+function setupSchedule() {
+  const board = $('.b-post__schedule')
+  if (!board) return
+  const controls = '.b-post__schedule_block_title .act, .b-post__schedule_table .load-more span, .b-post__schedule_more .title'
+  const prepare = () => {
+    for (const control of $$(controls)) {
+      if (control.tabIndex === 0) continue
+      control.tabIndex = 0
+      control.setAttribute('role', 'button')
+    }
+  }
+  prepare()
+  new MutationObserver(prepare).observe(board, { childList: true, subtree: true })
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const control = event.target.closest?.(controls)
+    if (!control) return
+    event.preventDefault()
+    control.click()
+  })
 }
 
 // Reviews: a readable column, the first five on screen, the rest on demand.
@@ -462,12 +503,16 @@ function setupReviews() {
 
   const heading = $('#addcomment-title')
   const total = text($('#comments-list-button em'))
-  if (heading) heading.textContent = total ? `Отзывы: ${total}` : 'Отзывы'
+  if (heading) {
+    heading.textContent = total ? `Отзывы: ${total}` : 'Отзывы'
+    heading.setAttribute('role', 'heading')
+    heading.setAttribute('aria-level', '2')
+  }
 
   // The site fills the list after load, so the fold is set up front; the button shows itself (CSS :has)
-  // once there are more than five reviews.
+  // once there are more than five reviews. It unfolds the rest of this page; the site's pages stay below.
   list.classList.add('is-folded')
-  const more = h('button', { class: 'cnys-btn cnys-btn--ghost cnys-reviews-more', type: 'button', text: 'Показать все отзывы' })
+  const more = h('button', { class: 'cnys-btn cnys-btn--ghost cnys-reviews-more', type: 'button', text: 'Показать ещё' })
   more.addEventListener('click', () => {
     list.classList.remove('is-folded')
     more.remove()

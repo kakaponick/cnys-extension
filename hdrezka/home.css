@@ -68,6 +68,12 @@ html.cnys body .b-newest_slider .cntrl:hover {
   color: var(--c-text-1);
 }
 
+/* An arrow with nowhere to go. */
+html.cnys .cnys-arrow:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
 html.cnys .cnys-row__track {
   display: flex;
   gap: var(--s-4);
@@ -341,7 +347,10 @@ html.cnys body .b-newest_slider__title {
   flex-wrap: wrap;
   gap: var(--s-4);
   height: auto;
-  margin: 0 0 var(--s-4);
+  /* As tall as the arrows, which stand at its top: they sit on the heading line. The gap to the cards is
+     that of «Продолжить просмотр». */
+  min-height: 40px;
+  margin: 0 0 var(--s-5);
   padding: 0 104px 0 0;
   font: var(--t-ui);
   line-height: 40px;
@@ -357,8 +366,8 @@ html.cnys .cnys-row-filters {
 html.cnys body .b-newest_slider__title .cnys-row-filters span {
   display: inline-flex;
   align-items: center;
-  height: 32px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 14px;
   border: 0 !important;
   border-radius: var(--r-m);
   background: var(--c-surface-2);
@@ -389,7 +398,8 @@ html.cnys body .b-newest_slider__wrapper {
 /* The row of new titles is a native scroller. The site's carousel moves the list by its left margin,
    one window of eight at a time, and wraps around through copies of the first and the last window; both
    are switched off: home.js hides the copies and the arrows scroll the list. The row shows as many cards
-   as fit — eight, ten on a wide window, twelve on a very wide one — always a whole number. */
+   as fit — eight, ten on a wide window, eleven on a very wide one, near the catalogue's poster size — always
+   a whole number. */
 /* Switching the kind, the site fixes the holder's height through its inline style, measured as if the
    cards stood in a column (some 9000 px) — under a single row that left screens of empty page. The row is
    as tall as its cards. */
@@ -422,6 +432,15 @@ html.cnys body .b-newest_slider__list::-webkit-scrollbar {
   display: none;
 }
 
+/* While a kind loads, the site hides the list through its inline style and the row folds to nothing; the
+   page below jumps up and back. The list stays laid out, dimmed, until the site shows it again. */
+html.cnys body .b-newest_slider__list[style*="display: none"] {
+  display: flex !important;
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity var(--fast) var(--ease);
+}
+
 html.cnys body .b-newest_slider__list .b-content__inline_item {
   flex: none;
   width: calc((100cqw - (var(--per-view) - 1) * var(--s-4)) / var(--per-view));
@@ -447,7 +466,7 @@ html.cnys body .b-newest_slider__list .b-content__inline_item.cnys-clone {
 
 @container (min-width: 2300px) {
   html.cnys body .b-newest_slider__list .b-content__inline_item {
-    --per-view: 12;
+    --per-view: 11;
   }
 }
 
@@ -587,6 +606,11 @@ html.cnys body .b-seriesupdate__block_date .act {
 
 html.cnys body .b-seriesupdate__block_date.collapsible {
   cursor: pointer;
+}
+
+/* The panel clips what leaves it, and the day sticks to its top edge: the ring goes inside. */
+html.cnys body .b-content__inline_sidebar .b-seriesupdate__block_date[role="button"]:focus-visible {
+  outline-offset: -2px;
 }
 
 html.cnys body .b-seriesupdate__block_date.collapsible:hover,

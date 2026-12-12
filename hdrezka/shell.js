@@ -40,8 +40,18 @@ function finishHeader() {
 
   // The parser kept adding the menu and the search after the account block; it goes back to the end.
   nav.append(account)
+  // The site puts the search before the menu, the capsule draws it after (shell.css, order): in the
+  // document it stands where it is seen, so Tab goes the way the eye does. Moving a focused field drops
+  // its focus; it is given back.
+  const search = $('#search', nav)
+  if (search?.parentNode === nav) {
+    const focused = search.contains(document.activeElement) ? document.activeElement : null
+    nav.insertBefore(search, account)
+    focused?.focus()
+  }
 
   setupProfile(account)
+  run('shell: меню разделов', () => setupSections(nav))
   setupSearch()
   run('shell: прокрутка шапки', setupHeadroom)
 
@@ -50,6 +60,54 @@ function finishHeader() {
     return href && href !== '/' && location.pathname.startsWith(href)
   })
   current?.classList.add('cnys-current')
+  current?.setAttribute('aria-current', 'page')
+}
+
+// Section sheets by keyboard. The pointer opens a sheet by hovering (shell.css); the keyboard opens it with
+// ArrowDown on its link (Enter still follows the link), so Tab passes the closed sheets by instead of
+// walking every genre. Escape closes the sheet and goes back to its link, focus leaving the item closes it.
+function setupSections(nav) {
+  for (const item of $$('.b-topnav__item', nav)) {
+    const link = $('.b-topnav__item-link', item)
+    const sheet = $('.b-topnav__sub', item)
+    if (!link || !sheet) continue
+
+    let pointer = false
+    const sync = () => link.setAttribute('aria-expanded', String(pointer || item.classList.contains('cnys-open')))
+    const toggle = on => {
+      item.classList.toggle('cnys-open', on)
+      sync()
+    }
+    link.setAttribute('aria-haspopup', 'true')
+    sync()
+
+    item.addEventListener('mouseenter', () => {
+      pointer = true
+      sync()
+    })
+    item.addEventListener('mouseleave', () => {
+      pointer = false
+      sync()
+    })
+    link.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown') return
+      event.preventDefault()
+      toggle(true)
+      $$('a', sheet).find(node => node.getClientRects().length)?.focus()
+    })
+    // Tab into a sheet the pointer opened keeps it open while focus is there, pointer gone or not.
+    item.addEventListener('focusin', event => {
+      if (sheet.contains(event.target)) toggle(true)
+    })
+    item.addEventListener('focusout', event => {
+      if (!item.contains(event.relatedTarget)) toggle(false)
+    })
+    item.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !(item.classList.contains('cnys-open') || sheet.contains(event.target))) return
+      toggle(false)
+      link.focus()
+    })
+  }
 }
 
 // The header goes away on the way down the page and comes back on any move up. It stays while the page
@@ -143,6 +201,7 @@ function setupProfile(account) {
   }
   profile.classList.add('cnys-profile')
   profile.title = 'Профиль'
+  run('shell: профиль с клавиатуры', () => profileKeys(profile, menu))
 
   // «Досмотреть ( 748 )» → «История просмотра» with the count as a quiet number. The counter node is the
   // site's own, it keeps updating it.
@@ -164,6 +223,56 @@ function setupProfile(account) {
   $('.b-tophead-logout', menu)?.closest('li')?.classList.add('cnys-menu__last')
 
   menu.prepend(identity(menu, avatar))
+}
+
+// The pill is a div the site opens on hover alone. It becomes a button Tab reaches, and focus opens the menu
+// (shell.css, :focus-within). Escape shuts the menu and leaves focus on the pill; the menu stays shut
+// (cnys-shut) until focus leaves it, the pointer comes back or the pill is pressed again.
+function profileKeys(profile, menu) {
+  const dropdown = menu.closest('.b-tophead-dropdown')
+  if (!dropdown?.contains(profile)) return
+
+  profile.tabIndex = 0
+  profile.setAttribute('role', 'button')
+  profile.setAttribute('aria-haspopup', 'menu')
+  profile.setAttribute('aria-label', 'Профиль')
+
+  let pointer = false
+  let focus = false
+  const sync = () =>
+    profile.setAttribute('aria-expanded', String((pointer || focus) && !dropdown.classList.contains('cnys-shut')))
+  const shut = on => {
+    dropdown.classList.toggle('cnys-shut', on)
+    sync()
+  }
+  sync()
+
+  dropdown.addEventListener('mouseenter', () => {
+    pointer = true
+    shut(false)
+  })
+  dropdown.addEventListener('mouseleave', () => {
+    pointer = false
+    sync()
+  })
+  dropdown.addEventListener('focusin', () => {
+    focus = true
+    sync()
+  })
+  dropdown.addEventListener('focusout', event => {
+    if (dropdown.contains(event.relatedTarget)) return
+    focus = false
+    shut(false)
+  })
+  dropdown.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && (pointer || focus)) {
+      shut(true)
+      profile.focus()
+    } else if (event.target === profile && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      shut(!dropdown.classList.contains('cnys-shut'))
+    }
+  })
 }
 
 // The head of the menu says whose account this is: picture, name, and for a subscriber the plan with
@@ -281,19 +390,33 @@ function setupSearch() {
   field.setAttribute('data-default', '')
   field.placeholder = 'Поиск фильмов и сериалов'
   if (!onResults && field.value === hint) field.value = ''
+  // The icon is drawn over the field and takes no press; as a stop of its own Tab would land on nothing.
+  $('.b-search__submit', form)?.setAttribute('tabindex', '-1')
+
+  // The field is a combobox over the live results: the site moves a highlight through them with the
+  // arrows, the field names the highlighted row (aria-activedescendant, below).
+  const results = $('#search-results')
+  field.setAttribute('role', 'combobox')
+  field.setAttribute('aria-autocomplete', 'list')
+  field.setAttribute('aria-expanded', 'false')
+  if (results) field.setAttribute('aria-controls', 'search-results')
+
   // The search window (shell.css): open while the field has focus. Closing first plays the exit where the
   // window stands, then the field goes back into the capsule. A press on the results keeps the focus in
-  // the field, so the window is still there when the click lands. A press on the dimmed page, Tab out of
-  // the field or Escape takes the focus away and closes it.
+  // the field, so the window is still there when the click lands. A press on the dimmed page or Tab out of
+  // the field takes the focus away and closes it. Escape closes it and leaves the focus in the field,
+  // folded back into its button: typing, ArrowDown or a press opens the window again.
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
   let closing = 0
   const open = () => {
     clearTimeout(closing)
     root.classList.remove('cnys-search-closing')
     root.classList.add('cnys-search-open')
+    field.setAttribute('aria-expanded', 'true')
   }
   const close = () => {
     if (!root.classList.contains('cnys-search-open') || root.classList.contains('cnys-search-closing')) return
+    field.setAttribute('aria-expanded', 'false')
     const done = () => root.classList.remove('cnys-search-open', 'cnys-search-closing')
     if (calm.matches) return done()
     root.classList.add('cnys-search-closing')
@@ -301,18 +424,37 @@ function setupSearch() {
   }
   field.addEventListener('focus', open)
   field.addEventListener('blur', close)
+  field.addEventListener('pointerdown', open)
+  field.addEventListener('input', open)
   field.addEventListener('keydown', event => {
-    if (event.key === 'Escape') field.blur()
+    if (event.key === 'Escape') close()
+    else if (event.key === 'ArrowDown') open()
   })
-  $('#search-results')?.addEventListener('mousedown', event => event.preventDefault())
+  // The site's own handler takes the focus out of the field when Escape comes up; the focus stays.
+  window.addEventListener(
+    'keyup',
+    event => {
+      if (event.key === 'Escape' && event.target === field) event.stopImmediatePropagation()
+    },
+    true,
+  )
+  results?.addEventListener('mousedown', event => event.preventDefault())
   if (document.activeElement === field) open()
 
-  // Live results: «Название (Original, сериал, 2016)» → the title and a line of facts under it.
-  const results = $('#search-results')
+  // Live results: «Название (Original, сериал, 2016)» → the title and a line of facts under it. Each row
+  // is an option of the listbox; the row the site highlights (its class hovered) is the field's active one.
   if (!results) return
+  results.setAttribute('role', 'listbox')
+  let rows = 0
   const tidy = () => {
     for (const link of $$('.b-search__section_list a:not(.cnys-live)', results)) {
       link.classList.add('cnys-live')
+      const row = link.closest('li')
+      if (row) {
+        row.id ||= `cnys-hit-${++rows}`
+        row.setAttribute('role', 'option')
+      }
+      link.closest('ul')?.setAttribute('role', 'none')
       for (const node of [...link.childNodes]) {
         if (node.nodeType !== Node.TEXT_NODE) continue
         const facts = node.textContent.trim().replace(/^\(|\)$/g, '')
@@ -320,6 +462,14 @@ function setupSearch() {
         else node.remove()
       }
     }
+    const lit = $('.b-search__section_list li.hovered', results)
+    if (lit?.id) field.setAttribute('aria-activedescendant', lit.id)
+    else field.removeAttribute('aria-activedescendant')
   }
-  new MutationObserver(() => run('shell: поиск', tidy)).observe(results, { childList: true, subtree: true })
+  new MutationObserver(() => run('shell: поиск', tidy)).observe(results, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class'],
+  })
 }

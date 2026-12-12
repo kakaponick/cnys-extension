@@ -41,6 +41,30 @@ const QuickContent = {
   },
 }
 
+// The cards as the site sends them, put right once each.
+function tidyCards(root) {
+  // The status comes in two lines («1 сезон<br>12 серия»); on the card it is one line, as in the
+  // new-titles row (home.js): «1 сезон, 12 серия», «Завершен (все серии)».
+  for (const line of $$('.b-content__inline_item .info br', root)) {
+    line.replaceWith(/^\s*\(/.test(line.nextSibling?.textContent || '') ? ' ' : ', ')
+  }
+  // The poster and the title lead to the same page: the title is the card's one Tab stop.
+  for (const link of $$('.b-content__inline_item-cover > a:not([tabindex])', root)) {
+    link.tabIndex = -1
+    link.setAttribute('aria-hidden', 'true')
+  }
+}
+
+// The cards on the page now, and those the site adds later: filters, the next page, the related row.
+run('cards: tidy', () => {
+  tidyCards(document)
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) if (node.nodeType === 1) tidyCards(node)
+    }
+  }).observe(document.body, { childList: true, subtree: true })
+})
+
 // Rating on the poster while the pointer rests on a card.
 run('cards', () => {
   let timer

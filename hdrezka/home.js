@@ -6,6 +6,8 @@ run('home', () => {
     return
   }
   document.documentElement.classList.add('cnys-home')
+  // The site has no <main>; the catalogue is the page's main content.
+  $('.b-content__inline_inner_main')?.setAttribute('role', 'main')
 
   // early.js rebuilds the heading of the new titles while the page is parsed; this is the late fallback.
   if (!$('.cnys-row-filters')) run('home: новинки', setupNewest)
@@ -25,6 +27,15 @@ function setupSlider() {
     [$('.b-newest_slider .cntrl.prev'), -1],
     [$('.b-newest_slider .cntrl.next'), 1],
   ]
+
+  // The arrows are spans of the site: they are made reachable and pressable from the keyboard.
+  for (const [arrow, direction] of arrows) {
+    if (!arrow) continue
+    arrow.tabIndex = 0
+    arrow.setAttribute('role', 'button')
+    arrow.setAttribute('aria-label', direction < 0 ? 'Назад' : 'Вперёд')
+    arrow.addEventListener('keydown', pressOnKey)
+  }
 
   const tidy = () => {
     const items = [...list.children]
@@ -53,7 +64,9 @@ function setupSlider() {
   const mark = () => {
     const end = list.scrollWidth - list.clientWidth
     for (const [arrow, direction] of arrows) {
-      arrow?.classList.toggle('is-off', direction < 0 ? list.scrollLeft < 2 : list.scrollLeft > end - 2)
+      const off = direction < 0 ? list.scrollLeft < 2 : list.scrollLeft > end - 2
+      arrow?.classList.toggle('is-off', off)
+      arrow?.setAttribute('aria-disabled', String(off))
     }
   }
 
@@ -90,7 +103,11 @@ function setupUpdates() {
   if (!panel) return
 
   const heading = $('.b-content__htitle', panel)
-  if (heading) heading.textContent = 'Обновления сериалов'
+  if (heading) {
+    heading.textContent = 'Обновления сериалов'
+    heading.setAttribute('role', 'heading')
+    heading.setAttribute('aria-level', '2')
+  }
 
   // «(1 сезон)», «(AniBaza)», «(12 декабря 2026)»: the brackets go, the place in the row says what it is.
   const bare = node => (node.textContent = text(node).replace(/^\(|\)$/g, ''))
@@ -98,6 +115,31 @@ function setupUpdates() {
   for (const date of $$('.b-seriesupdate__block_date small', panel)) {
     bare(date)
     date.textContent = date.textContent.replace(/\s+\d{4}$/, '')
+  }
+  // A folded day names its date in its own text («10 декабря 2026»); every day reads without the year.
+  for (const date of $$('.b-seriesupdate__block_date', panel)) {
+    const first = date.firstChild
+    if (first?.nodeType === Node.TEXT_NODE) first.textContent = first.textContent.replace(/\s+\d{4}(\s*)$/, '$1')
+  }
+
+  // Folded days open on a click of the site's divs; they are made reachable and pressable from the keyboard.
+  for (const date of $$('.b-seriesupdate__block_date.collapsible', panel)) {
+    const block = date.parentElement
+    // The day's episodes follow its date.
+    const list = date.nextElementSibling?.matches('.b-seriesupdate__block_list') ? date.nextElementSibling : null
+    date.tabIndex = 0
+    date.setAttribute('role', 'button')
+    date.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      // As a pointer on «развернуть»: the click reaches the site's handler whether it listens there or on the day.
+      const target = $('.act', date) || date
+      target.click()
+    })
+    if (!list) continue
+    const expanded = () => date.setAttribute('aria-expanded', String(getComputedStyle(list).display !== 'none'))
+    expanded()
+    new MutationObserver(expanded).observe(block, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] })
   }
   // Titles are cut to one line; the full one stays a hover away.
   for (const link of $$('.b-seriesupdate__block_list_link', panel)) link.title = text(link)
@@ -248,15 +290,23 @@ function continueRow(items) {
   const track = h('div', { class: 'cnys-row__track' }, cards)
   const step = direction => () => track.scrollBy({ left: direction * track.clientWidth * 0.85, behavior: 'smooth' })
   const signedIn = isSignedIn()
+  const back = h('button', { class: 'cnys-arrow', type: 'button', title: 'Назад', html: ICON.left, onclick: step(-1) })
+  const fwd = h('button', { class: 'cnys-arrow', type: 'button', title: 'Вперёд', html: ICON.right, onclick: step(1) })
+
+  // An arrow with nowhere to go is off. The track is observed rather than the window, so this also
+  // runs once the row is put in the page and laid out.
+  const mark = () => {
+    back.disabled = track.scrollLeft < 2
+    fwd.disabled = track.scrollLeft > track.scrollWidth - track.clientWidth - 2
+  }
+  track.addEventListener('scroll', mark, { passive: true })
+  new ResizeObserver(mark).observe(track)
 
   return h('section', { class: 'cnys-row cnys-continue b-wrapper' }, [
     h('div', { class: 'cnys-row__head' }, [
       h('h2', { class: 'cnys-row-title', text: 'Продолжить просмотр' }),
       signedIn ? h('a', { class: 'cnys-row__more', href: '/continue/', text: 'Вся история' }) : null,
-      h('div', { class: 'cnys-row__arrows' }, [
-        h('button', { class: 'cnys-arrow', type: 'button', title: 'Назад', html: ICON.left, onclick: step(-1) }),
-        h('button', { class: 'cnys-arrow', type: 'button', title: 'Вперёд', html: ICON.right, onclick: step(1) }),
-      ]),
+      h('div', { class: 'cnys-row__arrows' }, [back, fwd]),
     ]),
     track,
   ])

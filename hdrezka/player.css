@@ -24,7 +24,7 @@ html.cnys-pl-on body #oframecdnplayer > [data-cnys-native] * {
 html.cnys body #oframecdnplayer > .cnys-pl {
   --pad-x: clamp(12px, 2.2cqw, 40px);
   --pad-b: clamp(8px, 1.4cqh, 24px);
-  --btn: clamp(36px, 3.4cqw, 52px);
+  --btn: clamp(40px, 3.4cqw, 52px);
   --icon: clamp(22px, 1.9cqw, 30px);
   --row-font: 500 clamp(13px, 1.05cqw, 17px) / 1 var(--font);
   position: absolute !important;
@@ -356,7 +356,7 @@ html.cnys body .cnys-pl__tip {
   padding: 5px 8px;
   border-radius: var(--r-s);
   background: rgb(0 0 0 / 0.78);
-  font: 600 13px / 1 var(--font);
+  font: 600 clamp(13px, 0.9cqw, 16px) / 1 var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -525,25 +525,37 @@ html.cnys body .cnys-pl__total {
   color: rgb(255 255 255 / 0.6);
 }
 
-/* ---------- Settings ---------- */
+/* Until the length is known (a series reads it late) there is no time to show and nothing to seek: the
+   time keeps its place unseen, the track does not take the pointer (player.js makes it inert). */
+html.cnys body .cnys-pl:not(.has-duration) .cnys-pl__time {
+  visibility: hidden;
+}
+
+html.cnys body .cnys-pl:not(.has-duration) .cnys-pl__track {
+  pointer-events: none;
+}
+
+/* ---------- Settings ----------
+   The same sheet as the deck's (title.css, below): its fill, blur, shadow and scrollbar, and its gap
+   over the track. It grows with the player, as the bar does. */
 
 html.cnys body .cnys-pl__menu {
   position: absolute;
   right: var(--pad-x);
-  bottom: calc(var(--pad-b) + var(--btn) + 32px);
+  bottom: calc(var(--pad-b) + var(--btn) + 36px);
   z-index: 2;
-  width: 272px;
+  width: clamp(272px, 18cqw, 360px);
   max-height: calc(100% - var(--btn) - 64px);
   padding: var(--s-2);
   border-radius: var(--r-l);
-  background: rgb(22 24 27 / 0.86);
+  background: var(--c-float);
   -webkit-backdrop-filter: var(--float-blur);
   backdrop-filter: var(--float-blur);
   box-shadow: var(--shadow-float);
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+  scrollbar-color: var(--c-surface-3) transparent;
   animation: cnys-pl-menu 180ms var(--ease);
 }
 
@@ -556,19 +568,23 @@ html.cnys body .cnys-pl__item {
   align-items: center;
   gap: var(--s-2);
   width: 100%;
-  height: 40px;
+  height: clamp(40px, 3cqw, 52px);
   padding: 0 var(--s-2) 0 var(--s-3);
   border-radius: var(--r-s);
   color: rgb(255 255 255 / 0.92);
-  font: 500 14px / 1 var(--font);
+  font: var(--row-font);
   text-align: left;
   transition: background-color var(--fast) var(--ease);
 }
 
-html.cnys body .cnys-pl__item:hover,
-html.cnys body .cnys-pl__item:focus-visible {
+html.cnys body .cnys-pl__item:hover {
   background: rgb(255 255 255 / 0.1);
-  outline: none;
+}
+
+/* Inside the sheet, which clips: the ring is drawn within the row. */
+html.cnys body .cnys-pl .cnys-pl__menu .cnys-pl__item:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: -2px;
 }
 
 html.cnys body .cnys-pl__item > span:first-child {
@@ -592,7 +608,7 @@ html.cnys body .cnys-pl__item svg {
 html.cnys body .cnys-pl__head {
   margin: 0 0 var(--s-1);
   padding-left: var(--s-1);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+  box-shadow: 0 1px 0 var(--c-tint-2);
   border-radius: var(--r-s) var(--r-s) 0 0;
   font-weight: 600;
 }
@@ -743,7 +759,7 @@ html.cnys body #oframecdnplayer .cnys-pick__button > svg {
 html.cnys body #oframecdnplayer .cnys-pick__button:focus-visible,
 html.cnys body #oframecdnplayer .cnys-pick__step:focus-visible {
   outline: 2px solid #fff;
-  outline-offset: 0;
+  outline-offset: 2px;
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__sheet {
@@ -761,8 +777,34 @@ html.cnys body #oframecdnplayer .cnys-pick.is-open > .cnys-pick__sheet {
   translate: -50% 0;
 }
 
-/* A small player keeps the values and drops the word «Озвучка». */
-@container cnys-player (width < 760px) {
+/* The sheets grow with the player, as the bar and the settings menu do: voice-overs are rows of the
+   menu's height and type, seasons and episodes cells as wide as the bar's buttons. */
+html.cnys body #oframecdnplayer .cnys-pick__sheet .b-translator__item {
+  height: clamp(40px, 3cqw, 52px);
+  font: var(--row-font);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__sheet .b-simple_seasons__list,
+html.cnys body #oframecdnplayer .cnys-pick__sheet .b-simple_episodes__list {
+  grid-template-columns: repeat(8, var(--btn));
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__sheet :is(.b-simple_season__item, .b-simple_episode__item) {
+  height: calc(var(--btn) - 4px);
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__sheet :is(.b-simple_season__item, .b-simple_episode__item)::after {
+  font: var(--row-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick__sheet .b-simple_episode__item.active::after {
+  font-weight: 650;
+}
+
+/* A small player keeps the values and drops the word «Озвучка»: with it the deck outgrows its share of
+   the bar once the volume slides out. */
+@container cnys-player (width < 1000px) {
   html.cnys body #oframecdnplayer .cnys-pick__label {
     display: none;
   }
@@ -818,5 +860,21 @@ html.cnys body #oframecdnplayer .cnys-pick.is-open > .cnys-pick__sheet {
 
   html.cnys body .cnys-pl.is-waiting .cnys-pl__spin {
     animation: cnys-pl-spin 1.6s linear infinite !important;
+  }
+
+  /* The sign of the last action stays: it appears and fades without moving. */
+  html.cnys body .cnys-pl .cnys-pl__flash.is-shown {
+    animation: cnys-pl-flash-calm 900ms linear both !important;
+  }
+}
+
+@keyframes cnys-pl-flash-calm {
+  0%,
+  80% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

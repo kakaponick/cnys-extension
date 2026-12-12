@@ -103,20 +103,28 @@ html.cnys body .cnys-title .b-post__origtitle {
   color: var(--c-text-3) !important;
 }
 
+/* Every fact carries its separator in front, drawn in the gap before it and outside its box (so a link's
+   hover and focus ring leave it out). The fact that opens a line has its separator out past the column's
+   edge, where the clip takes it: a wrapped line never starts with «·». The clip reaches 4 px out, room
+   for a focus ring. */
 html.cnys .cnys-title__facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-1) 0;
+  gap: var(--s-1) 17px;
   margin: var(--s-4) 0 0;
   font: var(--t-ui);
   font-size: 15px;
   color: var(--c-text-2);
+  clip-path: inset(-4px);
 }
 
-html.cnys .cnys-title__facts > * + *::before {
+html.cnys .cnys-title__facts > *::before {
   content: "·";
-  margin: 0 var(--s-2);
+  display: inline-block;
+  width: 17px;
+  margin-left: -17px;
+  text-align: center;
   color: var(--c-text-3);
 }
 
@@ -140,7 +148,7 @@ html.cnys .cnys-rate--chip {
   align-items: center;
   padding: 0 12px;
   border-radius: var(--r-m);
-  background: rgb(255 255 255 / 0.06);
+  background: var(--c-tint-1);
   color: var(--c-text-2) !important;
   text-decoration: none !important;
 }
@@ -158,21 +166,23 @@ html.cnys .cnys-title__actions {
 }
 
 html.cnys .cnys-title__actions .cnys-btn--ghost {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--c-tint-1);
   box-shadow: none;
 }
 
 html.cnys .cnys-title__actions .cnys-btn--ghost:hover {
-  background: rgb(255 255 255 / 0.12) !important;
+  background: var(--c-tint-3) !important;
 }
 
-/* The trailer link, moved from the poster. */
+/* The trailer link, moved from the poster. The legacy sheet fills it with an !important colour of its
+   own; the fill of the other ghost actions is set over it, and their hover (more specific) still wins. */
 html.cnys body .cnys-title__actions .b-sidelinks__link {
   position: static;
   width: auto;
   margin: 0;
   float: none;
   backdrop-filter: none;
+  background-color: var(--c-tint-1) !important;
 }
 
 /* «В закладки»: the site's button and its panel of sections. */
@@ -611,7 +621,7 @@ html.cnys body .cnys-pick__sheet .b-simple_episode__item {
 html.cnys body .cnys-pick__sheet .b-translator__item:hover,
 html.cnys body .cnys-pick__sheet .b-simple_season__item:hover,
 html.cnys body .cnys-pick__sheet .b-simple_episode__item:hover {
-  background: rgb(255 255 255 / 0.08) !important;
+  background: var(--c-tint-2) !important;
   color: var(--c-text-1) !important;
 }
 
@@ -911,6 +921,12 @@ html.cnys body .b-post__schedule {
   margin: 0;
 }
 
+/* The section's heading (title.js renames it): the legacy sheet hides every .b-sidetitle.mm. Shown, it
+   takes the margins of the other section headings. */
+html.cnys body .b-post__schedule > .b-sidetitle.mm {
+  display: block !important;
+}
+
 html.cnys body .b-post__schedule .b-post__mixedtext {
   display: none !important;
 }
@@ -935,6 +951,7 @@ html.cnys body.b-theme__template__night .b-post__schedule_block_title {
 }
 
 html.cnys body .b-post__schedule_block_title .title {
+  padding: 0;
   font: var(--t-ui);
   color: var(--c-text-1) !important;
 }
@@ -944,6 +961,18 @@ html.cnys body .b-post__schedule_block_title .act {
   font: var(--t-meta);
   color: var(--c-text-3);
   border: 0;
+}
+
+/* «загрузить еще серии»: a quiet text control, as «свернуть» is. */
+html.cnys body .b-post__schedule_table .load-more span {
+  font: var(--t-meta);
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+html.cnys body .b-post__schedule_table .load-more span:hover {
+  color: var(--c-text-1) !important;
 }
 
 html.cnys body .b-post__schedule_table {
@@ -968,13 +997,33 @@ html.cnys body .b-post__schedule_table .td-2 b {
   color: var(--c-text-1);
 }
 
+/* «Показать полный график»: a small ghost button on the line of the blocks. */
 html.cnys body .b-post__schedule_more,
 html.cnys body.b-theme__template__night .b-post__schedule_more {
-  padding: var(--s-3) var(--s-4);
+  padding: var(--s-2) 0 0;
   background: none !important;
-  border-top: 1px solid var(--c-line);
+  border: 0;
   font: var(--t-meta);
+  text-align: left;
   text-transform: none;
+}
+
+html.cnys body .b-post__schedule_more .title {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-m);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-post__schedule_more .title:hover {
+  background: var(--c-surface-2);
 }
 
 /* ---------- Reviews ---------- */
@@ -1031,6 +1080,11 @@ html.cnys body .b-comment {
   background: none !important;
 }
 
+/* The site edges a reply with a dashed line; the nesting is drawn by the list of replies instead. */
+html.cnys body #hd-comments-list .b-comment {
+  border: 0 !important;
+}
+
 html.cnys body .b-comment .ava {
   flex: none;
   width: 40px;
@@ -1080,6 +1134,11 @@ html.cnys body .b-comment .text {
   overflow-wrap: anywhere;
 }
 
+/* A review reads in a line of text, not across the column. */
+html.cnys body #hd-comments-list .b-comment .text {
+  max-width: 72ch;
+}
+
 html.cnys body .b-comment .actions {
   display: flex;
   align-items: center;
@@ -1087,7 +1146,8 @@ html.cnys body .b-comment .actions {
   font: var(--t-meta);
 }
 
-html.cnys body .b-comment .actions .edit:empty,
+/* The site leaves two empty items in the list of a review's own actions when there are none. */
+html.cnys body .b-comment .actions .edit:not(:has(li:not(:empty))),
 html.cnys body .b-comment .actions .edit li:empty {
   display: none;
 }
@@ -1117,10 +1177,17 @@ html.cnys body .b-comment__likes_count {
   cursor: default;
 }
 
+/* Replies: a hairline under the middle of the avatar above them. */
 html.cnys body #hd-comments-list .comments-tree-list .comments-tree-list {
-  margin-left: var(--s-7);
-  padding: 0;
+  margin-left: 20px;
+  padding: 0 0 0 var(--s-4);
   border: 0;
+  border-left: 1px solid var(--c-line);
+}
+
+/* The pages of reviews start on the line of the list. */
+html.cnys body #hd-comments-navigation .b-navigation {
+  justify-content: flex-start;
 }
 
 /* Review form */
@@ -1143,16 +1210,90 @@ html.cnys body .b-addcomment .b-field {
   resize: vertical;
 }
 
+html.cnys body .b-addcomment textarea::placeholder {
+  font-style: normal;
+  color: var(--c-text-3);
+}
+
+/* Focused, the site opens the field out (.expanded): room for a review. */
+html.cnys body .b-addcomment textarea.expanded {
+  min-height: 120px;
+}
+
+html.cnys body .b-addcomment__actions {
+  margin-top: var(--s-3);
+}
+
+/* The rules line over the field: a quiet note, not the site's red italics. */
+html.cnys body .b-comment__attention_rules,
+html.cnys body .b-comment__attention_rules i {
+  margin: 0 0 var(--s-2);
+  font: var(--t-meta);
+  font-style: normal;
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-comment__attention_rules i {
+  margin: 0;
+}
+
+/* Formatting buttons: the site draws them as white circles with sprite glyphs. Here each is a small chip
+   with the site's own word for it, which the button carries in its title. */
+html.cnys body .bb-panel .bb-btn {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  width: auto;
+  height: 28px;
+  margin: 0 var(--s-1) var(--s-1) 0;
+  padding: 0 10px;
+  border: 0;
+  float: none;
+  background: var(--c-surface-2) !important;
+  background-image: none !important;
+  color: var(--c-text-2);
+  font: var(--t-micro) !important;
+  text-indent: 0;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .bb-panel .bb-btn::after {
+  content: attr(title);
+  position: static;
+  width: auto;
+  height: auto;
+  background: none;
+  white-space: nowrap;
+}
+
+html.cnys body .bb-panel .bb-btn:hover {
+  background: var(--c-surface-3) !important;
+  color: var(--c-text-1);
+}
+
 /* The site's favourite button carries .btn; keep it level with the other actions. */
 html.cnys body .cnys-title__fav .add-favorite {
   display: inline-flex;
   height: 44px;
   padding: 0 18px;
-  background: rgb(255 255 255 / 0.06) !important;
+  background: var(--c-tint-1) !important;
   color: var(--c-text-1) !important;
   font: var(--t-ui);
   font-size: 15px;
   line-height: 44px;
+}
+
+/* Under 1240 px the four actions of a film are a few pixels too wide for one line; a little less air
+   keeps «В закладки» with the others. After the rule above, which it has to beat. */
+@media (max-width: 1239px) {
+  html.cnys .cnys-title__actions {
+    gap: var(--s-2);
+  }
+
+  html.cnys body .cnys-title__actions .cnys-btn {
+    padding: 0 16px;
+  }
 }
 
 /* Thumb icon of «Поддерживаю»: the site draws it as an absolute ::before. */

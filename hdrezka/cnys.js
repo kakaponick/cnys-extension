@@ -50,6 +50,7 @@ roomBar.innerHTML = `
   </button>
   <button class="cnys-room__copy" type="button" title="Скопировать ссылку-приглашение" aria-label="Скопировать ссылку-приглашение">${linkIcon}</button>
   <p class="cnys-room__note" aria-live="polite" hidden></p>
+  <span class="cnys-room__live" aria-live="polite"></span>
 `
 document.body.append(roomBar)
 
@@ -68,6 +69,7 @@ const playerHolder = document.querySelector('#cdnplayer')
 if (playerHolder) new MutationObserver(placeRoom).observe(playerHolder, { childList: true })
 
 const roomNote = roomBar.querySelector('.cnys-room__note')
+const roomLive = roomBar.querySelector('.cnys-room__live')
 const roomCount = roomBar.querySelector('.cnys-room__count')
 const roomStatus = roomBar.querySelector('.cnys-room__status')
 const roomToggle = roomBar.querySelector('.cnys-room__tile')
@@ -150,12 +152,20 @@ function note(message) {
 }
 
 // What another viewer just did. In the player: a line over the top of the picture, which is seen while
-// the bar is hidden too. In the corner: the line above the tile, and over the video in full screen.
+// the bar is hidden too, and said to a screen reader by a line nobody sees (the toast is not read).
+// In the corner: the line above the tile, and over the video in full screen.
+let liveTimer = 0
 function announce(message) {
   lastEvent = message
   renderRoom()
   const frame = roomBar.closest('#oframecdnplayer')
   if (!frame) note(message)
+  else {
+    // Emptied first, so the same words twice are said twice.
+    roomLive.textContent = ''
+    clearTimeout(liveTimer)
+    liveTimer = setTimeout(() => (roomLive.textContent = message), 50)
+  }
 
   const host = document.fullscreenElement || frame
   if (!host) return
@@ -354,7 +364,8 @@ setInterval(() => {
   }, location.origin)
 }, 15000)
 
-// Keyboard shortcuts
+// Keyboard shortcuts. Heard on the way down: the player's bar keeps the keys of its controls from the
+// document (player.js), and a key let down unheard would stay pressed here.
 let keysPressed = {};
 document.addEventListener('keydown', async event => {
   keysPressed[event.key] = true
@@ -385,9 +396,9 @@ document.addEventListener('keydown', async event => {
   if (event.code.includes('Numpad')) {
     document.querySelector(`[f2id="${event.key}"]`)?.click()
   }
-})
+}, true)
 
-document.addEventListener('keyup', event => delete keysPressed[event.key])
+document.addEventListener('keyup', event => delete keysPressed[event.key], true)
 
 // Starts the video and pauses it on the first frame, so a seek has something to land on.
 // Gives up after five seconds: the browser may refuse to play without a click.

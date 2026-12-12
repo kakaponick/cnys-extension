@@ -24,10 +24,16 @@ html.cnys body .b-field:hover {
   background: var(--c-surface-3) !important;
 }
 
+/* A field shows its focus inside itself — a clicked field is focus-visible too, and the ring around it
+   (base.css) would light up at every click into it. */
 html.cnys .cnys-field:focus,
 html.cnys body .b-field:focus {
   background: var(--c-surface-2) !important;
-  box-shadow: inset 0 0 0 1px var(--c-text-3) !important;
+  box-shadow: inset 0 0 0 2px var(--c-text-2) !important;
+}
+
+html.cnys body :is(.cnys-field, .b-field):not(#cnys-none):focus-visible {
+  outline: none !important;
 }
 
 html.cnys .cnys-field::placeholder,
@@ -39,6 +45,20 @@ html.cnys body .b-field::placeholder {
 html.cnys body textarea.b-field {
   height: auto;
   padding: var(--s-3) var(--s-4);
+}
+
+/* A select («Пол»): the site takes its arrow away, a drawn chevron says it opens. Its focus is written
+   under the heavy selector above, which beats .b-field:focus. */
+html.cnys body.b-theme__template__night select.b-select {
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") !important;
+  background-position: right 12px center !important;
+  background-size: 16px !important;
+  background-repeat: no-repeat !important;
+}
+
+html.cnys body.b-theme__template__night select.b-select:focus {
+  box-shadow: inset 0 0 0 1px var(--c-text-3) !important;
 }
 
 /* Site buttons: the main one takes the accent, the rest stay neutral. */
@@ -180,9 +200,10 @@ html.cnys body .b-tabs__main_link.active::after {
   opacity: 1;
 }
 
+/* The row clips above and below: the ring is drawn inside, over the global one's offset. */
 html.cnys body .b-tabs__main_link:focus-visible {
   outline: 2px solid var(--c-text-1);
-  outline-offset: -2px;
+  outline-offset: -2px !important;
   box-shadow: none;
 }
 
@@ -199,6 +220,12 @@ html.cnys body .b-tabs__main_item[hidden] {
 
 /* ---------- Profile settings ----------
    Five tabs of one form. Each is a single column: a heading, its fields or switches, the button. */
+
+/* The divider under the tabs ends where the widest tab (the payments table) does, not at the window's
+   edge: 1120px of line plus the 10px of room on either side. */
+html.cnys body .b-user__settings .b-tabs__main {
+  max-width: 1140px;
+}
 
 html.cnys body .b-user__settings .b-content__inline {
   max-width: 560px;
@@ -306,6 +333,11 @@ html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder input {
   cursor: pointer;
 }
 
+/* The file field is invisible and clipped by the round button: the button wears its focus ring. */
+html.cnys body .b-userprofile__avatar_holder .choose-avatar-holder:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--c-bg), 0 0 0 5px var(--c-text-1);
+}
+
 /* With the stock picture there is nothing to delete. */
 html.cnys body .b-profile__col_item:has(.b-userprofile__avatar_holder img[src*="noavatar"]) > .hd-label-row {
   display: none;
@@ -393,6 +425,11 @@ html.cnys body .b-user__settings .hd-label-row input:focus-visible + label::befo
   box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-text-2);
 }
 
+/* The box or switch above shows the focus, so the hidden input keeps out of the global ring. */
+html.cnys body .b-user__settings .hd-label-row input:focus-visible {
+  outline: none !important;
+}
+
 /* The tabs built as a table: a heading row, then one row per field or switch. */
 html.cnys body .b-user__settings .tableform,
 html.cnys body .b-user__settings .tableform > tbody,
@@ -424,6 +461,11 @@ html.cnys body .b-user__settings .tableform td:has(> .b-field) {
   gap: 0 var(--s-2);
   max-width: 320px;
   padding-bottom: var(--s-4);
+}
+
+/* The last field leaves the room above the button to .fieldsubmit, as on every other tab. */
+html.cnys body .b-user__settings .tableform tr:last-child > td:has(> .b-field) {
+  padding-bottom: 0;
 }
 
 html.cnys body .b-user__settings .tableform td:has(> .b-field) > label {
@@ -572,10 +614,11 @@ html.cnys body .b-payments_history_table td {
   white-space: nowrap;
 }
 
+/* A site rule paints the headings brighter than the rows; they stay the quietest line. */
 html.cnys body .b-payments_history_table th {
   height: 36px;
   font: var(--t-meta);
-  color: var(--c-text-3);
+  color: var(--c-text-3) !important;
 }
 
 html.cnys body .b-payments_history_table td {
@@ -734,7 +777,7 @@ html.cnys-history .cnys-hist__bar.is-stuck::after {
   right: 0;
   left: 0;
   height: var(--s-5);
-  border-image: linear-gradient(var(--c-bg), rgb(13 14 16 / 0)) fill 0 / / 0 100vmax;
+  border-image: linear-gradient(var(--c-bg), transparent) fill 0 / / 0 100vmax;
   pointer-events: none;
 }
 
@@ -794,8 +837,14 @@ html.cnys-history .cnys-hist__views .cnys-chip small {
   color: var(--c-text-3);
 }
 
-html.cnys-history .cnys-hist__views .cnys-chip.is-empty:not(.is-active) {
-  opacity: 0.45;
+/* On the lighter fill of the chosen view the number takes the second text colour to stay readable. */
+html.cnys-history .cnys-hist__views .cnys-chip.is-active small {
+  color: var(--c-text-2);
+}
+
+/* A view with nothing in it steps back by its colour, not by fading: the text stays readable. */
+html.cnys-history .cnys-hist__views .cnys-chip.is-empty:not(.is-active) > span {
+  color: var(--c-text-3);
 }
 
 /* Kind and month: a control that names its value and opens a sheet under itself. */
@@ -836,8 +885,8 @@ html.cnys-history .cnys-hist__pick.is-set {
 
 html.cnys-history .cnys-hist__pick--month {
   background: none;
+  font: var(--t-card);
   font-weight: 650;
-  font-size: 15px;
   color: var(--c-text-1);
 }
 
@@ -866,6 +915,11 @@ html.cnys-history .cnys-hist__sheet {
   backdrop-filter: var(--float-blur);
   box-shadow: var(--shadow-float);
   animation: cnys-hist-sheet var(--slow) var(--ease);
+}
+
+/* The sheet takes focus only from a click on its empty parts (account.js), to stay open. */
+html.cnys-history .cnys-hist__sheet:focus {
+  outline: none;
 }
 
 html.cnys-history .cnys-hist__sheet--month {
@@ -900,7 +954,13 @@ html.cnys-history .cnys-hist__option {
 
 html.cnys-history .cnys-hist__option:hover,
 html.cnys-history .cnys-hist__option:focus-visible {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--c-tint-2);
+}
+
+/* The sheets scroll and so clip: the focus ring of their rows and cells is drawn inside. */
+html.cnys-history .cnys-hist__option:focus-visible,
+html.cnys-history .cnys-hist__cell:focus-visible {
+  outline-offset: -2px !important;
 }
 
 html.cnys-history .cnys-hist__option:disabled {
@@ -998,9 +1058,11 @@ html.cnys-history .cnys-hist__shelf {
   padding-top: var(--s-4);
 }
 
-html.cnys-history .cnys-hist__shelf .cnys-row-title {
-  font-size: 20px;
-  line-height: 26px;
+/* The shelf and the months are headings of one level, of one size. */
+html.cnys-history .cnys-hist__shelf .cnys-row-title,
+html.cnys-history .cnys-hist__group {
+  font: 650 18px/24px var(--font);
+  letter-spacing: -0.01em;
 }
 
 html.cnys-history .cnys-hist__all {
@@ -1132,9 +1194,13 @@ html.cnys-history .cnys-hist__group {
   align-items: baseline;
   gap: var(--s-2);
   margin: var(--s-6) 0 var(--s-2);
-  font: 650 18px/24px var(--font);
   color: var(--c-text-1);
   scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
+}
+
+/* A heading takes focus only as the landing of a jump: it is a place, not a control. */
+html.cnys-history .cnys-hist__group:focus {
+  outline: none;
 }
 
 html.cnys-history .cnys-hist__group small {
@@ -1180,7 +1246,9 @@ html.cnys-history body .b-videosaves__list_item {
   background: none;
   cursor: pointer;
   content-visibility: auto;
-  contain-intrinsic-size: auto 76px;
+  /* The size of the content box: the 76px of the row less its padding, so an undrawn row stands as tall
+     as a drawn one and a jump lands where it aimed. */
+  contain-intrinsic-size: auto 60px;
   scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
   transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
@@ -1595,6 +1663,21 @@ html.cnys-favourites body .b-favorites_content__holder {
   min-width: 0;
 }
 
+/* An empty section: the site's «Информация» box says it in one quiet line instead. */
+html.cnys-favourites body .b-favorites_content__holder .b-info__page {
+  padding: 0;
+}
+
+html.cnys-favourites body .b-favorites_content__holder .b-info__title {
+  display: none;
+}
+
+html.cnys-favourites body .b-favorites_content__holder .b-info__message {
+  margin: 0;
+  font: var(--t-body);
+  color: var(--c-text-2) !important;
+}
+
 /* Sections of the bookmarks: a panel of rows — grip, name, count, edit. The panel follows the page. */
 html.cnys-favourites:not(.cnys-favourites-empty) body .b-favorites_content__sidebar {
   position: sticky;
@@ -1703,7 +1786,7 @@ html.cnys-favourites body .b-favorites_content__cats_list_link .num-holder b {
   color: var(--c-text-3);
 }
 
-html.cnys-favourites body .b-favorites_content__cats_list_item:hover .num-holder {
+html.cnys-favourites body .b-favorites_content__cats_list_item:is(:hover, :focus-within) .num-holder {
   opacity: 0;
 }
 
@@ -1721,7 +1804,8 @@ html.cnys-favourites body .b-favorites_content__cats_list_item .edit-cat {
   transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-html.cnys-favourites body .b-favorites_content__cats_list_item:hover .edit-cat {
+/* The keyboard reaches it too (account.js): a row with focus inside shows it. */
+html.cnys-favourites body .b-favorites_content__cats_list_item:is(:hover, :focus-within) .edit-cat {
   opacity: 1;
 }
 
@@ -1966,8 +2050,9 @@ html.cnys body .b-info__message {
   color: var(--c-text-2) !important;
 }
 
-/* Subscriber's settings: «Продлить Premium» is hidden everywhere as upsell; here it is the action of
-   the tab. It takes the look of the main button of a form, the payments link stays a plain one. */
+/* Subscriber's settings: the Premium buttons («Продлить Premium», «Создать новый платеж») are hidden
+   everywhere as upsell; here they are the action of the tab. They are the main button of a form, accent
+   like «Сохранить»; the payments link stays a plain one. */
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   display: inline-block !important;
   height: 40px;
@@ -1975,8 +2060,8 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   padding: 0 18px;
   border: 0;
   border-radius: var(--r-m) !important;
-  background: var(--c-text-1) !important;
-  color: var(--c-bg) !important;
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
   font: var(--t-ui);
   font-weight: 650;
   line-height: 40px;
@@ -1985,7 +2070,7 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover {
-  background: #fff !important;
+  background: var(--c-accent-hover) !important;
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-payment_hist {

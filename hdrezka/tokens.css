@@ -62,6 +62,10 @@
   --c-surface-2: #1f2226;
   --c-surface-3: #2a2e33;
   --c-line: rgb(255 255 255 / 0.08);
+  /* White laid over a dark surface: a resting fill, a hover, a pressed or open state. */
+  --c-tint-1: rgb(255 255 255 / 0.06);
+  --c-tint-2: rgb(255 255 255 / 0.08);
+  --c-tint-3: rgb(255 255 255 / 0.12);
   --c-text-1: #ecedee;
   --c-text-2: #a9adb3;
   --c-text-3: #8a8f97;

@@ -1,8 +1,8 @@
 /* Poster card (.b-content__inline_item) and the grids it lives in: catalogue, search, favourites, related row. */
 
 /* Grid. The count grows with the window, the card stays between 135 and 210 px wide. The counts divide
-   36, the site's page size, so the last row is full; a subscriber's page holds 45 titles, which only
-   nine columns divide — on other counts its last row is short. */
+   36, the site's page size, so the last row is full; a subscriber's page holds 45 titles and gets counts
+   of its own below. */
 html.cnys body .b-content__inline_items {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -60,6 +60,49 @@ html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
 @media (max-width: 1239px) {
   html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* A list of exactly 45 titles (a subscriber's page) takes counts that divide 45 — 3, 5, 9, 15 — so its
+   last row is full too. Each step is the divisor nearest the usual count that keeps the card sane: with
+   the side panel 5 runs about 150–255 px wide, 3 under 1240 px about 205–270, 9 from 1800 px about
+   135–255, 15 from 2900 px about 145–210; without it 5 under 1240 px (175–215), 9 up to 2500 px, 15
+   beyond. */
+html.cnys body .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (min-width: 1800px) {
+  html.cnys body .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 2900px) {
+  html.cnys body .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1239px) {
+  html.cnys body .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+@media (min-width: 2500px) {
+  html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1239px) {
+  html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items:has(> :nth-child(45 of .b-content__inline_item)):not(:has(> :nth-child(46 of .b-content__inline_item))) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -123,6 +166,13 @@ html.cnys body .b-content__inline_item.active .b-content__inline_item-cover {
   transform: translateY(-4px);
 }
 
+/* The poster's link is out of the Tab order (cards.js): the title is the card's one stop, and the poster
+   lights up with it. The cover clips its own link, so the ring is drawn on the cover. */
+html.cnys body .b-content__inline_item:has(.b-content__inline_item-link a:focus-visible) .b-content__inline_item-cover {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: 2px;
+}
+
 /* Bottom shade on hover keeps the status and the rating readable on bright posters. */
 /* The site draws a hairline frame on the poster with this same pseudo-element (an inset shadow and its
    own radius); left in place it outlines the shade as a box across the lower part of the poster. */
@@ -165,10 +215,6 @@ html.cnys body.b-theme__template__night .b-content__inline_item span.info {
   letter-spacing: 0;
   text-align: left;
   overflow: hidden;
-}
-
-html.cnys body .b-content__inline_item .info br {
-  display: none;
 }
 
 /* Play mark in the centre, on hover. */

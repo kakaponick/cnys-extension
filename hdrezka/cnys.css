@@ -271,6 +271,20 @@ html.cnys .cnys-room__note.is-shown {
   animation: cnys-room-note 2.6s var(--ease) both;
 }
 
+/* What another viewer did, for a screen reader while the button is in the player (cnys.js): the toast
+   over the picture is not read. */
+html.cnys .cnys-room__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @keyframes cnys-room-aura {
   to {
     rotate: 360deg;
@@ -352,7 +366,7 @@ html.cnys body #oframecdnplayer .cnys-room__tile {
   height: var(--btn);
   padding: 0 16px 0 14px;
   border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.08);
+  background: var(--c-tint-2);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
@@ -367,7 +381,7 @@ html.cnys body #oframecdnplayer .cnys-room__tile:hover {
 html.cnys body #oframecdnplayer .cnys-room__tile:focus-visible,
 html.cnys body #oframecdnplayer .cnys-room__copy:focus-visible {
   outline: 2px solid #fff;
-  outline-offset: 0;
+  outline-offset: 2px;
 }
 
 html.cnys body #oframecdnplayer .cnys-room__count {

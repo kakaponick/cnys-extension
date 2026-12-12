@@ -54,6 +54,13 @@ html.cnys *::-webkit-scrollbar-track {
   background: transparent;
 }
 
+/* Keyboard focus. The site switches the outline off for links, buttons and fields, so no control showed
+   where the keyboard is; a pointer click does not draw the ring. */
+html.cnys body :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role="button"]):focus-visible {
+  outline: 2px solid var(--c-text-1) !important;
+  outline-offset: 2px;
+}
+
 /* The site zeroes the side padding while an ad branding is active (body.active-brand);
    the html.cnys prefix keeps the gutters above that rule. */
 html.cnys body .b-wrapper {
@@ -151,25 +158,34 @@ html.cnys body .b-content__main_filters_item {
   float: none;
 }
 
+/* The site writes the links in reverse and floats them right; early.js puts them in reading order, so
+   Tab and a screen reader go left to right with the label first. */
 html.cnys body .b-content__filters_types {
   display: flex;
   align-items: center;
-  flex-direction: row-reverse;
   gap: var(--s-2);
   margin-left: auto;
   float: none;
   padding: 0;
 }
 
+/* Under the tabs, the second line starts at the left edge like the first. */
+@media (max-width: 1239px) {
+  html.cnys body .b-content__filters_types {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
 html.cnys body .b-content__filters_types .filter-text {
-  order: 1;
   padding: 0 var(--s-1) 0 0;
   font: var(--t-meta);
   color: var(--c-text-3) !important;
 }
 
-html.cnys body .b-content__filters_types .filter-link,
-html.cnys body .b-content__main_filters_link {
+/* The scope of .b-content__main_filters outranks the night theme's bright text for the links
+   (legacy.css), so an inactive tab stays quiet and hover is seen. */
+html.cnys body .b-content__main_filters :is(.b-content__main_filters_link, .b-content__filters_types .filter-link) {
   margin: 0;
   padding: 8px 14px;
   border: 0;
@@ -179,14 +195,12 @@ html.cnys body .b-content__main_filters_link {
   font: var(--t-ui);
 }
 
-html.cnys body .b-content__filters_types .filter-link:hover,
-html.cnys body .b-content__main_filters_link:hover {
+html.cnys body .b-content__main_filters :is(.b-content__main_filters_link, .b-content__filters_types .filter-link):hover {
   background: var(--c-surface-3) !important;
   color: var(--c-text-1) !important;
 }
 
-html.cnys body .b-content__filters_types .filter-link.active,
-html.cnys body .b-content__main_filters_link.active {
+html.cnys body .b-content__main_filters :is(.b-content__main_filters_link, .b-content__filters_types .filter-link).active {
   background: var(--c-text-1) !important;
   color: var(--c-bg) !important;
 }
@@ -418,12 +432,11 @@ html.cnys .cnys-btn--primary:hover {
 }
 
 html.cnys .cnys-btn--ghost {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--c-line);
+  background: var(--c-tint-1);
 }
 
 html.cnys .cnys-btn--ghost:hover {
-  background: var(--c-surface-2);
+  background: var(--c-tint-3);
 }
 
 html.cnys .cnys-btn--small {
