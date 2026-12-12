@@ -392,13 +392,16 @@
     }
     // The neighbouring episode: pressed as the viewer would press it, then played once the site switched.
     // The site marks it active at once and loads the file after; a play sent before the file is there is
-    // lost, so the wait is for another source with a frame ready (as title.js's playWhenActive waits).
+    // lost, so the wait is for another source with a frame ready (as title.js's switchTo waits). Meanwhile
+    // the player shows it is loading (cnys-switching, player.css).
     const nextEpisode = () => {
       const next = activeEpisode()?.nextElementSibling
       if (!next) return
       const playerVideo = () => document.querySelector('#oframecdnplayer video')
       const before = playerVideo()?.currentSrc || ''
       next.click()
+      root.style.setProperty('--cnys-switching', JSON.stringify(`${next.dataset.episode_id} серия`))
+      root.classList.add('cnys-switching')
       const since = Date.now()
       const wait = setInterval(() => {
         const active = next.classList.contains('active')
@@ -406,6 +409,8 @@
         const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
         if (!ready && Date.now() - since < 8000) return
         clearInterval(wait)
+        root.classList.remove('cnys-switching')
+        root.style.removeProperty('--cnys-switching')
         if (active) api('play')
       }, 150)
     }
@@ -667,6 +672,7 @@
     // Playerjs acts on some keys as they come up (F leaves full screen a second time and throws), so a key
     // taken on the way down is taken on the way up too.
     const taken = new Set()
+    const DECK_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'Escape', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
     window.addEventListener(
       'keyup',
       event => {
@@ -681,7 +687,10 @@
       event => {
         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged()) return
         const target = event.target
-        if (target.closest?.('input:not(.cnys-pl__level), textarea, select, [contenteditable="true"], [contenteditable=""], .cnys-deck, .cnys-room, .cnys-pick')) return
+        if (target.closest?.('input:not(.cnys-pl__level), textarea, select, [contenteditable="true"], [contenteditable=""]')) return
+        // The deck and the room keep the keys they press and move with; the player's letters (K, J, L, M,
+        // F, C) work from there too, as they do from the other buttons of the bar.
+        if (target.closest?.('.cnys-deck, .cnys-room, .cnys-pick') && DECK_KEYS.has(event.code)) return
         if (target.closest?.('.cnys-pl__menu')) {
           if (event.key === 'Escape') {
             event.preventDefault()

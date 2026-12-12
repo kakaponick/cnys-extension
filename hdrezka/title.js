@@ -222,11 +222,16 @@ function joinNodes(nodes, separator = ', ') {
 // voice-over list themselves, so its handlers go on working, and it may redraw the lists as it likes.
 // The arrows step to the neighbouring episode and go on playing.
 // Without the anchors the deck is not built: cnys-nodeck leaves the site's rows in place (title.css).
-// Play once the site has switched to the option that was pressed. The site marks the option active at
-// once and loads the new file after; a play sent before the file is there is lost, so the wait is for the
-// player's video to have another source with a frame ready. If the source cannot be told apart, the play
-// goes when the time is up, as long as the option did become active.
-function playWhenActive(option) {
+// A switch to another voice-over or episode. The site marks the option active at once and loads the new
+// file after; the wait is for the player's video to have another source with a frame ready, or for the
+// time to be up. A play sent before the file is there is lost, so a play goes at the end of the wait, as
+// long as the option did become active.
+// While the new file loads, the player says so (player.css, cnys-switching): the old frame dims under a
+// turning ring with the coming choice written under it. The same wait ends both.
+let switchWait = 0
+
+function switchTo(option, { play = false } = {}) {
+  const root = document.documentElement
   const started = Date.now()
   const video = () => $('#oframecdnplayer video')
   const before = video()?.currentSrc || ''
@@ -234,15 +239,24 @@ function playWhenActive(option) {
   const id = option.dataset.translator_id
   const isActive = () =>
     option.classList.contains('active') || (!!id && !!$(`.b-translator__item.active[data-translator_id="${id}"]`))
-  const wait = setInterval(() => {
+  const name = id
+    ? `Озвучка: ${option.getAttribute('title') || text(option)}`
+    : `${option.dataset.episode_id} серия`
+  root.style.setProperty('--cnys-switching', JSON.stringify(name))
+  root.classList.add('cnys-switching')
+
+  clearInterval(switchWait)
+  const wait = (switchWait = setInterval(() => {
     const active = isActive()
     const v = video()
     const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
     const late = Date.now() - started > 8000
     if (!ready && !late) return
     clearInterval(wait)
-    if (active) window.postMessage({ cnys: 'play' }, location.origin)
-  }, 150)
+    root.classList.remove('cnys-switching')
+    root.style.removeProperty('--cnys-switching')
+    if (play && active) window.postMessage({ cnys: 'play' }, location.origin)
+  }, 150))
 }
 
 function setupDeck() {
@@ -327,7 +341,7 @@ function setupDeck() {
       const target = direction > 0 ? current?.nextElementSibling : current?.previousElementSibling
       if (!target) return
       target.click()
-      playWhenActive(target)
+      switchTo(target, { play: true })
     }
     previous.addEventListener('click', step(-1))
     next.addEventListener('click', step(1))
@@ -410,7 +424,7 @@ function setupDeck() {
       close()
       if (option.classList.contains('active')) return
       const video = $('#oframecdnplayer video')
-      if (option.matches('.b-simple_episode__item') || (video && !video.paused)) playWhenActive(option)
+      switchTo(option, { play: option.matches('.b-simple_episode__item') || (!!video && !video.paused) })
     },
     true,
   )
