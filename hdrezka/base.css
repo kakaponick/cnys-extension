@@ -712,3 +712,92 @@ html.cnys body #ps-close {
 html.cnys body #ps-close:hover {
   background: var(--c-surface-3);
 }
+
+/* ---------- Page-to-page morph ---------- */
+
+/* Moving inside the site, Chrome swaps the pages with a short crossfade; a card's poster and name fly into
+   the title page and back (morph.js names the pair). Off for those who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+::view-transition-group(cnys-poster),
+::view-transition-group(cnys-name) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The two posters are one picture at two sizes. The picture the flight starts from is the one on screen and
+   loaded; the arriving page's may still be loading (a larger file the card never fetched). So the first
+   picture flies most of the way, and the second takes over in the last part, their opacities summing to
+   one (the browser blends them plus-lighter). */
+::view-transition-old(cnys-poster) {
+  animation-name: cnys-poster-out;
+}
+
+::view-transition-new(cnys-poster) {
+  animation-name: cnys-poster-in;
+}
+
+@keyframes cnys-poster-out {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes cnys-poster-in {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The name is the same words at two sizes: both pictures fill the group, the small one fades out early. */
+::view-transition-old(cnys-name),
+::view-transition-new(cnys-name) {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+}
+
+::view-transition-old(cnys-name) {
+  animation-duration: 160ms;
+}
+
+/* A side without its pair (the other page had no card or poster in view) leaves or arrives with the page's
+   own quick crossfade instead of holding the picture over the other page. */
+::view-transition-old(cnys-poster):only-child,
+::view-transition-old(cnys-name):only-child {
+  animation: cnys-morph-fade-out 200ms ease both;
+}
+
+::view-transition-new(cnys-poster):only-child,
+::view-transition-new(cnys-name):only-child {
+  animation: cnys-morph-fade-in 200ms ease both;
+}
+
+@keyframes cnys-morph-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cnys-morph-fade-in {
+  from {
+    opacity: 0;
+  }
+}

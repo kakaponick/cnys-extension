@@ -380,3 +380,19 @@ html.cnys body .b-content__inline_items > .b-navigation,
 html.cnys body .b-content__inline_items > :not(.b-content__inline_item) {
   grid-column: 1 / -1;
 }
+
+/* The card that flies into its title page (morph.js) leaves as a plain poster: no shade, play mark,
+   trailer label, facts or lift from the pointer that pressed it. At once, without the transitions: the
+   browser takes its picture right after. */
+html.cnys body .b-content__inline_item[data-cnys-morph] .b-content__inline_item-cover {
+  transform: none;
+  transition: none;
+}
+
+html.cnys body .b-content__inline_item[data-cnys-morph] .b-content__inline_item-cover > a::after,
+html.cnys body .b-content__inline_item[data-cnys-morph] .play,
+html.cnys body .b-content__inline_item[data-cnys-morph] .trailer,
+html.cnys body .b-content__inline_item[data-cnys-morph] .cnys-card-facts {
+  visibility: hidden !important;
+  transition: none !important;
+}

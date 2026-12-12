@@ -166,7 +166,8 @@ function buildFirstScreen() {
   ])
 
   const hero = h('section', { class: 'cnys-title' }, [
-    h('div', { class: 'cnys-title__poster' }, [anchors.cover]),
+    // The id is the morph's anchor (morph.js): the first frame waits for it.
+    h('div', { class: 'cnys-title__poster', id: 'cnys-poster' }, [anchors.cover]),
     main,
   ])
   if (poster) hero.style.setProperty('--poster', `url("${poster}")`)
