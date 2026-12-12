@@ -206,6 +206,11 @@ socket.on('connect_error', () => {
   renderRoom()
 })
 
+// The back/forward cache keeps a page only without open connections: the room's socket closes as the
+// page is left and opens again if the page comes back from the cache (the 'connect' handler rejoins).
+window.addEventListener('pagehide', () => socket.disconnect())
+window.addEventListener('pageshow', event => event.persisted && socket.connect())
+
 socket.on('room-count-changed', count => {
   roomOthers = Math.max(0, Number(count) || 0)
   renderRoom()

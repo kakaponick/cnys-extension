@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "cache-control", "operation": "set", "value": "private, no-cache" }
+      ]
+    },
+    "condition": {
+      "requestDomains": ["hdrezka.cm", "rezka.ag", "hdrezka.ag", "rezka-ua.tv"],
+      "resourceTypes": ["main_frame"]
+    }
+  }
+]

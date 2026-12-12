@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "CNYS",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "SYNC video players on HDRezka",
   "icons": {
     "48": "images/logo48.png",
     "128": "images/logo128.png"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "cache", "enabled": true, "path": "hdrezka/cache-rules.json" }]
+  },
   "content_scripts": [
     {
       "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
@@ -32,7 +36,8 @@
       "js": [
         "hdrezka/cards.js",
         "hdrezka/home.js",
-        "hdrezka/account.js"
+        "hdrezka/account.js",
+        "hdrezka/prefetch.js"
       ]
     },
     {
