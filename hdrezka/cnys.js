@@ -58,19 +58,6 @@ const roomStatus = roomBar.querySelector('.cnys-room__status')
 const roomToggle = roomBar.querySelector('.cnys-room__tile')
 const roomCopy = roomBar.querySelector('.cnys-room__copy')
 
-// Shortcuts the extension adds; nobody finds them without a line of text.
-// The video holder is #cdnplayer-container; #ownplayer exists only around the site's region stub.
-const keysHint = document.createElement('p')
-keysHint.className = 'cnys-keys'
-keysHint.innerHTML =
-  '<span><kbd>Alt</kbd> + <kbd>Enter</kbd> — на весь экран</span>' +
-  (document.querySelector('.b-simple_episode__item')
-    ? '<span><kbd>Ctrl</kbd> + <kbd>→</kbd> и <kbd>Ctrl</kbd> + <kbd>←</kbd> — следующая и предыдущая серия</span>'
-    : '')
-const videoHolder = document.querySelector('.b-player > #cdnplayer-container, .b-player > #ownplayer')
-if (videoHolder) videoHolder.after(keysHint)
-else (playerEl || document.body).append(keysHint)
-
 const plural = (n, one, few, many) => {
   const mod10 = n % 10
   const mod100 = n % 100

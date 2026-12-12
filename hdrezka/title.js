@@ -205,57 +205,195 @@ function joinNodes(nodes, separator = ', ') {
   return out
 }
 
-// Voice-over, season, episode: labelled rows at the top of the stage. The site keeps the voice-over block
-// outside #player; it is moved in, so the stage is one box. Long voice-over lists fold to two rows; a long
-// list of episodes scrolls inside its two rows, with the current episode kept in view.
-function setupWatchZone() {
+// The deck: what is being watched, in one line under the video. The site lays the choices out as rows of
+// buttons — every voice-over, every season, every episode, dozens above the video. Here each choice is
+// one control that names the current value and opens the site's own list as a sheet:
+//   «Озвучка  Дубляж ▾»   and   «‹  2 сезон, 3 серия ▾  ›»
+// The lists are moved into the sheets, not rebuilt: the site listens for clicks on #player and on the
+// voice-over list themselves, so its handlers go on working, and it may redraw the lists as it likes.
+// The arrows step to the neighbouring episode and go on playing.
+// Without the anchors the deck is not built: cnys-nodeck leaves the site's rows in place (title.css).
+function setupDeck() {
   const stage = stageNode()
-  const block = $('.b-translators__block')
-  if (stage && block && block.parentElement !== stage) stage.prepend(block)
+  if (!stage) return
+  const root = document.documentElement
+  const voices = $('.b-translators__block')
+  const seasons = $('#simple-seasons-tabs', stage)
+  const episodes = $('#simple-episodes-tabs', stage)
 
-  const list = $('#translators-list')
-  if (list) {
-    const fold = () => {
-      const chips = $$('.b-translator__item', list)
-      const rows = new Set(chips.map(chip => chip.offsetTop)).size
-      if (rows <= 2 || $('.cnys-fold', list.parentElement)) return
-
-      list.classList.add('is-folded')
-      const toggle = h('button', { class: 'cnys-chip cnys-fold', type: 'button', text: `Все озвучки: ${chips.length}` })
-      toggle.addEventListener('click', () => {
-        const folded = list.classList.toggle('is-folded')
-        toggle.textContent = folded ? `Все озвучки: ${chips.length}` : 'Свернуть'
-      })
-      list.after(toggle)
+  const picks = []
+  let openedAt = 0
+  const close = () => {
+    for (const pick of picks) {
+      pick.node.classList.remove('is-open')
+      pick.button.setAttribute('aria-expanded', 'false')
     }
-    // Measured at once, so the list is folded before the first paint, and again when the fonts are in:
-    // they change chip widths a little.
-    fold()
-    document.fonts.ready.then(fold)
   }
-}
+  const optionSelector = '.b-translator__item, .b-simple_season__item, .b-simple_episode__item'
+  // The site's options are bare list items: here they can be reached and pressed from the keyboard.
+  const prepare = pick => {
+    for (const option of $$(optionSelector, pick.sheet)) {
+      if (option.tabIndex === 0) continue
+      option.tabIndex = 0
+      option.setAttribute('role', 'button')
+    }
+  }
+  const open = pick => {
+    close()
+    openedAt = window.scrollY
+    pick.node.classList.add('is-open')
+    pick.button.setAttribute('aria-expanded', 'true')
+    prepare(pick)
+    // The current value in the middle of the sheet, without moving the page.
+    const current = $('.b-simple_episode__item.active', pick.sheet) || $('.active', pick.sheet)
+    if (current) {
+      const box = pick.sheet.getBoundingClientRect()
+      const at = current.getBoundingClientRect()
+      pick.sheet.scrollTop += at.top + at.height / 2 - (box.top + box.height / 2)
+      current.focus({ preventScroll: true })
+    }
+  }
+  const makePick = (name, title) => {
+    const button = h('button', {
+      class: 'cnys-pick__button',
+      type: 'button',
+      title,
+      'aria-haspopup': 'true',
+      'aria-expanded': 'false',
+    })
+    const sheet = h('div', { class: 'cnys-pick__sheet' })
+    const node = h('div', { class: `cnys-pick cnys-pick--${name}` }, [button, sheet])
+    const pick = { node, button, sheet }
+    button.addEventListener('click', () => (node.classList.contains('is-open') ? close() : open(pick)))
+    picks.push(pick)
+    return pick
+  }
 
-// The current episode stays inside the two visible lines of its list.
-function setupEpisodes() {
-  const tabs = $('#simple-episodes-tabs')
-  if (!tabs) return
-  const reveal = () => {
-    const active = $('.b-simple_episode__item.active', tabs)
-    const list = active?.closest('.b-simple_episodes__list')
-    if (!list || list.scrollHeight <= list.clientHeight + 1) return
-    list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2
+  const deck = h('div', { class: 'cnys-deck' })
+
+  const voice = voices && makePick('voice', 'Выбрать озвучку')
+  if (voice) {
+    voice.sheet.append(voices)
+    deck.append(voice.node)
   }
-  reveal()
-  // The site redraws the lists when the voice-over or the season changes, and marks the episode on a click.
+
+  let episode = null
+  let previous = null
+  let next = null
+  if (seasons || episodes) {
+    episode = makePick('episode', 'Выбрать сезон и серию')
+    episode.sheet.append(...[seasons, episodes].filter(Boolean))
+    previous = h('button', { class: 'cnys-pick__step', type: 'button', title: 'Предыдущая серия · Ctrl + ←', 'aria-label': 'Предыдущая серия', html: ICON.left })
+    next = h('button', { class: 'cnys-pick__step', type: 'button', title: 'Следующая серия · Ctrl + →', 'aria-label': 'Следующая серия', html: ICON.right })
+    episode.button.before(previous)
+    episode.button.after(next)
+    deck.append(episode.node)
+
+    // The neighbouring episode: pressed as the viewer would press it, then played once the site has switched.
+    const step = direction => () => {
+      const current = $('.b-simple_episode__item.active', stage)
+      const target = direction > 0 ? current?.nextElementSibling : current?.previousElementSibling
+      if (!target) return
+      target.click()
+      const started = Date.now()
+      const wait = setInterval(() => {
+        const done = target.classList.contains('active')
+        if (!done && Date.now() - started < 5000) return
+        clearInterval(wait)
+        if (done) window.postMessage({ cnys: 'play' }, location.origin)
+      }, 100)
+    }
+    previous.addEventListener('click', step(-1))
+    next.addEventListener('click', step(1))
+  }
+
+  stage.append(deck)
+  root.classList.add('cnys-deck-ready')
+
+  // The controls say what is on. The site moves .active and redraws the lists on its own schedule.
+  const label = (button, name, value) => {
+    const html = `${name ? `<span class="cnys-pick__label">${name}</span>` : ''}<span class="cnys-pick__value"></span>${ICON.down}`
+    if (button.dataset.shape !== name) {
+      button.innerHTML = html
+      button.dataset.shape = name
+    }
+    const slot = $('.cnys-pick__value', button)
+    if (slot.textContent !== value) slot.textContent = value
+  }
+  const render = () => {
+    for (const pick of picks) if (pick.node.classList.contains('is-open')) prepare(pick)
+    if (voice) {
+      const options = $$('.b-translator__item', voice.sheet)
+      const current = options.find(option => option.classList.contains('active')) || options[0]
+      label(voice.button, 'Озвучка', current ? current.getAttribute('title') || text(current) : '')
+      // One voice-over is not a choice.
+      voice.node.hidden = options.length < 2
+    }
+    if (episode) {
+      const seasonItems = $$('.b-simple_season__item', episode.sheet)
+      const season = seasonItems.find(item => item.classList.contains('active'))
+      const current = $('.b-simple_episode__item.active', episode.sheet)
+      const parts = []
+      if (season && seasonItems.length > 1) parts.push(`${season.dataset.tab_id} сезон`)
+      if (current) parts.push(`${current.dataset.episode_id} серия`)
+      if (parts.length) label(episode.button, '', parts.join(', '))
+      episode.node.hidden = !$('.b-simple_episode__item', episode.sheet)
+      episode.sheet.classList.toggle('is-one-season', seasonItems.length < 2)
+      previous.disabled = !current?.previousElementSibling
+      next.disabled = !current?.nextElementSibling
+    }
+  }
   let queued = false
   new MutationObserver(() => {
     if (queued) return
     queued = true
     requestAnimationFrame(() => {
       queued = false
-      reveal()
+      render()
     })
-  }).observe(tabs, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
+  }).observe(deck, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+  render()
+
+  // A voice-over or an episode is a decision: the sheet closes. A season only turns the page of episodes.
+  deck.addEventListener('click', event => {
+    if (event.target.closest('.b-translator__item, .b-simple_episode__item')) close()
+  })
+  deck.addEventListener('keydown', event => {
+    const option = event.target.closest?.(optionSelector)
+    if (event.key === 'Escape') {
+      const pick = picks.find(pick => pick.node.classList.contains('is-open'))
+      close()
+      pick?.button.focus()
+      return
+    }
+    if (!option) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      option.click()
+    }
+    const move = { ArrowRight: 'nextElementSibling', ArrowDown: 'nextElementSibling', ArrowLeft: 'previousElementSibling', ArrowUp: 'previousElementSibling' }[event.key]
+    if (move && option[move]) {
+      event.preventDefault()
+      option[move].tabIndex = 0
+      option[move].focus()
+    }
+  })
+  document.addEventListener('pointerdown', event => {
+    if (!event.target.closest?.('.cnys-pick')) close()
+  })
+  // The page left the stage: the sheet goes. A few pixels are not leaving — the player nudges the page
+  // while it reloads.
+  window.addEventListener('scroll', () => Math.abs(window.scrollY - openedAt) > 40 && close(), { passive: true })
+}
+
+// The site's rows come back if the deck fails: nothing of the choice may be lost.
+function buildDeck() {
+  try {
+    setupDeck()
+  } catch (error) {
+    document.documentElement.classList.add('cnys-nodeck')
+    throw error
+  }
 }
 
 function setupRelated() {
@@ -430,16 +568,15 @@ function titleStep(name, fn) {
 if (document.documentElement.classList.contains('cnys')) {
   // .b-post__actions (bookmarks) is the last block the first screen reads; a sibling after it means it is whole.
   whenParsed('.b-post__actions ~ *', () => titleStep('первый экран', buildFirstScreen))
-  // #player comes after the voice-over block: once its start is parsed, the block can move into it.
-  whenParsed('#player.b-player', () => titleStep('зона просмотра', setupWatchZone))
+  // The deck takes the lists that stand inside #player; the block after the episodes means they are whole.
+  whenParsed('#player > #simple-episodes-tabs ~ *', () => titleStep('пульт', buildDeck))
 
   const finish = () => {
     titleStep('первый экран', buildFirstScreen)
-    titleStep('зона просмотра', setupWatchZone)
+    titleStep('пульт', buildDeck)
     titleStep('похожее', setupRelated)
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
-    titleStep('серии', setupEpisodes)
     titleStep('сцена', setupStage)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })

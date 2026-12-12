@@ -323,251 +323,46 @@ html.cnys body.b-theme__template__night .b-post__info .persons-list-holder .pers
 }
 
 /* ---------- Watch stage ----------
-   The most important screen of the skin. #player is a stage exactly one window tall: the choice rows —
-   voice-over, season, episode — at the top, the video in everything that is left. Nothing of it is ever
-   below the fold: more rows make the video smaller, never push it out.
-   title.js moves the voice-over block into #player (the site keeps it outside), docks the page on the
-   stage with the wheel and marks the docked state with cnys-stage-on; the header is away then.
-   The room button keeps its corner of the window (cnys.css); the picture is sized to stay clear of it.
+   The most important screen of the skin. #player is a stage exactly one window tall: the video, and under
+   it the deck — one line that says what is on and lets it be changed (title.js builds it):
+     «Озвучка  Дубляж ▾»   «‹  2 сезон, 3 серия ▾  ›»                                   [room button]
+   The site's rows of buttons — every voice-over, season and episode at once — live inside the sheets
+   these two controls open. The video takes everything the deck leaves.
+   title.js docks the page on the stage with the wheel and marks the docked state with cnys-stage-on;
+   the header is away then. The room button keeps its corner of the window (cnys.css): the deck is the
+   band it stands in, so the picture never reaches it.
    The stage is as wide as the window between the gutters, so on a wide display it grows out of the text
    column, centred on it. */
 html.cnys body .b-player {
   --stage-w: calc(100vw - 2 * var(--gutter) - 16px);
-  --row-label: 76px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* voice-over, season, episode, video, shortcuts; the last row takes the site's empty holders. */
-  grid-template-rows: auto auto auto minmax(280px, 1fr) auto auto;
+  /* video, deck; then the site's own rows if the deck could not be built; then its empty holders. */
+  grid-template-rows: minmax(280px, 1fr) auto auto auto auto;
   box-sizing: border-box;
   width: var(--stage-w);
   min-height: 100dvh;
   margin: 0 0 var(--s-7) min(0px, calc((100% - var(--stage-w)) / 2));
-  padding: var(--s-4) 0 var(--s-3);
+  padding: var(--s-4) 0;
   background: none;
   text-align: left !important;
 }
 
 html.cnys body .b-player > * {
-  grid-column: 1 / -1;
-  grid-row: 6;
+  grid-area: 5 / 1;
   min-width: 0;
-}
-
-html.cnys body .b-player > .b-translators__block {
-  grid-area: 1 / 1;
-  margin: 0 0 var(--s-3);
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-html.cnys body .b-player > #simple-seasons-tabs {
-  grid-area: 2 / 1;
-  margin: 0 0 var(--s-3);
-}
-
-html.cnys body .b-player > #simple-episodes-tabs {
-  grid-area: 3 / 1;
-  margin: 0 0 var(--s-3);
-}
-
-html.cnys body .b-translators__title {
-  height: 0;
-  margin: 0;
-  padding: 0;
-  font-size: 0;
-  line-height: 0;
-  overflow: hidden;
-}
-
-/* A row: its name on the left, the chips after it; chips of a second line start under the first chip,
-   not under the name. */
-html.cnys body .b-translators__list,
-html.cnys body .b-simple_seasons__list,
-html.cnys body .b-simple_episodes__list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  background: none;
-  border: 0;
-  cursor: default !important;
-}
-
-html.cnys body .b-player .b-translators__list,
-html.cnys body .b-player > #simple-seasons-tabs,
-html.cnys body .b-player > #simple-episodes-tabs {
-  position: relative;
-  /* The site indents the seasons and the episodes through rules with ids. */
-  padding: 0 0 0 calc(var(--row-label) + var(--s-2)) !important;
-}
-
-html.cnys body .b-player .b-simple_episodes__list {
-  padding: 0 !important;
-}
-
-html.cnys body .b-player .b-translators__list::before,
-html.cnys body .b-player > #simple-seasons-tabs:has(li)::before,
-html.cnys body .b-player > #simple-episodes-tabs:has(li)::before {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--row-label);
-  font: var(--t-meta);
-  line-height: 36px;
-  color: var(--c-text-3);
-}
-
-html.cnys body .b-player .b-translators__list::before {
-  content: "Озвучка";
-}
-
-html.cnys body .b-player > #simple-seasons-tabs:has(li)::before {
-  content: "Сезон";
-}
-
-html.cnys body .b-player > #simple-episodes-tabs:has(li)::before {
-  content: "Серия";
-}
-
-/* A row without chips takes no place. */
-html.cnys body .b-player > #simple-seasons-tabs:not(:has(li)),
-html.cnys body .b-player > #simple-episodes-tabs:not(:has(li)) {
-  margin: 0;
-  padding: 0 !important;
-}
-
-/* Long lists keep to two lines: voice-overs fold behind a button, episodes scroll inside their row
-   (title.js keeps the current one in view). */
-html.cnys body .b-translators__list.is-folded {
-  max-height: 80px;
-  overflow: hidden;
-}
-
-/* Folded list: the chosen voice-over stays in the visible rows. */
-html.cnys body .b-translators__list.is-folded .b-translator__item.active {
-  order: -1;
-}
-
-html.cnys .cnys-fold {
-  margin: var(--s-2) 0 0 calc(var(--row-label) + var(--s-2));
-  height: 32px;
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--c-line);
-}
-
-html.cnys body .b-player .b-simple_episodes__list {
-  position: relative;
-  max-height: 80px;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--c-surface-3) transparent;
-}
-
-html.cnys body .b-translator__item,
-html.cnys body .b-simple_season__item,
-html.cnys body .b-simple_episode__item,
-html.cnys body.b-theme__template__night .b-translator__item,
-html.cnys body.b-theme__template__night .b-simple_season__item,
-html.cnys body.b-theme__template__night .b-simple_episode__item {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  /* The site gives voice-overs of a film one fixed width; a chip is as wide as its name. */
-  width: auto;
-  height: 36px;
-  min-width: 0;
-  margin: 0;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--r-m);
-  background: var(--c-surface-2) !important;
-  color: var(--c-text-2) !important;
-  font: var(--t-ui);
-  white-space: nowrap;
-  cursor: pointer;
-  float: none;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-/* The row already says «Сезон» and «Серия»: a chip carries the number alone, taken from the attribute
-   the site keeps on it, so a season of twenty-odd episodes is one line. The site's own words stay in
-   the markup for a screen reader. */
-html.cnys body .b-simple_season__item[data-tab_id],
-html.cnys body .b-simple_episode__item[data-episode_id],
-html.cnys body.b-theme__template__night .b-simple_season__item[data-tab_id],
-html.cnys body.b-theme__template__night .b-simple_episode__item[data-episode_id] {
-  justify-content: center;
-  /* The site fixes the width of these chips through a rule with an id. */
-  width: auto !important;
-  min-width: 36px !important;
-  padding: 0 10px;
-  font-size: 0;
-}
-
-html.cnys body .b-simple_season__item[data-tab_id]::after,
-html.cnys body .b-simple_episode__item[data-episode_id]::after {
-  font: var(--t-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-html.cnys body .b-simple_season__item[data-tab_id]::after {
-  content: attr(data-tab_id);
-}
-
-html.cnys body .b-simple_episode__item[data-episode_id]::after {
-  content: attr(data-episode_id);
-}
-
-html.cnys body.b-theme__template__night .b-translator__item:hover,
-html.cnys body.b-theme__template__night .b-simple_season__item:hover,
-html.cnys body.b-theme__template__night .b-simple_episode__item:hover {
-  background: var(--c-surface-3) !important;
-  color: var(--c-text-1) !important;
-}
-
-html.cnys body.b-theme__template__night .b-translator__item.active,
-html.cnys body.b-theme__template__night .b-simple_season__item.active {
-  background: var(--c-text-1) !important;
-  color: var(--c-bg) !important;
-}
-
-/* The episode being watched is the one accent on the page besides the main button. */
-html.cnys body.b-theme__template__night .b-simple_episode__item.active {
-  background: var(--c-accent) !important;
-  color: var(--c-on-accent) !important;
-}
-
-html.cnys body .b-simple_episode__item.active::after {
-  font-weight: 650;
-}
-
-/* Premium voice-over: the site's own mark, spaced by the chip's gap. */
-html.cnys body .b-translator__item.b-prem_translator::before {
-  flex: none;
-  margin: 0;
-}
-
-html.cnys body .b-translator__item .advanced {
-  font: var(--t-micro);
-  opacity: 0.75;
 }
 
 /* The video: #cdnplayer-container with the site's player, #ownplayer when the site shows its region or
-   licence stub instead, #youtubeplayer for an embedded trailer. The holder is the cell the rows left;
+   licence stub instead, #youtubeplayer for an embedded trailer. The holder is the cell above the deck;
    the picture inside is the largest 16:9 box that fits the cell, by its width or by its height. */
 html.cnys body .b-player > #cdnplayer-container,
 html.cnys body .b-player > #ownplayer,
 html.cnys body .b-player > #youtubeplayer {
-  grid-area: 4 / 1 / 5 / -1;
+  grid-area: 1 / 1;
   container-type: size;
   display: grid;
-  place-items: start center;
+  place-items: center;
   width: 100% !important;
   height: 100% !important;
   min-height: 0;
@@ -590,29 +385,420 @@ html.cnys body .b-player > #youtubeplayer > iframe {
   background: #000;
 }
 
-/* The room button and its link stand in the lower right corner of the window, where the player keeps
-   its own buttons. The picture never goes under them: it is the larger of the two boxes that stay clear —
-   one narrow enough to end before the button (the picture is centred, so it gives way on both sides),
-   one short enough to end above it.
-   --clear-x: from the right edge of the stage to the left edge of the link, and a gap.
-   --clear-y: from the bottom of the video's cell to the top of the button, and a gap. */
-html.cnys body:has(> .cnys-room) .b-player > #cdnplayer-container > #cdnplayer,
-html.cnys body:has(> .cnys-room) .b-player > #ownplayer > #videoplayer,
-html.cnys body:has(> .cnys-room) .b-player > #youtubeplayer > iframe {
-  --clear-x: calc(224px - var(--gutter));
-  --clear-y: 56px;
-  width: max(
-    min(100cqw - 2 * var(--clear-x), 100cqh * 16 / 9),
-    min(100cqw, (100cqh - var(--clear-y)) * 16 / 9)
-  ) !important;
+/* ---------- Deck ---------- */
+
+html.cnys .cnys-deck {
+  grid-area: 2 / 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 40px;
+  margin-top: var(--s-3);
 }
 
-/* Shortcuts: one quiet line under the picture. */
-html.cnys body .b-player > .cnys-keys {
-  grid-area: 5 / 1 / 6 / -1;
+/* With the room button on the page the deck is its band: as tall as the tile, ending where the tile
+   ends, and clear of the tile and its link on the right. Keep in step with the sizes in cnys.css. */
+html.cnys body:has(> .cnys-room) .b-player {
+  padding-bottom: var(--s-5);
+}
+
+html.cnys body:has(> .cnys-room) .cnys-deck {
+  min-height: 60px;
+  padding-right: max(0px, calc(224px - var(--gutter)));
+}
+
+html.cnys .cnys-pick {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+}
+
+html.cnys .cnys-pick[hidden] {
+  display: none;
+}
+
+html.cnys .cnys-pick__button,
+html.cnys .cnys-pick__step {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2);
+  color: var(--c-text-1);
+  font: var(--t-ui);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys .cnys-pick__button {
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 0 10px 0 14px;
+}
+
+html.cnys .cnys-pick__step {
+  flex: none;
   justify-content: center;
-  margin: var(--s-2) 0 0;
+  width: 40px;
   padding: 0;
+  color: var(--c-text-2);
+}
+
+/* The episode control is one shape: the arrows are its ends. */
+html.cnys .cnys-pick--episode > :first-child {
+  border-radius: var(--r-m) 0 0 var(--r-m);
+}
+
+html.cnys .cnys-pick--episode > .cnys-pick__button {
+  border-radius: 0;
+}
+
+html.cnys .cnys-pick--episode > .cnys-pick__button + .cnys-pick__step {
+  border-radius: 0 var(--r-m) var(--r-m) 0;
+}
+
+html.cnys .cnys-pick__button:hover,
+html.cnys .cnys-pick__step:hover:not(:disabled),
+html.cnys .cnys-pick.is-open > .cnys-pick__button {
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-pick__step:disabled {
+  color: var(--c-surface-3);
+  cursor: default;
+}
+
+html.cnys .cnys-pick__button:focus-visible,
+html.cnys .cnys-pick__step:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--c-text-1);
+  outline-offset: 2px;
+}
+
+html.cnys .cnys-pick__label {
+  flex: none;
+  color: var(--c-text-3);
+}
+
+html.cnys .cnys-pick__value {
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys .cnys-pick__button > svg {
+  flex: none;
+  color: var(--c-text-3);
+  transition: rotate var(--slow) var(--ease);
+}
+
+html.cnys .cnys-pick.is-open > .cnys-pick__button > svg {
+  rotate: 180deg;
+}
+
+/* ---------- Sheets ----------
+   The same frosted sheet as the header menus, opening upwards over the lower edge of the picture. */
+html.cnys .cnys-pick__sheet {
+  position: absolute;
+  bottom: calc(100% + var(--float-gap));
+  left: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 2 * var(--gutter)));
+  max-height: min(520px, calc(100dvh - 160px));
+  padding: var(--s-2);
+  border-radius: var(--r-l);
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-surface-3) transparent;
+  opacity: 0;
+  translate: 0 6px;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--fast) var(--ease),
+    translate var(--fast) var(--ease),
+    visibility 0s linear var(--fast);
+}
+
+html.cnys .cnys-pick.is-open > .cnys-pick__sheet {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 160ms var(--ease),
+    translate 200ms var(--ease),
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys .cnys-pick__sheet {
+    translate: 0;
+    transition: none;
+  }
+}
+
+html.cnys .cnys-pick__sheet .b-translators__block,
+html.cnys .cnys-pick__sheet .b-translators__list,
+html.cnys .cnys-pick__sheet .b-simple_seasons__list,
+html.cnys .cnys-pick__sheet #simple-episodes-tabs,
+html.cnys .cnys-pick__sheet .b-simple_episodes__list {
+  position: static;
+  width: auto;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0 !important;
+  border: 0;
+  background: none;
+  overflow: visible;
+  cursor: default !important;
+}
+
+html.cnys body .b-translators__title {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+
+/* An option of a sheet. The site's list items, whatever it redraws them as. */
+html.cnys body .cnys-pick__sheet .b-translator__item,
+html.cnys body .cnys-pick__sheet .b-simple_season__item,
+html.cnys body .cnys-pick__sheet .b-simple_episode__item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 36px;
+  margin: 0;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-s) !important;
+  background: none !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+  white-space: nowrap;
+  float: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item:hover,
+html.cnys body .cnys-pick__sheet .b-simple_season__item:hover,
+html.cnys body .cnys-pick__sheet .b-simple_episode__item:hover {
+  background: rgb(255 255 255 / 0.08) !important;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .cnys-pick__sheet :is(.b-translator__item, .b-simple_season__item, .b-simple_episode__item):focus-visible {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: -2px;
+}
+
+/* Voice-overs: a list of names, the current one ticked. */
+html.cnys .cnys-pick__sheet .b-translators__list {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-width: 220px;
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item {
+  gap: var(--s-2);
+  padding-right: var(--s-2);
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item.active {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  background: var(--c-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item.active::after {
+  opacity: 1;
+}
+
+/* Premium voice-over: the site's own mark, spaced by the row's gap. */
+html.cnys body .cnys-pick__sheet .b-translator__item.b-prem_translator::before {
+  flex: none;
+  margin: 0;
+}
+
+html.cnys body .cnys-pick__sheet .b-translator__item .advanced {
+  font: var(--t-micro);
+  opacity: 0.75;
+}
+
+/* Seasons and episodes: two grids of numbers under their names, eight to a line. A cell carries the
+   number alone, taken from the attribute the site keeps on it; the site's words («Серия 3») stay in the
+   markup for a screen reader, at no size. */
+html.cnys .cnys-pick__sheet .b-simple_seasons__list,
+html.cnys .cnys-pick__sheet .b-simple_episodes__list {
+  display: grid !important;
+  grid-template-columns: repeat(8, 40px);
+  gap: var(--s-1);
+}
+
+/* The site switches the lists of episodes through inline display: only the shown one is a grid. */
+html.cnys .cnys-pick__sheet .b-simple_episodes__list[style*="none"] {
+  display: none !important;
+}
+
+html.cnys .cnys-pick__sheet .b-simple_seasons__list::before,
+html.cnys .cnys-pick__sheet #simple-episodes-tabs::before {
+  display: block;
+  grid-column: 1 / -1;
+  padding: var(--s-1) var(--s-1) 2px;
+  font: var(--t-micro);
+  color: var(--c-text-3);
+}
+
+html.cnys .cnys-pick__sheet .b-simple_seasons__list::before {
+  content: "Сезон";
+}
+
+html.cnys .cnys-pick__sheet #simple-episodes-tabs::before {
+  content: "Серия";
+  padding-bottom: 6px;
+}
+
+html.cnys .cnys-pick__sheet .b-simple_seasons__list {
+  margin-bottom: var(--s-2);
+  padding-bottom: var(--s-2) !important;
+  box-shadow: 0 1px 0 var(--c-line);
+}
+
+/* One season is not a choice. */
+html.cnys .cnys-pick__sheet.is-one-season .b-simple_seasons__list {
+  display: none !important;
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_season__item,
+html.cnys body .cnys-pick__sheet .b-simple_episode__item {
+  justify-content: center;
+  padding: 0;
+  font-size: 0;
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_season__item::after,
+html.cnys body .cnys-pick__sheet .b-simple_episode__item::after {
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_season__item::after {
+  content: attr(data-tab_id);
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_episode__item::after {
+  content: attr(data-episode_id);
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_season__item.active {
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
+}
+
+/* The episode being watched is the one accent on the stage. */
+html.cnys body .cnys-pick__sheet .b-simple_episode__item.active {
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
+}
+
+html.cnys body .cnys-pick__sheet .b-simple_episode__item.active::after {
+  font-weight: 650;
+}
+
+/* ---------- Before the deck, and without it ----------
+   The site's rows are not shown while the deck is on its way: they would be painted and then taken
+   away. If the deck could not be built (cnys-nodeck), they come back as plain rows under the video. */
+html.cnys:not(.cnys-nodeck) body .b-content__main > .b-translators__block,
+html.cnys:not(.cnys-nodeck) body .b-player > #simple-seasons-tabs,
+html.cnys:not(.cnys-nodeck) body .b-player > #simple-episodes-tabs {
+  display: none !important;
+}
+
+html.cnys-nodeck body .b-player > #simple-seasons-tabs {
+  grid-area: 3 / 1;
+  margin: var(--s-3) 0 0;
+}
+
+html.cnys-nodeck body .b-player > #simple-episodes-tabs {
+  grid-area: 4 / 1;
+  margin: var(--s-2) 0 0;
+}
+
+html.cnys-nodeck body .b-translators__list,
+html.cnys-nodeck body .b-simple_seasons__list,
+html.cnys-nodeck body .b-simple_episodes__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0 !important;
+  overflow: visible;
+  background: none;
+  border: 0;
+}
+
+html.cnys-nodeck body .b-translator__item,
+html.cnys-nodeck body .b-simple_season__item,
+html.cnys-nodeck body .b-simple_episode__item {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+  white-space: nowrap;
+  float: none;
+  cursor: pointer;
+}
+
+html.cnys-nodeck body .b-translator__item.active,
+html.cnys-nodeck body .b-simple_season__item.active,
+html.cnys-nodeck body .b-simple_episode__item.active {
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
 }
 
 /* Region or licence stub of the site: the same 16:9 box the video would take, the message in its centre. */

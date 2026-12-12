@@ -1,4 +1,4 @@
-/* The room button (markup comes from cnys.js) and the shortcuts line under the player.
+/* The room button (markup comes from cnys.js).
 
    The button is a glass tile in the lower right corner of the window, with an aurora turning slowly
    behind it — the look of the button of 0.2.7 in the colours, type and shapes of the current skin.
@@ -13,8 +13,8 @@ html.cnys .cnys-room {
   z-index: var(--z-room);
   display: flex;
   /* In the markup the tile comes first, so Tab goes tile → link; on the screen the link is to its left.
-     The button never leaves this corner: on the watch stage the picture is sized to stay clear of it
-     (title.css, --clear-x and --clear-y — keep them in step with the sizes here). */
+     The button never leaves this corner: on the watch stage the deck under the video is the band it
+     stands in (title.css keeps the deck in step with the sizes here). */
   flex-direction: row-reverse;
   align-items: center;
   /* Only the parts take the pointer: the box around them does not cover the page. */
@@ -326,28 +326,6 @@ html.cnys .cnys-room__note.is-shown {
   html.cnys .cnys-room__blob {
     transition: none;
   }
-}
-
-/* ---------- Shortcuts under the player ---------- */
-
-/* Placed in the stage by title.css. */
-html.cnys .cnys-keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-1) var(--s-5);
-  font: var(--t-meta);
-  color: var(--c-text-3);
-}
-
-html.cnys .cnys-keys kbd {
-  display: inline-block;
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: var(--r-s);
-  background: var(--c-surface-2);
-  color: var(--c-text-2);
-  font: var(--t-micro);
-  text-align: center;
 }
 
 /* Over the video in full screen: what the other viewer just did. */
