@@ -16,7 +16,19 @@ html.cnys .cnys-row__head {
   display: flex;
   align-items: center;
   gap: var(--s-4);
+  min-height: 40px;
   margin-bottom: var(--s-4);
+}
+
+/* Placeholders early.js puts in before the first paint; home.js swaps them for the real block.
+   They have the size of what replaces them, so nothing below moves. */
+html.cnys .cnys-row__track.is-ghost {
+  overflow: hidden;
+}
+
+html.cnys .cnys-resume.is-ghost,
+html.cnys .cnys-hero__inner.is-ghost {
+  pointer-events: none;
 }
 
 html.cnys .cnys-row__more {
@@ -76,7 +88,10 @@ html.cnys .cnys-resume {
   flex: none;
   display: flex;
   gap: var(--s-3);
+  box-sizing: border-box;
   width: 300px;
+  /* Fixed: the poster (76 × 114) and the padding. The placeholder row has the same height. */
+  height: 130px;
   padding: var(--s-2);
   border-radius: var(--r-l);
   background: var(--c-surface-1);
@@ -129,6 +144,7 @@ html.cnys .cnys-resume__body {
   min-width: 0;
   flex: 1;
   padding: var(--s-1) var(--s-2) var(--s-1) 0;
+  overflow: hidden;
 }
 
 html.cnys .cnys-resume__title {
@@ -193,7 +209,8 @@ html.cnys .cnys-hero__inner {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-7);
-  min-height: 400px;
+  /* The poster (210 × 315) and the padding: the block and its placeholder have one height. */
+  min-height: calc(315px + 2 * var(--s-7));
   padding: var(--s-7);
   border-radius: var(--r-l);
   overflow: hidden;
@@ -352,8 +369,10 @@ html.cnys body .b-newest_slider__inner {
   overflow: hidden;
 }
 
+/* The site clips the list itself; the holder above already clips the row, with room for a card to rise. */
 html.cnys body .b-newest_slider__list {
   display: flex;
+  overflow: visible;
   background: transparent !important;
 }
 
@@ -425,6 +444,18 @@ html.cnys body .b-content__inline_sidebar {
 @media (max-width: 1239px) {
   html.cnys body .b-content__inline_sidebar {
     width: 280px;
+  }
+}
+
+/* The panel comes after the list in the page source. Until the parser reaches it, the list keeps the
+   panel's place free, so the cards are not drawn wide first and narrowed a moment later. */
+html.cnys-loading body .b-content__inline_inner_main:not(:has(.b-content__inline_sidebar)) .b-content__inline_items {
+  margin-right: calc(320px + var(--s-5));
+}
+
+@media (max-width: 1239px) {
+  html.cnys-loading body .b-content__inline_inner_main:not(:has(.b-content__inline_sidebar)) .b-content__inline_items {
+    margin-right: calc(280px + var(--s-5));
   }
 }
 

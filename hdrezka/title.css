@@ -1,5 +1,12 @@
 /* Title page: first screen, details, watch zone, related row, schedule, reviews. */
 
+/* title.js builds the first screen while the page is being parsed. If the browser paints before that,
+   the title block stays unseen instead of showing the site's layout for a moment and then jumping.
+   cnys-loading ends with the parse, so a page where the build did not happen is shown as it is. */
+html.cnys-loading:not(.cnys-title-ready) body .b-post:has(.b-post__infotable) {
+  visibility: hidden;
+}
+
 /* Undo the legacy absolute title: the first screen is a flow layout now. */
 html.cnys body .b-post__title,
 html.cnys body .b-post__origtitle {
@@ -436,8 +443,11 @@ html.cnys body .b-simple_episode__item {
 }
 
 /* Seasons and episodes sit together above the video. Their nodes stay in .b-player; only the order changes. */
+/* The video is as large as the window allows: its height is the limit. On wide displays that is more than
+   the text column, so the video (with the room bar under it) grows out of the column, centred on it. */
 html.cnys body .b-player {
-  --player-w: min(100%, calc((100vh - var(--header-h) - 140px) * 16 / 9));
+  --player-w: min(calc(100vw - 2 * var(--gutter) - 16px), calc((100vh - var(--header-h) - 140px) * 16 / 9));
+  --player-x: min(0px, calc((100% - var(--player-w)) / 2));
   display: flex;
   flex-direction: column;
   margin: 0 0 var(--s-7);
@@ -469,7 +479,7 @@ html.cnys body .b-player > #youtubeplayer {
 html.cnys body .b-player > #ownplayer {
   width: var(--player-w) !important;
   min-width: min(100%, 640px);
-  margin: var(--s-2) 0 0 !important;
+  margin: var(--s-2) 0 0 var(--player-x) !important;
   border-radius: var(--r-l);
   overflow: hidden;
   background: #000;
@@ -479,23 +489,27 @@ html.cnys body #cdnplayer-container {
   border-radius: var(--r-l);
 }
 
-/* Region or licence stub of the site: a calm full-width state instead of a 640×360 box in the corner. */
-html.cnys body .b-player > #ownplayer:has(.b-player__restricted),
-html.cnys body #ownplayer:has(.b-player__restricted) #videoplayer {
-  width: 100% !important;
-  height: auto !important;
-  aspect-ratio: auto;
+/* Region or licence stub of the site: the same 16:9 box the video would take, the message in its centre. */
+html.cnys body .b-player > #ownplayer:has(.b-player__restricted) {
   background: var(--c-surface-1);
+}
+
+/* #videoplayer keeps its 16:9 shape from legacy.css; as a grid it stretches the stub over itself. */
+html.cnys body #ownplayer:has(.b-player__restricted) #videoplayer {
+  display: grid;
+  background: none;
 }
 
 html.cnys body .b-player__restricted {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 100% !important;
   height: auto !important;
-  min-height: 280px;
-  padding: var(--s-7) var(--s-5);
+  min-height: 0;
+  margin: 0;
+  padding: var(--s-5);
   background: none !important;
 }
 

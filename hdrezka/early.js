@@ -5,6 +5,9 @@
 // Sign-in, registration and payment pages have a layout of their own and stay as the site made them.
 const STANDALONE = /^\/(login|register|lostpassword|payments|premium)(\/|$)/
 const NIGHT = 'b-theme__template__night'
+const FIRST_SCREEN_ID = 'cnys-first'
+// 'row' | 'hero' | 'none' — what home.js showed on the last visit.
+const FIRST_SCREEN_KEY = 'cnys-first-screen'
 
 function keepNight(body) {
   body.classList.add(NIGHT)
@@ -15,7 +18,26 @@ function keepNight(body) {
 }
 
 if (!STANDALONE.test(location.pathname)) {
-  document.documentElement.classList.add('cnys')
+  // cnys-loading lasts while the page is being parsed: rules under it hold the place of blocks that the
+  // parser has not reached yet.
+  document.documentElement.classList.add('cnys', 'cnys-loading')
+  const loaded = () => document.documentElement.classList.remove('cnys-loading')
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loaded, { once: true })
+  else loaded()
+
+  // The two font files every page needs start loading now, so the first paint already has them and the
+  // text does not reflow from the fallback font.
+  for (const subset of ['cyrillic', 'latin']) {
+    document.documentElement.append(
+      h('link', {
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        crossorigin: '',
+        href: chrome.runtime.getURL(`hdrezka/fonts/onest-${subset}.woff2`),
+      }),
+    )
+  }
 
   if (document.body) {
     keepNight(document.body)
@@ -27,4 +49,69 @@ if (!STANDALONE.test(location.pathname)) {
     })
     waitBody.observe(document.documentElement, { childList: true })
   }
+
+  // Home page. home.js fills the first screen («Продолжить просмотр» or the hero) once the page is parsed
+  // and the history is read. Its place is taken here, before the first paint, at the size it will have,
+  // so the rows below do not jump. The kind shown last time is the best guess for this time.
+  whenParsed('.b-newest_slider_wrapper', slider => {
+    const kind = firstScreenKind()
+    if (kind !== 'none') slider.before(firstScreenSlot(kind))
+  })
+
+  // The heading of the row of new titles is rebuilt as soon as it is parsed in full (its next sibling exists).
+  whenParsed('.b-newest_slider__title ~ *', () => setupNewest())
+}
+
+// «Новые фильмы, сериалы, мультфильмы и аниме (отобразить все новинки)» → a heading and filter chips.
+// The spans stay the site's own nodes, so its click handlers keep working.
+function setupNewest() {
+  const title = $('.b-newest_slider__title')
+  if (!title) return
+
+  const all = $('.show-all span[data-id]', title)
+  const filters = $$(':scope > span[data-id]', title)
+  if (!all || !filters.length) return
+
+  const labels = { 1: 'Фильмы', 2: 'Сериалы', 3: 'Мультфильмы', 82: 'Аниме' }
+  const chips = h('div', { class: 'cnys-row-filters' })
+  all.textContent = 'Все'
+  chips.append(all)
+  for (const span of filters) {
+    span.textContent = labels[span.dataset.id] || span.textContent
+    chips.append(span)
+  }
+
+  title.textContent = ''
+  title.append(h('h2', { class: 'cnys-row-title', text: 'Новинки' }), chips)
+
+  const mark = () => {
+    const active = $$('span[data-id]', chips).some(span => span.classList.contains('active'))
+    all.classList.toggle('cnys-active', !active)
+  }
+  mark()
+  new MutationObserver(mark).observe(chips, { attributes: true, subtree: true, attributeFilter: ['class'] })
+}
+
+function firstScreenKind() {
+  try {
+    return localStorage.getItem(FIRST_SCREEN_KEY) || 'row'
+  } catch {
+    return 'row'
+  }
+}
+
+function firstScreenSlot(kind) {
+  if (kind === 'hero') {
+    return h('section', { id: FIRST_SCREEN_ID, class: 'cnys-hero b-wrapper' }, [
+      h('div', { class: 'cnys-hero__inner is-ghost' }),
+    ])
+  }
+  return h('section', { id: FIRST_SCREEN_ID, class: 'cnys-row cnys-continue b-wrapper' }, [
+    h('div', { class: 'cnys-row__head' }, [h('h2', { class: 'cnys-row-title', text: 'Продолжить просмотр' })]),
+    h(
+      'div',
+      { class: 'cnys-row__track is-ghost' },
+      Array.from({ length: 8 }, () => h('div', { class: 'cnys-resume is-ghost' })),
+    ),
+  ])
 }

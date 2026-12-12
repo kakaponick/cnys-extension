@@ -1,13 +1,15 @@
-/* Header: one bar. shell.js moves the logo and the account links into nav.b-topnav and sets html.cnys-shell. */
-
-html.cnys-shell body #top-head {
-  display: none !important;
-}
+/* Header: one bar. shell.js moves the logo and the account links into nav.b-topnav as soon as it is parsed.
+   The site's upper bar is hidden from the first paint; it comes back only when shell.js found no anchors. */
 
 html.cnys body #top-head {
+  display: none !important;
   background: var(--c-bg) !important;
   box-shadow: none;
   border: 0;
+}
+
+html.cnys-noshell body #top-head {
+  display: block !important;
 }
 
 html.cnys body #top-nav.b-topnav_wrapper {
@@ -113,6 +115,46 @@ html.cnys body .b-topnav__item-link .dropdwn {
   filter: brightness(0.8);
 }
 
+/* Popovers of the header: the section menus and the profile menu. They stay in the layout and are shown
+   by the pointer through CSS alone, so opening and closing is one short fade with a rise — the site's
+   own script (it toggles display and animates opacity inline) is overruled. */
+html.cnys body .b-topnav__sub,
+html.cnys body .b-topnav .b-tophead-dropdown ul {
+  display: block !important;
+  height: auto !important;
+  overflow: visible !important;
+  visibility: hidden;
+  opacity: 0 !important;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity 110ms var(--ease),
+    transform 110ms var(--ease),
+    visibility 0s linear 110ms;
+}
+
+/* A short wait before opening: the pointer crossing the bar on its way elsewhere opens nothing. */
+html.cnys body .b-topnav__item:hover > .b-topnav__sub,
+html.cnys body .b-topnav__item:focus-within > .b-topnav__sub,
+html.cnys body .b-topnav .b-tophead-dropdown:hover ul,
+html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
+  visibility: visible;
+  opacity: 1 !important;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity 180ms var(--ease) 70ms,
+    transform 220ms var(--ease) 70ms,
+    visibility 0s linear 70ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body .b-topnav__sub,
+  html.cnys body .b-topnav .b-tophead-dropdown ul {
+    transform: none;
+  }
+}
+
 html.cnys body .b-topnav__sub {
   top: 100% !important;
   padding-top: 0 !important;
@@ -120,6 +162,9 @@ html.cnys body .b-topnav__sub {
 }
 
 html.cnys body .b-topnav__sub_inner {
+  display: block !important;
+  height: auto !important;
+  opacity: 1 !important;
   margin-top: var(--s-2);
   padding: var(--s-5);
   border-radius: var(--r-l);
@@ -154,6 +199,39 @@ html.cnys body.b-theme__template__night .sod_select.above .sod_list_wrapper {
 
 html.cnys body .b-topnav__findbest_block .btn:hover {
   background: var(--c-surface-3) !important;
+}
+
+/* «Найти лучшие …»: sentence case and the interface font instead of small capitals; the button is a
+   plain one — the accent stays for «Смотреть». */
+html.cnys body .b-topnav__findbest_block {
+  font: var(--t-ui);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select,
+html.cnys body .b-topnav__findbest_block .sod_select .sod_label,
+html.cnys body .b-topnav__findbest_block .sod_select .sod_option,
+html.cnys body .b-topnav__findbest_block .btn {
+  font: var(--t-ui) !important;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html.cnys body .b-topnav__findbest_block .sod_select .sod_label::first-letter,
+html.cnys body .b-topnav__findbest_block .sod_select .sod_option::first-letter,
+html.cnys body .b-topnav__findbest_block .btn::first-letter {
+  text-transform: uppercase;
+}
+
+html.cnys body #top-nav .b-topnav__findbest_block .btn {
+  background: var(--c-surface-3) !important;
+  color: var(--c-text-1) !important;
+  font-weight: 600 !important;
+}
+
+html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
 }
 
 /* Search */
@@ -218,30 +296,119 @@ html.cnys body #search .b-search__submit {
   cursor: pointer;
 }
 
+/* Live results under the field: a title, a line of facts under it, the score on the right. */
 html.cnys body #search .b-search__live {
   top: 48px;
   left: 0;
   right: 0;
   width: auto;
   min-width: 420px;
+  margin: 0;
+  padding: var(--s-2);
+  border: 0;
   border-radius: var(--r-l);
   background: var(--c-surface-1) !important;
   backdrop-filter: none;
   box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  overflow: hidden;
+}
+
+html.cnys body .b-search__live_section,
+html.cnys body .b-search__section_list,
+html.cnys body .b-search__section_list li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none !important;
+  list-style: none;
 }
 
 html.cnys body .b-search__section_list a {
-  border-color: var(--c-line) !important;
-  color: var(--c-text-2) !important;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s-3);
+  margin: 0;
+  padding: 8px 12px;
+  border: 0 !important;
+  border-radius: var(--r-s);
+  background: none !important;
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+  text-decoration: none !important;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-search__section_list a:hover,
+html.cnys body .b-search__section_list li.hovered a {
+  background: var(--c-surface-2) !important;
 }
 
 html.cnys body .b-search__section_list a .enty {
+  grid-column: 1;
+  font: var(--t-ui);
+  font-weight: 550;
   color: var(--c-text-1) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.cnys body .b-search__section_list a .cnys-live__facts {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.cnys body .b-search__section_list a .rating {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-search__section_list a .rating i {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none !important;
+  font: var(--t-ui);
+  font-style: normal;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-rate-mid) !important;
+}
+
+html.cnys body .b-search__section_list a .rating i.rating-green-string {
+  color: var(--c-rate-high) !important;
+}
+
+html.cnys body .b-search__section_list a .rating i.rating-red-string {
+  color: var(--c-rate-low) !important;
 }
 
 html.cnys body .b-search__live_all {
+  display: block;
+  height: auto;
+  margin: var(--s-2) 0 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-s);
   background: var(--c-surface-2) !important;
+  font: var(--t-ui);
+  line-height: 20px;
   color: var(--c-text-1) !important;
+  text-align: center;
+  text-decoration: none !important;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-search__live_all:hover {
+  background: var(--c-surface-3) !important;
 }
 
 /* Account */
@@ -258,8 +425,7 @@ html.cnys body .b-topnav .b-tophead-right {
   height: var(--header-h);
 }
 
-html.cnys body .b-topnav .b-tophead-right > a,
-html.cnys body .b-topnav .b-tophead__profile {
+html.cnys body .b-topnav .b-tophead-right > a {
   display: inline-flex !important;
   align-items: center;
   gap: 6px;
@@ -274,8 +440,7 @@ html.cnys body .b-topnav .b-tophead__profile {
   cursor: pointer;
 }
 
-html.cnys body .b-topnav .b-tophead-right > a:hover,
-html.cnys body .b-topnav .b-tophead-dropdown:hover .b-tophead__profile {
+html.cnys body .b-topnav .b-tophead-right > a:hover {
   background: var(--c-surface-2);
   color: var(--c-text-1) !important;
 }
@@ -311,16 +476,70 @@ html.cnys body .b-topnav .b-tophead-dropdown {
   float: none;
 }
 
+/* Profile: the avatar and a chevron in one pill, no caption. The caption is the site's bare text node,
+   so it is hidden through the font size; the icons carry their own sizes. */
+html.cnys body .b-topnav .b-tophead__profile {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  margin: 0;
+  padding: 0 6px 0 4px;
+  border-radius: 20px;
+  background: none;
+  font-size: 0 !important;
+  line-height: 0;
+  color: var(--c-text-3) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown:hover .b-tophead__profile,
+html.cnys body .b-topnav .b-tophead-dropdown:focus-within .b-tophead__profile {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
 html.cnys body .b-topnav .b-tophead__ava {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+  overflow: hidden;
+}
+
+/* The site draws a white disc behind the picture. */
+html.cnys body .b-topnav .b-tophead__ava::before {
+  content: none;
 }
 
 html.cnys body .b-topnav .b-tophead__ava img {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
   object-fit: cover;
+}
+
+html.cnys body .b-topnav .b-tophead__ava.is-default img {
+  display: none;
+}
+
+html.cnys .cnys-profile__chev {
+  display: inline-flex;
+  transition: transform var(--slow) var(--ease);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown:hover .cnys-profile__chev,
+html.cnys body .b-topnav .b-tophead-dropdown:focus-within .cnys-profile__chev {
+  transform: rotate(180deg);
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown ul {
@@ -328,32 +547,80 @@ html.cnys body .b-topnav .b-tophead-dropdown ul {
   top: calc(100% - 4px);
   right: 0;
   left: auto;
-  min-width: 180px;
+  width: auto;
+  min-width: 232px;
   margin: 0;
   padding: var(--s-2);
-  border-radius: var(--r-m);
+  border: 0;
+  border-radius: var(--r-l);
   background: var(--c-surface-1) !important;
   box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  transform-origin: top right;
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li {
+  display: block;
   margin: 0;
   padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The removed Premium entry leaves no gap. */
+html.cnys body .b-topnav .b-tophead-dropdown li:has(> .btn-prem) {
+  display: none;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-menu__last {
+  margin-top: var(--s-2);
+  padding-top: var(--s-2);
+  box-shadow: inset 0 1px 0 var(--c-line);
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li a {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 0 12px 0 10px;
   border-radius: var(--r-s);
-  font: var(--t-ui);
+  font: var(--t-ui) !important;
+  line-height: 20px !important;
   color: var(--c-text-2) !important;
   background-image: none;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li a:hover {
   background: var(--c-surface-2);
   color: var(--c-text-1) !important;
+}
+
+/* The site sets its counter in bold; every entry of the menu has one weight. */
+html.cnys body .b-topnav .b-tophead-dropdown li a span {
+  font-weight: inherit;
+}
+
+html.cnys .cnys-menu__icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--c-text-3);
+  transition: color var(--fast) var(--ease);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li a:hover .cnys-menu__icon {
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li a .count {
+  margin-left: auto;
+  padding-left: var(--s-3);
+  font: var(--t-meta) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-3) !important;
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li a::before,

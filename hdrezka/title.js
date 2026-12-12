@@ -204,18 +204,20 @@ function setupWatchZone() {
       })
       list.after(toggle)
     }
-    // Fonts change chip widths; measure after they are in.
+    // Measured at once, so the list is folded before the first paint, and again when the fonts are in:
+    // they change chip widths a little.
+    fold()
     document.fonts.ready.then(fold)
   }
-
-  const sideTitle = $('.b-post__schedule .b-sidetitle')
-  if (sideTitle) sideTitle.textContent = 'График выхода серий'
 }
 
 function setupRelated() {
   const holder = $('.b-sidelist__holder')
   const heading = holder?.previousElementSibling
   if (heading?.classList.contains('b-sidetitle')) heading.textContent = 'Похожее'
+
+  const schedule = $('.b-post__schedule .b-sidetitle')
+  if (schedule) schedule.textContent = 'График выхода серий'
 }
 
 // Reviews: a readable column, the first five on screen, the rest on demand.
@@ -258,13 +260,31 @@ function setupHistory() {
   })
 }
 
-run('title', () => {
-  if (!isTitlePage()) return
-  document.documentElement.classList.add('cnys-title-page')
+// Entry point, kept at the end: the steps read the constants above.
+// The first screen and the watch zone are rebuilt while the page is still being parsed, as soon as the
+// blocks they read are complete, so the page is painted once and in its final shape. The rest waits for
+// the whole page. Every step runs once; the late pass picks up what the early one did not reach.
+const titleSteps = new Set()
 
-  run('title: первый экран', buildFirstScreen)
-  run('title: зона просмотра', setupWatchZone)
-  run('title: похожее', setupRelated)
-  run('title: отзывы', setupReviews)
-  run('title: история', setupHistory)
-})
+function titleStep(name, fn) {
+  if (titleSteps.has(name) || !isTitlePage()) return
+  titleSteps.add(name)
+  document.documentElement.classList.add('cnys-title-page')
+  run(`title: ${name}`, fn)
+}
+
+if (document.documentElement.classList.contains('cnys')) {
+  // .b-post__actions (bookmarks) is the last block the first screen reads; a sibling after it means it is whole.
+  whenParsed('.b-post__actions ~ *', () => titleStep('первый экран', buildFirstScreen))
+  whenParsed('.b-translators__block ~ *', () => titleStep('зона просмотра', setupWatchZone))
+
+  const finish = () => {
+    titleStep('первый экран', buildFirstScreen)
+    titleStep('зона просмотра', setupWatchZone)
+    titleStep('похожее', setupRelated)
+    titleStep('отзывы', setupReviews)
+    titleStep('история', setupHistory)
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
+  else finish()
+}

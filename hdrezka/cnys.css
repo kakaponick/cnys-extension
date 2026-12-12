@@ -7,7 +7,7 @@ html.cnys .cnys-room {
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  margin: var(--s-3) 0 0;
+  margin: var(--s-3) 0 0 var(--player-x, 0px);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-l);
   background: var(--c-surface-1);
@@ -84,7 +84,7 @@ html.cnys .cnys-keys {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-1) var(--s-5);
-  margin: var(--s-3) 0 0;
+  margin: var(--s-3) 0 0 var(--player-x, 0px);
   padding: 0 var(--s-4);
   font: var(--t-meta);
   color: var(--c-text-3);

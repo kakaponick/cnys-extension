@@ -58,6 +58,8 @@ html.cnys body .b-post .b-sidelist .b-content__inline_item {
   float: none;
   background: none;
   border: 0;
+  /* The cover rises on hover; the site clips the card, which cut its top edge and rounded corners. */
+  overflow: visible;
 }
 
 html.cnys body .b-content__inline_item-cover {

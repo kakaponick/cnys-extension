@@ -27,6 +27,42 @@ function run(module, fn) {
   }
 }
 
+// Runs fn with the node as soon as the parser has produced it. Called at document_start this is before
+// the first paint, so the page never shows the state before the change. miss() runs when the page
+// finished parsing without the node.
+const parsedWaiters = []
+let parsedObserver = null
+
+function checkParsed() {
+  for (const waiter of [...parsedWaiters]) {
+    const node = document.querySelector(waiter.selector)
+    if (!node) continue
+    parsedWaiters.splice(parsedWaiters.indexOf(waiter), 1)
+    run(`whenParsed ${waiter.selector}`, () => waiter.fn(node))
+  }
+  if (!parsedWaiters.length) parsedObserver?.disconnect()
+}
+
+function whenParsed(selector, fn, miss) {
+  const node = document.querySelector(selector)
+  if (node) return fn(node)
+  if (document.readyState !== 'loading') return miss?.()
+
+  parsedWaiters.push({ selector, fn, miss })
+  if (parsedObserver) return
+  parsedObserver = new MutationObserver(checkParsed)
+  parsedObserver.observe(document.documentElement, { childList: true, subtree: true })
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      checkParsed()
+      parsedObserver.disconnect()
+      for (const waiter of parsedWaiters.splice(0)) run(`whenParsed ${waiter.selector}`, () => waiter.miss?.())
+    },
+    { once: true },
+  )
+}
+
 function h(tag, props = {}, children = []) {
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(props)) {
@@ -61,6 +97,9 @@ const ICON = {
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
   history: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/>'),
+  user: svg('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
+  settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'),
+  logout: svg('<path d="M13.5 4.5h-7v15h7"/><path d="M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/>'),
 }
 
 const text = node => (node?.textContent || '').replace(/\s+/g, ' ').trim()
@@ -112,6 +151,27 @@ const History = {
       .map(([path, entry]) => ({ path, ...entry }))
       .sort((a, b) => b.at - a.at)
       .slice(0, limit)
+  },
+}
+
+// Small values kept between visits in the extension's own storage.
+const Store = {
+  async get(key) {
+    try {
+      return (await chrome.storage.local.get(key))[key] ?? null
+    } catch {
+      return null
+    }
+  },
+  async set(key, value) {
+    try {
+      await chrome.storage.local.set({ [key]: value })
+    } catch {}
+  },
+  async remove(key) {
+    try {
+      await chrome.storage.local.remove(key)
+    } catch {}
   },
 }
 

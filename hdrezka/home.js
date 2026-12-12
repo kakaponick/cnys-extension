@@ -1,43 +1,17 @@
 // Home page: «Продолжить просмотр», the hero for an empty history, the row of new titles, the updates panel.
 
 run('home', () => {
-  if (!isHome()) return
+  if (!isHome()) {
+    $(`#${FIRST_SCREEN_ID}`)?.remove()
+    return
+  }
   document.documentElement.classList.add('cnys-home')
 
-  run('home: новинки', setupNewest)
+  // early.js rebuilds the heading of the new titles while the page is parsed; this is the late fallback.
+  if (!$('.cnys-row-filters')) run('home: новинки', setupNewest)
   run('home: обновления', setupUpdates)
   setupFirstScreen().catch(error => console.warn('[CNYS] home: первый экран', error))
 })
-
-// «Новые фильмы, сериалы, мультфильмы и аниме (отобразить все новинки)» → a heading and filter chips.
-// The spans stay where they are, so the site's click handlers keep working.
-function setupNewest() {
-  const title = $('.b-newest_slider__title')
-  if (!title) return
-
-  const all = $('.show-all span[data-id]', title)
-  const filters = $$(':scope > span[data-id]', title)
-  if (!all || !filters.length) return
-
-  const labels = { 1: 'Фильмы', 2: 'Сериалы', 3: 'Мультфильмы', 82: 'Аниме' }
-  const chips = h('div', { class: 'cnys-row-filters' })
-  all.textContent = 'Все'
-  chips.append(all)
-  for (const span of filters) {
-    span.textContent = labels[span.dataset.id] || span.textContent
-    chips.append(span)
-  }
-
-  title.textContent = ''
-  title.append(h('h2', { class: 'cnys-row-title', text: 'Новинки' }), chips)
-
-  const mark = () => {
-    const active = $$('span[data-id]', chips).some(span => span.classList.contains('active'))
-    all.classList.toggle('cnys-active', !active)
-  }
-  mark()
-  new MutationObserver(mark).observe(chips, { attributes: true, subtree: true, attributeFilter: ['class'] })
-}
 
 function setupUpdates() {
   const panel = $('.b-content__inline_sidebar')
@@ -47,45 +21,80 @@ function setupUpdates() {
   if (heading) heading.textContent = 'Обновления сериалов'
 }
 
-async function setupFirstScreen() {
-  const slider = $('.b-newest_slider_wrapper')
-  if (!slider) return
+const CONTINUE_KEY = 'cnys-continue'
+const CONTINUE_TTL = 10 * 60 * 1000
 
-  const items = await continueItems()
-  if (items.length) {
-    slider.before(continueRow(items))
-    return
+// The first screen takes the slot early.js reserved before the first paint (or the place above the row of
+// new titles when there is none) and remembers its kind for the next visit.
+function placeFirstScreen(node, kind) {
+  const slot = $(`#${FIRST_SCREEN_ID}`)
+  if (node) {
+    node.id = FIRST_SCREEN_ID
+    if (slot) slot.replaceWith(node)
+    else $('.b-newest_slider_wrapper')?.before(node)
+  } else {
+    slot?.remove()
   }
-
-  const hero = await heroBlock()
-  if (hero) slider.before(hero)
+  try {
+    localStorage.setItem(FIRST_SCREEN_KEY, kind)
+  } catch {}
 }
 
 // Titles to resume. Signed-in users: the site's own history page. Guests: what the extension recorded.
 // The extension's record adds the position inside the episode, which the site's page does not have.
-async function continueItems() {
+async function setupFirstScreen() {
+  if (!$('.b-newest_slider_wrapper')) return
+
   const own = await History.all()
-  const signedIn = isSignedIn()
+  const showRow = items => placeFirstScreen(continueRow(withProgress(items, own)), 'row')
 
   let items = []
-  if (signedIn) items = await siteHistory().catch(() => [])
-  if (!items.length) {
-    items = Object.entries(own)
-      .map(([path, entry]) => ({ path, ...entry }))
-      .filter(entry => entry.title)
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 20)
-      .map(entry => ({
-        url: entry.url || entry.path,
-        path: entry.path,
-        title: entry.title,
-        poster: entry.poster,
-        info: [entry.season && `${entry.season} сезон`, entry.episode && `${entry.episode} серия`, entry.translator]
-          .filter(Boolean)
-          .join(' · '),
-      }))
+  if (isSignedIn()) {
+    // The history page is 600+ KB, so the last answer is shown at once and refreshed behind it.
+    const cached = await Store.get(CONTINUE_KEY)
+    items = cached?.items || []
+    if (items.length) showRow(items)
+
+    if (!cached || Date.now() - cached.at > CONTINUE_TTL) {
+      const fresh = await siteHistory().catch(() => null)
+      if (fresh) {
+        Store.set(CONTINUE_KEY, { at: Date.now(), items: fresh })
+        if (fresh.length && JSON.stringify(fresh) !== JSON.stringify(items)) showRow(fresh)
+        items = fresh
+      }
+    }
+  } else {
+    Store.remove(CONTINUE_KEY)
   }
 
+  if (!items.length) {
+    items = ownItems(own)
+    if (items.length) showRow(items)
+  }
+  if (items.length) return
+
+  const hero = await heroBlock()
+  placeFirstScreen(hero, hero ? 'hero' : 'none')
+}
+
+function ownItems(own) {
+  return Object.entries(own)
+    .map(([path, entry]) => ({ path, ...entry }))
+    .filter(entry => entry.title)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 20)
+    .map(entry => ({
+      url: entry.url || entry.path,
+      path: entry.path,
+      title: entry.title,
+      poster: entry.poster,
+      info: [entry.season && `${entry.season} сезон`, entry.episode && `${entry.episode} серия`, entry.translator]
+        .filter(Boolean)
+        .join(' · '),
+    }))
+}
+
+function withProgress(items, own) {
   return items.map(item => {
     const record = own[item.path]
     const progress = record?.duration ? Math.min(1, record.time / record.duration) : 0
@@ -93,16 +102,13 @@ async function continueItems() {
   })
 }
 
+// null when the page could not be read, so a failed request does not wipe the row.
 async function siteHistory() {
-  const cacheKey = 'cnys-continue'
-  const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null')
-  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.items
-
   const response = await fetch('/continue/', { credentials: 'same-origin' })
-  if (!response.ok) return []
+  if (!response.ok) return null
   const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
 
-  const items = $$('.b-videosaves__list_item', doc)
+  return $$('.b-videosaves__list_item', doc)
     .map(row => {
       const link = $('.td.title > a', row)
       if (!link) return null
@@ -121,11 +127,6 @@ async function siteHistory() {
     })
     .filter(Boolean)
     .slice(0, 20)
-
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), items }))
-  } catch {}
-  return items
 }
 
 function continueRow(items) {
@@ -185,7 +186,7 @@ async function heroBlock() {
       h('div', { class: 'cnys-hero__text' }, [
         h('h2', { class: 'cnys-hero__title', text: text(link) }),
         h('p', { class: 'cnys-hero__meta' }, [
-          Number.isNaN(rating)
+          !(rating > 0)
             ? null
             : h('span', { class: 'cnys-rate', 'data-tone': rateTone(rating) }, [h('b', { text: rating.toFixed(1) })]),
           h('span', { text: meta }),

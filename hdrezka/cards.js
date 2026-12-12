@@ -57,7 +57,8 @@ run('cards', () => {
       const { rating } = await QuickContent.get(card.dataset.id)
       const cover = $('.b-content__inline_item-cover', card)
       const value = parseFloat(rating)
-      if (!cover || Number.isNaN(value)) return
+      // 0 is what the site gives a title nobody has rated yet: no badge rather than a red «0.0».
+      if (!cover || !(value > 0)) return
 
       card.dataset.cnysFacts = 'ready'
       cover.append(

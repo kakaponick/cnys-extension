@@ -38,6 +38,23 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* What is drawn for the frame or two before Onest is ready: the system face widened to Onest's width
+   (measured: Onest runs 3.5–4.4 % wider than Segoe UI, 3 % wider than Arial), so the text keeps its
+   line breaks and the chips their width when the real font arrives. */
+@font-face {
+  font-family: "Onest Fallback";
+  font-weight: 100 500;
+  src: local("Segoe UI"), local("Arial");
+  size-adjust: 104%;
+}
+
+@font-face {
+  font-family: "Onest Fallback";
+  font-weight: 600 900;
+  src: local("Segoe UI Semibold"), local("Arial Bold");
+  size-adjust: 103.5%;
+}
+
 :root {
   /* Colour */
   --c-bg: #0d0e10;
@@ -57,7 +74,7 @@
   --c-scrim: rgb(13 14 16 / 0.72);
 
   /* Type */
-  --font: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Onest", "Onest Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --t-display: 700 44px/48px var(--font);
   --t-title: 650 24px/30px var(--font);
   --t-card: 550 15px/20px var(--font);
