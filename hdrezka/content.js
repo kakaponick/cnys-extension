@@ -1,6 +1,9 @@
 // Runs at document_idle: by then the site has built the player.
 // Layout and page furniture live in shell.js, cards.js, home.js, title.js and account.js.
 
+// The site's ids of a voice-over, a season and an episode (the same form cnys.js accepts from a room).
+const PLAYER_ID = /^\d{1,6}$/
+
 // Title page with Playerjs
 if ($('#oframecdnplayer')) {
   run('player scripts', initCnysScripts)
@@ -44,11 +47,13 @@ function fixMovieControls() {
   new MutationObserver(initFixControls).observe(seasonTabs, { childList: true })
 
   async function initFixControls() {
-    const isCnysPlayer = !!activeTranslator?.dataset.cnys_season
+    // The pair a room sent is another viewer's data: taken only as the site's numeric ids.
+    const roomId = value => (PLAYER_ID.test(value || '') ? value : '')
+    const isCnysPlayer = !!roomId(activeTranslator?.dataset.cnys_season)
 
     if ((activeSeasonBtn && activeEpisodeBtn) || isCnysPlayer) {
-      const season = isCnysPlayer ? activeTranslator.dataset.cnys_season : activeSeasonBtn.dataset.tab_id
-      const episode = isCnysPlayer ? activeTranslator.dataset.cnys_episode : activeEpisodeBtn.dataset.episode_id
+      const season = isCnysPlayer ? roomId(activeTranslator.dataset.cnys_season) : activeSeasonBtn.dataset.tab_id
+      const episode = isCnysPlayer ? roomId(activeTranslator.dataset.cnys_episode) : activeEpisodeBtn.dataset.episode_id
       const currentSeasonBtn = document.querySelector(`.b-simple_season__item[data-tab_id="${season}"]`)
       const currentEpisodeBtn = document.querySelector(`.b-simple_episode__item[data-season_id="${season}"][data-episode_id="${episode}"]`)
       currentSeasonBtn?.click()

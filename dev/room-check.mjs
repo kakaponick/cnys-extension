@@ -72,8 +72,14 @@ await first.click('.cnys-room__tile')
 await waitState(first, ['waiting', 'live'])
 console.log('первый открыл комнату:', await bar(first))
 
-// The second viewer comes by the link the bar copies: it ends with #cnys and joins at once.
-const second = await viewer(`${url}#cnys`, 10)
+// A viewer of the same page without the invitation opens a room of their own (a bare #cnys does that).
+const outsider = await viewer(`${url}#cnys`, 99)
+await waitState(outsider, ['waiting', 'live'])
+expect('зритель без приглашения остался в своей комнате один', (await bar(outsider)).state === 'waiting')
+
+// The second viewer comes by the link the bar copies: it ends with #cnys=<code> and joins at once.
+const code = await first.evaluate(() => sessionStorage.getItem(`cnys-room:${location.pathname}`))
+const second = await viewer(`${url}#cnys=${code}`, 10)
 await waitState(second, ['live'])
 await second.waitForTimeout(2500)
 const joined = await bar(second)
@@ -86,7 +92,9 @@ await second.waitForTimeout(2000)
 const afterSeek = await bar(second)
 console.log('первый перемотал на 41:07:', afterSeek)
 expect('перемотка дошла до второго зрителя', afterSeek.time === 2467)
+expect('до зрителя без приглашения перемотка не дошла', (await bar(outsider)).time === 99)
 
+await outsider.close()
 await first.close()
 await second.close()
 await browser.close()

@@ -1,8 +1,18 @@
 // Runs in the page's own world (injected by content.js): it needs the site's player object.
-// Room = the page path. Everyone with the extension on this page is in the room;
-// the room button turns on the exchange of play, pause and seek for this viewer.
+// The server counts everyone with the extension on this page. A room is private: its key is the page path
+// plus a random code that only the invitation link carries. The room button opens a room or joins the
+// invited one, and turns on the exchange of play, pause and seek for this viewer.
 const socketUrl = 'https://cnys.fly.dev/'
 const logging = true
+// The link the bar copies ends with #cnys=<code>. A bare #cnys (the «Смотреть вместе» button of the home
+// page) opens a room of one's own.
+const ROOM_HASH = /^#cnys(?:=([\w-]{16,64}))?$/
+const ROOM_CODE_BYTES = 16
+// The code of the room opened on this page, kept for the tab: a reload comes back to the same room.
+const ROOM_CODE_KEY = `cnys-room:${location.pathname}`
+// The site's ids of a voice-over, a season and an episode. What a room sends is used only in this form.
+const PLAYER_ID = /^\d{1,6}$/
+const MAX_SEEK_SECONDS = 1e6
 
 const player = window.CDNPlayer
 const playerEvents = ['play', 'pause', 'seek', 'cnys-him', 'cnys-player']
@@ -10,8 +20,10 @@ const playerEl = document.querySelector('#player')
 
 let isSocketEvent = false
 let isCnysConnected = false
-// The server reports how many other viewers are on this page: 0 when alone. There is no upper limit.
-let roomOthers = 0
+// The server reports how many other viewers are on this page, and how many are in the room once this
+// viewer is in one: 0 when alone. There is no upper limit.
+let pageOthers = 0
+let syncOthers = 0
 let lastEvent = ''
 let connectFailed = false
 
@@ -99,7 +111,7 @@ function replay(node, name) {
 }
 
 function renderRoom() {
-  const others = roomOthers
+  const others = isCnysConnected ? syncOthers : pageOthers
   // status: the word on the tile. tip: the sentence behind it, in the tooltip and for a screen reader.
   let state, status, tip
 
@@ -112,11 +124,12 @@ function renderRoom() {
     status = 'Нет связи'
     tip = 'Нет связи с сервером комнаты. Нажмите, чтобы подключиться снова'
   } else if (!isCnysConnected) {
-    state = others ? 'invite' : 'off'
-    status = others ? 'Присоединиться' : 'Смотреть вместе'
-    tip = others
-      ? `Здесь ещё ${others} ${plural(others, 'зритель', 'зрителя', 'зрителей')}. Нажмите: пауза, запуск и перемотка станут общими`
+    state = invited ? 'invite' : 'off'
+    status = invited ? 'Присоединиться' : 'Смотреть вместе'
+    tip = invited
+      ? 'Вас пригласили в комнату. Нажмите: пауза, запуск и перемотка станут общими'
       : 'Смотреть вместе: откройте комнату и отправьте ссылку тому, у кого установлен CNYS. Пауза, запуск и перемотка станут общими'
+    if (others && !invited) tip = `На этой странице ещё ${others} ${plural(others, 'зритель', 'зрителя', 'зрителей')} с CNYS. ${tip}`
   } else {
     state = others ? 'live' : 'waiting'
     status = others ? 'Вместе' : 'Комната открыта'
@@ -177,7 +190,34 @@ function announce(message) {
 }
 
 const socket = io(socketUrl)
-const roomName = location.pathname
+const pageName = location.pathname
+
+// The room's code: from the invitation link, else the one this tab opened before, else made when the
+// room is opened or its link is copied.
+const hashRoom = location.hash.match(ROOM_HASH)
+const invited = !!hashRoom?.[1]
+let roomCode = hashRoom?.[1] || ''
+try {
+  roomCode ||= sessionStorage.getItem(ROOM_CODE_KEY) || ''
+} catch {}
+function ensureRoomCode() {
+  if (!roomCode) {
+    const bytes = crypto.getRandomValues(new Uint8Array(ROOM_CODE_BYTES))
+    roomCode = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  }
+  try {
+    sessionStorage.setItem(ROOM_CODE_KEY, roomCode)
+  } catch {}
+  return roomCode
+}
+const roomKey = () => `${pageName}#${ensureRoomCode()}`
+
+// What a room may put into the player: a position in seconds, and the site's numeric ids.
+const toSeekTime = value => {
+  const time = Number(value)
+  return Number.isFinite(time) && time >= 0 && time <= MAX_SEEK_SECONDS ? time : null
+}
+const toPlayerId = value => (PLAYER_ID.test(String(value ?? '')) ? String(value) : '')
 
 socket.onAny(event => {
   if (playerEvents.includes(event) && isCnysConnected) {
@@ -190,11 +230,14 @@ var ping = () => socket.emit('ping', Date.now())
 
 socket.on('connect', () => {
   console.log('%c🦄 CNYS connected', 'font-size: 20px')
-  socket.emit('join', roomName)
+  socket.emit('page-join', pageName)
   connectFailed = false
+  syncOthers = 0
   renderRoom()
-  // A link copied from the bar ends with #cnys: its recipient joins at once.
-  if (location.hash === '#cnys' && !isCnysConnected) enableSocketEvents()
+  // Connected again after a break: the server has forgotten the room, so it is entered again.
+  if (isCnysConnected) socket.emit('sync-join', roomKey())
+  // A link copied from the bar ends with #cnys=<code>: its recipient joins at once.
+  else if (hashRoom) enableSocketEvents()
 })
 
 socket.on('disconnect', () => {
@@ -212,7 +255,11 @@ window.addEventListener('pagehide', () => socket.disconnect())
 window.addEventListener('pageshow', event => event.persisted && socket.connect())
 
 socket.on('room-count-changed', count => {
-  roomOthers = Math.max(0, Number(count) || 0)
+  pageOthers = Math.max(0, Number(count) || 0)
+  renderRoom()
+})
+socket.on('sync-count-changed', count => {
+  syncOthers = Math.max(0, Number(count) || 0)
   renderRoom()
 })
 socket.on('pong', timestamp => console.log(`Ping - ${Date.now() - timestamp}ms`))
@@ -223,7 +270,7 @@ roomToggle.addEventListener('click', () => {
 })
 
 roomCopy.addEventListener('click', async () => {
-  const url = `${location.origin}${location.pathname}#cnys`
+  const url = `${location.origin}${location.pathname}#cnys=${ensureRoomCode()}`
   try {
     await navigator.clipboard.writeText(url)
     note('Ссылка скопирована')
@@ -256,7 +303,10 @@ async function enableSocketEvents() {
     player.api('pause')
     announce('Зритель поставил на паузу')
   })
-  socket.on('seek', time => {
+  socket.on('seek', value => {
+    const time = toSeekTime(value)
+    // Nothing reaches the player, so no player event will come to take the mark back.
+    if (time === null) return (isSocketEvent = false)
     player.api('seek', time)
     announce(`Перемотка на ${clock(time)}`)
   })
@@ -274,8 +324,12 @@ async function enableSocketEvents() {
   })
 
   socket.once('cnys-player', async data => {
-    const { translator, season, episode } = data
-    const translatorBtn = document.querySelector(`[data-translator_id="${translator}"]`)
+    // The answer of another viewer: only numeric ids go into a selector or onto the page.
+    const translator = toPlayerId(data?.translator)
+    const season = toPlayerId(data?.season)
+    const episode = toPlayerId(data?.episode)
+    const time = toSeekTime(data?.time)
+    const translatorBtn = translator && document.querySelector(`.b-translator__item[data-translator_id="${translator}"]`)
     const activeTranslator = document.querySelector('.b-translator__item.active')
 
     if (translatorBtn) {
@@ -297,17 +351,21 @@ async function enableSocketEvents() {
     }
 
     isSocketEvent = false
-    player.api('seek', data.time)
+    if (time === null) return
+    player.api('seek', time)
     playerPreload()
-    announce(`Синхронизировано: ${clock(data.time)}`)
+    announce(`Синхронизировано: ${clock(time)}`)
   })
 
+  socket.emit('sync-join', roomKey())
   socket.emit('cnys-me', socket.id)
 }
 
 function disableSocketEvents() {
   playerEvents.forEach(event => socket.off(event))
+  socket.emit('sync-leave')
   isCnysConnected = false
+  syncOthers = 0
   lastEvent = ''
   renderRoom()
 }
