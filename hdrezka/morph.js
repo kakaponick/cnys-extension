@@ -93,31 +93,75 @@ addEventListener('pageswap', event => {
   else if (path && path !== location.pathname) namePair(cardSide(cardOf(path)), event.viewTransition)
 })
 
+// Back and Forward. The site's pages come back loaded anew, not from the back/forward cache, and the
+// browser gives a page its scroll only after the first frame: at the reveal it stands at the top, and the
+// card in view there is not the one the reader left. So each page notes its scroll as it is left, takes
+// the scroll back into its own hands for that history entry, and on the way back stands there before its
+// first frame, which waits for the whole page to be parsed (#footer). A page restored from the cache has
+// its scroll already and is left alone.
+const scrollKey = () => `cnys-scroll:${navigation.currentEntry?.key}`
+
+addEventListener('pageswap', () => {
+  try {
+    sessionStorage.setItem(scrollKey(), String(Math.round(scrollY)))
+    history.scrollRestoration = 'manual'
+  } catch {}
+})
+
+function savedScroll() {
+  try {
+    const value = sessionStorage.getItem(scrollKey())
+    return value == null ? null : Number(value)
+  } catch {
+    return null
+  }
+}
+
+// Back, Forward or a reload (the entry's scroll is the page's own now, for the reload too), loaded anew.
+const freshReturn = () =>
+  ['traverse', 'reload'].includes(navigation.activation?.navigationType) && document.readyState !== 'complete'
+
+function restoreScroll() {
+  const top = savedScroll()
+  if (top != null && Math.abs(scrollY - top) > 1) scrollTo({ top, behavior: 'instant' })
+}
+
 // Arriving. A page reached by Back or Forward from a title names that title's card, if it shows one; a
 // title page otherwise names its poster, a list nothing.
-// Back and Forward pair only a page restored whole from the back/forward cache. A page loaded anew gets
-// its scroll back after its first frame: at the reveal it stands at the top, where a card or a poster
-// in view is not the one the reader will see a moment later.
 addEventListener('pagereveal', event => {
+  const fresh = freshReturn()
+  if (fresh) restoreScroll()
   if (!event.viewTransition) return
   const from = navigation.activation?.from?.url
   const fromTitle = from && titlePath(from)
   const traverse = navigation.activation?.navigationType === 'traverse'
-  if (traverse && document.readyState !== 'complete') return
   const card = fromTitle && (traverse || !onTitlePage()) ? cardOf(fromTitle) : null
   if (card) namePair(cardSide(card), event.viewTransition)
   else if (onTitlePage()) namePair(titleSide(), event.viewTransition)
 })
 
-// Hold the title page's first frame until its poster is built (see the top of the file). Only for an
-// arrival from the site: that is the only one with a transition to wait for.
-if (onTitlePage() && !document.body && navigation.activation?.from) {
-  const from = navigation.activation.from.url
-  if (from && new URL(from).origin === location.origin) {
-    const expect = document.createElement('link')
-    expect.rel = 'expect'
-    expect.href = `#${MORPH_POSTER}`
-    expect.setAttribute('blocking', 'render')
-    document.documentElement.append(expect)
-  }
+// The page may grow after its first frame (rows the extension builds from its storage): the scroll is set
+// again once it is whole, unless the reader has moved it meanwhile.
+if (freshReturn() && savedScroll() != null) {
+  let moved = false
+  const move = () => { moved = true }
+  for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, move, { once: true, passive: true })
+  addEventListener('load', () => moved || restoreScroll(), { once: true })
+}
+
+// Hold the first frame (see the top of the file): of a title page reached from the site until its poster
+// is built; of a page reached by Back or Forward with a noted scroll until it is parsed whole.
+function holdFirstFrame(id) {
+  const expect = document.createElement('link')
+  expect.rel = 'expect'
+  expect.href = `#${id}`
+  expect.setAttribute('blocking', 'render')
+  document.documentElement.append(expect)
+}
+
+if (!document.body) {
+  const from = navigation.activation?.from?.url
+  const fromSite = !!from && new URL(from).origin === location.origin
+  if (freshReturn() && savedScroll() != null) holdFirstFrame('footer')
+  else if (fromSite && onTitlePage()) holdFirstFrame(MORPH_POSTER)
 }
