@@ -64,6 +64,12 @@ html.cnys body .b-topnav .b-tophead__logo:hover {
   filter: none;
 }
 
+/* A subscriber's wordmark is 174 px wide against 132: the frame follows it, the gap to the menu stays. */
+html.cnys body.b-hd_prem .b-topnav .b-tophead__logo {
+  width: 174px;
+  margin-right: 0;
+}
+
 /* Menu */
 html.cnys body #topnav-menu {
   order: 1;
@@ -717,6 +723,13 @@ html.cnys body .b-topnav .b-tophead-dropdown {
   float: none;
 }
 
+/* The site hangs a drop-shadow filter on the open menu. A filtered parent cuts the sheet off from the
+   page behind it: the frosted backdrop had nothing to blur, and the page showed through as it is. */
+html.cnys body .b-topnav .b-tophead-dropdown,
+html.cnys body .b-topnav .b-tophead-dropdown.hovered {
+  filter: none !important;
+}
+
 /* Profile: the avatar and a chevron in one pill, no caption. The caption is the site's bare text node,
    so it is hidden through the font size; the icons carry their own sizes. */
 html.cnys body .b-topnav .b-tophead__profile {
@@ -769,7 +782,8 @@ html.cnys body .b-topnav .b-tophead__ava img {
   object-fit: cover;
 }
 
-html.cnys body .b-topnav .b-tophead__ava.is-default img {
+html.cnys body .b-topnav .b-tophead__ava.is-default img,
+html.cnys body .b-topnav .b-tophead__ava:not(.is-default) svg {
   display: none;
 }
 
@@ -806,7 +820,7 @@ html.cnys body .b-topnav .b-tophead-dropdown ul {
   right: 0;
   left: auto;
   width: auto;
-  min-width: 232px;
+  min-width: 264px;
   margin: 0;
   padding: var(--s-2);
   border: 0;
@@ -827,7 +841,8 @@ html.cnys body .b-topnav .b-tophead-dropdown li {
 }
 
 /* The removed Premium entry leaves no gap. */
-html.cnys body .b-topnav .b-tophead-dropdown li:has(> .btn-prem) {
+html.cnys body .b-topnav .b-tophead-dropdown li:has(> .btn-prem),
+html.cnys body .b-topnav .b-tophead-dropdown li[hidden] {
   display: none;
 }
 
@@ -916,54 +931,118 @@ html.cnys body.b-premium_user__body .b-topnav .b-tophead__ava::after {
   background-size: 10px 10px;
 }
 
-/* The status block in the profile menu; shell.js builds it from the site's three lines. */
-html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem {
+/* The head of the profile menu: whose account it is. shell.js builds it; the name and the picture come
+   from the settings page, the plan line from the site's three lines about the subscription. */
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s-3);
   margin: 0 0 var(--s-2);
-  padding: 10px 10px 10px 12px;
-  border-radius: var(--r-s);
-  background: rgb(255 255 255 / 0.06) !important;
+  padding: var(--s-2) var(--s-2) var(--s-3);
+  box-shadow: inset 0 -1px 0 var(--c-line);
   text-align: left;
+  cursor: default;
 }
 
-html.cnys .cnys-prem__mark {
+html.cnys .cnys-me__ava {
+  position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
-  background: center / contain no-repeat;
-}
-
-html.cnys .cnys-prem__text {
-  flex: 1;
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font: var(--t-micro);
-  color: var(--c-text-3);
-  white-space: nowrap;
-}
-
-html.cnys body .b-topnav .b-tophead-dropdown .cnys-prem__text b {
-  font: var(--t-ui);
-  font-weight: 600;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.08);
   color: var(--c-text-1);
 }
 
-html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem a.cnys-prem__renew {
+html.cnys .cnys-me__ava img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-full);
+  object-fit: cover;
+}
+
+/* The site's Premium mark sits on the edge of the picture, as on the button that opens the menu. */
+html.cnys .cnys-me.is-premium .cnys-me__ava::after {
+  content: "";
+  position: absolute;
+  inset: -2px -2px auto auto;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-full);
+  background: var(--c-surface-1) var(--prem-mark, none) center / 12px 12px no-repeat;
+}
+
+html.cnys .cnys-me__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown .cnys-me__name {
+  overflow: hidden;
+  font: var(--t-card);
+  color: var(--c-text-1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me .cnys-me__plan {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: var(--t-micro) !important;
+  line-height: 16px !important;
+  color: var(--c-text-3) !important;
+  white-space: nowrap;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me .cnys-me__plan > :first-child {
+  color: var(--c-text-2);
+}
+
+html.cnys .cnys-me__left::before {
+  content: "·";
+  margin: 0 5px;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__plan:hover {
+  background: none;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__plan:hover > :first-child {
+  color: inherit;
+}
+
+/* The last two weeks: what is left takes the warning colour and the button to renew appears. */
+html.cnys .cnys-me.is-ending .cnys-me__left {
+  color: var(--c-rate-mid);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew {
   flex: none;
   height: 32px;
   padding: 0 12px;
-  border-radius: var(--r-s);
-  background: rgb(255 255 255 / 0.1) !important;
-  color: var(--c-text-1) !important;
+  border-radius: var(--r-m);
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
   font: var(--t-meta) !important;
   font-weight: 600 !important;
 }
 
-html.cnys body .b-topnav .b-tophead-dropdown li.cnys-prem a.cnys-prem__renew:hover {
-  background: rgb(255 255 255 / 0.18) !important;
+html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew:hover {
+  background: #fff !important;
 }
 
 /* The mode switch of the site holds one mode («Основной») for now: a choice of one is not shown.
@@ -1005,6 +1084,11 @@ html.cnys body .b-topnav .b-tophead-dropdown li.b-tophead-premmode > .active {
   html.cnys body .b-topnav .b-tophead__logo {
     clip-path: inset(0 84px 0 0);
     margin-right: -76px;
+  }
+
+  html.cnys body.b-hd_prem .b-topnav .b-tophead__logo {
+    clip-path: inset(0 126px 0 0);
+    margin-right: -118px;
   }
 
   html.cnys body .b-topnav__item-link {

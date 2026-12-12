@@ -91,25 +91,101 @@ function setupProfile(account) {
   }
   $('.b-tophead-logout', menu)?.closest('li')?.classList.add('cnys-menu__last')
 
-  // Premium: «Осталось N дней / Premium доступа / Продлить» → one status block at the top of the menu:
-  // the site's mark, the plan, what is left of it, and the action.
+  menu.prepend(identity(menu, avatar))
+}
+
+// The head of the menu says whose account this is: picture, name, and for a subscriber the plan with
+// what is left of it. The site's «Осталось N дней / Premium доступа / Продлить» goes into that line.
+// Renewing is offered as a button only when the subscription is about to end; before that the plan
+// line itself leads to the subscription page.
+function identity(menu, avatar) {
+  const face = h('span', { class: 'cnys-me__ava', html: ICON.user })
+  const name = h('b', { class: 'cnys-me__name', text: 'Профиль' })
+  const words = h('span', { class: 'cnys-me__text' }, [name])
+  const head = h('li', { class: 'cnys-me' }, [face, words])
+
   const premium = $('.b-tophead-premuser', menu)
   const left = premium && text($('b', premium))
   if (left) {
     const renew = $('a', premium)
+    const days = /дн|day/i.test(left) ? parseInt(left, 10) : 0
+    const soon = !(days > 14)
+    const plan = [h('span', { text: 'Premium' }), h('span', { class: 'cnys-me__left', text: `осталось ${left}` })]
+    head.classList.add('is-premium')
+    if (soon) head.classList.add('is-ending')
+    // The mark is the one the site draws on the avatar in the bar.
     const mark = avatar ? getComputedStyle(avatar, '::after').backgroundImage : 'none'
-    renew?.classList.add('cnys-prem__renew')
-    premium.classList.add('cnys-prem')
-    premium.replaceChildren(
-      h('span', {
-        class: 'cnys-prem__mark',
-        style: `background-image: ${mark !== 'none' ? mark : 'url(/templates/hdrezka/images/prem-icon.svg)'}`,
-      }),
-      h('span', { class: 'cnys-prem__text' }, [h('b', { text: 'Premium' }), h('span', { text: `осталось ${left}` })]),
-      ...(renew ? [renew] : []),
-    )
-    menu.prepend(premium)
+    if (mark !== 'none') head.style.setProperty('--prem-mark', mark)
+
+    if (renew && !soon) {
+      renew.className = 'cnys-me__plan'
+      renew.title = 'Подписка Premium'
+      renew.replaceChildren(...plan)
+      words.append(renew)
+    } else {
+      words.append(h('span', { class: 'cnys-me__plan' }, plan))
+      if (renew) {
+        renew.className = 'cnys-me__renew'
+        renew.textContent = 'Продлить'
+        head.append(renew)
+      }
+    }
+    premium.hidden = true
   }
+
+  const show = me => {
+    if (me.name) name.textContent = me.name
+    if (!me.avatar) return
+    face.replaceChildren(h('img', { src: me.avatar, alt: '' }))
+    // The site puts the stock picture into the bar on most pages even when the account has its own.
+    const picture = avatar && $('img', avatar)
+    if (picture && avatar.classList.contains('is-default')) {
+      avatar.classList.remove('is-default')
+      picture.src = me.avatar
+    }
+  }
+  run('shell: профиль', () => whoAmI(show))
+  return head
+}
+
+// Name and picture of the account come from its settings page: the bar itself carries neither. They are
+// kept for a day in localStorage (read at once, so the menu does not change after the page is drawn),
+// under the id of the account, and never leave the browser.
+const ME_KEY = 'cnys-me'
+const ME_AGE = 24 * 3600 * 1000
+
+async function whoAmI(show) {
+  const id = $('#member_user_id')?.value
+  if (!id) return
+
+  let me = null
+  try {
+    me = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
+  } catch {}
+  if (me?.id === id) show(me)
+  if (me?.id === id && Date.now() - me.at < ME_AGE) return
+
+  const response = await fetch('/settings/', { credentials: 'same-origin' })
+  if (!response.ok) return
+  const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+  const group = $$('.b-profile_input-group', doc).find(node => /никнейм/i.test(text($('label', node))))
+  const holder = $('#avatar-profile', doc)
+  const inline = holder?.getAttribute('style') || ''
+  const start = inline.indexOf('url(')
+  const source =
+    (holder && $('img', holder)?.getAttribute('src')) ||
+    (start < 0 ? '' : inline.slice(start + 4, inline.indexOf(')', start)).replace(/["']/g, ''))
+  me = {
+    id,
+    name: text(group && $('label ~ *', group)),
+    avatar: /noavatar|ava_default/.test(source) ? '' : source,
+    at: Date.now(),
+  }
+  if (!me.name && !me.avatar) return
+  try {
+    localStorage.setItem(ME_KEY, JSON.stringify(me))
+  } catch {}
+  show(me)
 }
 
 // The build that draws the page, next to the site's copyright: tells at a glance which version is loaded.

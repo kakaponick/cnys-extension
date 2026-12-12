@@ -108,7 +108,7 @@ function withProgress(items, own) {
   return items.map(item => {
     const record = own[item.path]
     const progress = record?.duration ? Math.min(1, record.time / record.duration) : 0
-    return { ...item, progress, time: record?.time || 0 }
+    return { ...item, progress, time: record?.time || 0, duration: record?.duration || 0 }
   })
 }
 
@@ -139,6 +139,14 @@ async function siteHistory() {
     .slice(0, 20)
 }
 
+// «осталось 1 ч 36 мин»: what an evening is planned by, in the units a viewer thinks in.
+function timeLeft(seconds) {
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 1) return 'меньше минуты'
+  const parts = [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} ч`, minutes % 60 && `${minutes % 60} мин`]
+  return `осталось ${parts.filter(Boolean).join(' ')}`
+}
+
 function continueRow(items) {
   const cards = items.map(item =>
     h('a', { class: 'cnys-resume', href: item.url }, [
@@ -151,7 +159,13 @@ function continueRow(items) {
         item.info ? h('span', { class: 'cnys-resume__info', text: item.info }) : null,
         item.fresh ? h('span', { class: 'cnys-resume__fresh', text: item.fresh }) : null,
         item.progress
-          ? h('span', { class: 'cnys-resume__progress', title: `Остановлено на ${formatTime(item.time)}` }, [
+          ? h('span', { class: 'cnys-resume__when' }, [
+              h('span', { text: formatTime(item.time) }),
+              h('span', { text: timeLeft(item.duration - item.time) }),
+            ])
+          : null,
+        item.progress
+          ? h('span', { class: 'cnys-resume__progress' }, [
               h('i', { style: `width: ${Math.round(item.progress * 100)}%` }),
             ])
           : null,

@@ -180,22 +180,47 @@ html.cnys .cnys-resume__fresh {
   text-overflow: ellipsis;
 }
 
-html.cnys .cnys-resume__progress {
+/* Where the viewer stopped and how much is left, above the bar. */
+html.cnys .cnys-resume__when {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
   margin-top: auto;
-  height: 3px;
-  border-radius: var(--r-full);
-  background: var(--c-surface-3);
-  overflow: hidden;
+  font: var(--t-micro);
+  color: var(--c-text-3);
+  white-space: nowrap;
 }
 
-html.cnys .cnys-resume__fresh + .cnys-resume__progress {
-  margin-top: var(--s-1);
+html.cnys .cnys-resume__when > :first-child {
+  color: var(--c-text-2);
+}
+
+html.cnys .cnys-resume__fresh + .cnys-resume__when {
+  margin-top: 2px;
+}
+
+html.cnys .cnys-resume__progress {
+  flex: none;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.1);
+  overflow: hidden;
 }
 
 html.cnys .cnys-resume__progress i {
   display: block;
+  min-width: 4px;
   height: 100%;
+  border-radius: var(--r-full);
   background: var(--c-text-1);
+}
+
+/* With the time line the card keeps its height: the details take one line, and beside a notice of
+   new episodes so does the title. */
+html.cnys .cnys-resume__body:has(.cnys-resume__when) .cnys-resume__info,
+html.cnys .cnys-resume__body:has(.cnys-resume__when):has(.cnys-resume__fresh) .cnys-resume__title {
+  -webkit-line-clamp: 1;
 }
 
 /* Hero for an empty history. */
