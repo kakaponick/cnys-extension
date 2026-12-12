@@ -100,7 +100,7 @@
         <div class="cnys-pl__track" role="slider" tabindex="0" aria-label="Перемотка" aria-valuemin="0">
           <div class="cnys-pl__rail"><i class="cnys-pl__buffered"></i><i class="cnys-pl__hovered"></i><i class="cnys-pl__played"></i></div>
           <i class="cnys-pl__knob"></i>
-          <span class="cnys-pl__tip"></span>
+          <span class="cnys-pl__peek"><span class="cnys-pl__still" hidden></span><span class="cnys-pl__tip"></span></span>
         </div>
         <div class="cnys-pl__row">
           <div class="cnys-pl__group">
@@ -139,6 +139,8 @@
       hovered: $('.cnys-pl__hovered'),
       knob: $('.cnys-pl__knob'),
       tip: $('.cnys-pl__tip'),
+      peek: $('.cnys-pl__peek'),
+      still: $('.cnys-pl__still'),
       play: $('.cnys-pl__play'),
       mute: $('.cnys-pl__mute'),
       level: $('.cnys-pl__level'),
@@ -380,6 +382,69 @@
       toggleFull()
     })
 
+    // ---------- Frames over the track ----------
+    // The site gives the player a WebVTT list of tiles — a frame every half minute, cut out of sprites
+    // («…jpg#xywh=x,y,w,h»). The list of the first file is named in the page's own script; on every switch
+    // of episode or voice-over the site hands the new one to the player through api('thumbnails', url).
+    // Both are read here; the frame under the pointer stands over the track, the time on its lower edge.
+    const previews = { url: '', cues: [], sheets: {} }
+    const seconds = stamp => stamp.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0)
+    const loadPreviews = url => {
+      if (!url || url === previews.url) return
+      previews.url = url
+      previews.cues = []
+      previews.sheets = {}
+      const base = new URL(url, location.href)
+      fetch(base, { credentials: 'same-origin' })
+        .then(response => (response.ok ? response.text() : ''))
+        .then(text => {
+          if (previews.url !== url) return
+          const cues = []
+          const sheets = {}
+          for (const m of text.matchAll(/([\d:.]+)\s*-->\s*([\d:.]+)[^\n]*\r?\n\s*(\S+?)#xywh=(\d+),(\d+),(\d+),(\d+)/g)) {
+            const [x, y, w, h] = m.slice(4).map(Number)
+            const src = new URL(m[3], base).href
+            cues.push({ start: seconds(m[1]), end: seconds(m[2]), src, x, y, w, h })
+            const sheet = (sheets[src] ||= { w: 0, h: 0 })
+            sheet.w = Math.max(sheet.w, x + w)
+            sheet.h = Math.max(sheet.h, y + h)
+          }
+          previews.cues = cues
+          previews.sheets = sheets
+          // The sprites are few and small: fetched now, they are there by the time the pointer is.
+          for (const src of Object.keys(sheets)) new Image().src = src
+        })
+        .catch(() => {})
+    }
+    const named = [...document.scripts].map(script => script.textContent.match(/"thumbnails"\s*:\s*"([^"]+)"/)).find(Boolean)
+    if (named) loadPreviews(named[1].replace(/\\\//g, '/'))
+    const player = window.CDNPlayer
+    if (player && typeof player.api === 'function' && !player.api.cnysWrapped) {
+      const original = player.api
+      const wrapped = function (name, value, ...rest) {
+        if (name === 'thumbnails' && typeof value === 'string') loadPreviews(value)
+        return original.call(this, name, value, ...rest)
+      }
+      wrapped.cnysWrapped = true
+      player.api = wrapped
+    }
+    const paintFrame = time => {
+      const cues = previews.cues
+      const cue = cues.find(each => time >= each.start && time < each.end) || (cues.length && time >= cues[cues.length - 1].start ? cues[cues.length - 1] : null)
+      set('has-still', !!cue)
+      ui.still.hidden = !cue
+      if (!cue) return
+      // As wide as a seventh of the player, between 160 and 256 pixels.
+      const width = Math.round(Math.min(256, Math.max(160, frame.clientWidth / 7)))
+      const k = width / cue.w
+      const sheet = previews.sheets[cue.src]
+      ui.still.style.width = `${width}px`
+      ui.still.style.height = `${Math.round(cue.h * k)}px`
+      ui.still.style.backgroundImage = `url("${cue.src}")`
+      ui.still.style.backgroundSize = `${Math.round(sheet.w * k)}px ${Math.round(sheet.h * k)}px`
+      ui.still.style.backgroundPosition = `${Math.round(-cue.x * k)}px ${Math.round(-cue.y * k)}px`
+    }
+
     // ---------- Track ----------
     const ratioAt = clientX => {
       const box = ui.track.getBoundingClientRect()
@@ -387,10 +452,12 @@
     }
     const showTip = clientX => {
       const ratio = ratioAt(clientX)
-      ui.tip.textContent = clock(ratio * duration())
+      const time = ratio * duration()
+      ui.tip.textContent = clock(time)
+      paintFrame(time)
       const box = ui.track.getBoundingClientRect()
-      const half = ui.tip.offsetWidth / 2
-      ui.tip.style.left = `${Math.min(box.width - half, Math.max(half, ratio * box.width))}px`
+      const half = ui.peek.offsetWidth / 2
+      ui.peek.style.left = `${Math.min(box.width - half, Math.max(half, ratio * box.width))}px`
       ui.hovered.style.transform = `scaleX(${ratio})`
     }
     ui.track.addEventListener('pointermove', event => showTip(event.clientX))

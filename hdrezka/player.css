@@ -140,10 +140,11 @@ html.cnys body .cnys-pl__big {
   transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 
+/* The triangle is centred by its mass, not by its box: its box then sits a little right of the middle,
+   as an eye expects of a play sign. */
 html.cnys body .cnys-pl__big svg {
   width: 42%;
   height: 42%;
-  margin-left: 6%;
 }
 
 html.cnys body .cnys-pl__big:hover {
@@ -319,26 +320,50 @@ html.cnys body .cnys-pl__track:focus-visible .cnys-pl__knob {
   scale: 1;
 }
 
-/* The time under the pointer, above the track. */
-html.cnys body .cnys-pl__tip {
+/* Over the track, under the pointer: the frame of that moment (player.js reads the site's tiles) and the
+   time on its lower edge; without tiles, the time alone. */
+html.cnys body .cnys-pl__peek {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   translate: -50% 0;
-  border-radius: var(--r-s);
-  background: rgb(0 0 0 / 0.78);
-  font: 600 13px / 1 var(--font);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms var(--ease);
 }
 
-html.cnys body .cnys-pl__track:hover .cnys-pl__tip,
-html.cnys body .cnys-pl.is-dragging .cnys-pl__tip {
+html.cnys body .cnys-pl__track:hover .cnys-pl__peek,
+html.cnys body .cnys-pl.is-dragging .cnys-pl__peek {
   opacity: 1;
+}
+
+html.cnys body .cnys-pl__still {
+  display: block;
+  border-radius: var(--r-m);
+  background-color: #000;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+}
+
+html.cnys body .cnys-pl__still[hidden] {
+  display: none;
+}
+
+html.cnys body .cnys-pl__tip {
+  padding: 5px 8px;
+  border-radius: var(--r-s);
+  background: rgb(0 0 0 / 0.78);
+  font: 600 13px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.cnys body .cnys-pl.has-still .cnys-pl__tip {
+  margin-top: -32px;
+  margin-bottom: 8px;
 }
 
 html.cnys body .cnys-pl__row {
