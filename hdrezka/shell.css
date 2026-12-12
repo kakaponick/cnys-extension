@@ -1,0 +1,383 @@
+/* Header: one bar. shell.js moves the logo and the account links into nav.b-topnav and sets html.cnys-shell. */
+
+html.cnys-shell body #top-head {
+  display: none !important;
+}
+
+html.cnys body #top-head {
+  background: var(--c-bg) !important;
+  box-shadow: none;
+  border: 0;
+}
+
+html.cnys body #top-nav.b-topnav_wrapper {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: var(--z-header);
+  width: 100%;
+  height: var(--header-h);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--c-bg) !important;
+  box-shadow: 0 1px 0 var(--c-line) !important;
+  transition: none;
+}
+
+html.cnys body #top-nav::before {
+  content: none;
+}
+
+html.cnys body #top-nav nav.b-topnav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s-4);
+  height: var(--header-h);
+  min-width: 0;
+  border-radius: 0;
+  background: transparent !important;
+}
+
+/* Logo */
+html.cnys body .b-topnav .b-tophead__logo {
+  flex: none;
+  order: 0;
+  display: block;
+  position: static;
+  width: 132px;
+  height: 40px;
+  margin: 0 var(--s-2) 0 0;
+  transform: scale(0.82);
+  transform-origin: left center;
+  mix-blend-mode: lighten;
+  opacity: 0.9;
+}
+
+html.cnys body .b-topnav .b-tophead__logo:hover {
+  opacity: 1;
+  filter: none;
+}
+
+/* Menu */
+html.cnys body #topnav-menu {
+  order: 1;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-1);
+  height: var(--header-h);
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .b-topnav__item {
+  display: flex;
+  align-items: center;
+  float: none;
+  margin: 0;
+  padding: 0;
+  height: var(--header-h);
+}
+
+html.cnys body .b-topnav__item-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  font: var(--t-ui);
+  line-height: 36px;
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+}
+
+html.cnys body .b-topnav__item:hover > .b-topnav__item-link,
+html.cnys body .b-topnav__item-link:hover,
+html.cnys body .b-topnav__item-link.cnys-current {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav__item:hover > .b-topnav__item-link {
+  background: var(--c-surface-2);
+}
+
+html.cnys body .b-topnav__item-link .dropdwn {
+  position: static;
+  margin: 0;
+  flex: none;
+  filter: brightness(0.8);
+}
+
+html.cnys body .b-topnav__sub {
+  top: 100% !important;
+  padding-top: 0 !important;
+  width: auto;
+}
+
+html.cnys body .b-topnav__sub_inner {
+  margin-top: var(--s-2);
+  padding: var(--s-5);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1) !important;
+  backdrop-filter: none;
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+html.cnys body .b-topnav__sub_inner a {
+  color: var(--c-text-2) !important;
+}
+
+html.cnys body .b-topnav__sub_inner a:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav_right-item a {
+  border-color: var(--c-line);
+  border-radius: var(--r-m);
+}
+
+html.cnys body .b-topnav__findbest_block {
+  border-top-color: var(--c-line) !important;
+}
+
+html.cnys body .b-topnav__findbest_block .btn,
+html.cnys body.b-theme__template__night .sod_select,
+html.cnys body.b-theme__template__night .sod_select.above .sod_list_wrapper {
+  background: var(--c-surface-2) !important;
+  border-radius: var(--r-m);
+}
+
+html.cnys body .b-topnav__findbest_block .btn:hover {
+  background: var(--c-surface-3) !important;
+}
+
+/* Search */
+html.cnys body #search.b-search__form {
+  order: 2;
+  flex: 0 1 300px;
+  position: relative;
+  width: auto;
+  min-width: 160px;
+  height: 40px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  float: none;
+  background: none !important;
+  border: 0;
+  box-shadow: none;
+  transition: flex-basis var(--slow) var(--ease);
+}
+
+html.cnys body #search.b-search__form.focused {
+  flex-basis: 480px;
+  width: auto;
+}
+
+html.cnys body #wrapper #search .b-search__field {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--s-4) 0 42px !important;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  box-shadow: none;
+  outline: none;
+  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+html.cnys body #wrapper #search .b-search__field:hover {
+  background: var(--c-surface-3) !important;
+}
+
+html.cnys body #wrapper #search.focused .b-search__field {
+  background: var(--c-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--c-text-3);
+}
+
+html.cnys body #search .b-search__submit {
+  position: absolute;
+  inset: 11px auto auto 12px !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  background: currentColor !important;
+  color: var(--c-text-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 1;
+  cursor: pointer;
+}
+
+html.cnys body #search .b-search__live {
+  top: 48px;
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 420px;
+  border-radius: var(--r-l);
+  background: var(--c-surface-1) !important;
+  backdrop-filter: none;
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+html.cnys body .b-search__section_list a {
+  border-color: var(--c-line) !important;
+  color: var(--c-text-2) !important;
+}
+
+html.cnys body .b-search__section_list a .enty {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-search__live_all {
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-1) !important;
+}
+
+/* Account */
+html.cnys body .b-topnav .b-tophead-right {
+  order: 3;
+  flex: none;
+  width: auto !important;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  float: none;
+  margin: 0;
+  padding: 0;
+  height: var(--header-h);
+}
+
+html.cnys body .b-topnav .b-tophead-right > a,
+html.cnys body .b-topnav .b-tophead__profile {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  font: var(--t-ui) !important;
+  line-height: 36px;
+  color: var(--c-text-2) !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html.cnys body .b-topnav .b-tophead-right > a:hover,
+html.cnys body .b-topnav .b-tophead-dropdown:hover .b-tophead__profile {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav .b-tophead-right .count {
+  font: inherit;
+  color: inherit !important;
+}
+
+html.cnys body .b-topnav .b-tophead-right > a > i,
+html.cnys body .b-topnav .b-tophead-right > a::before {
+  display: none;
+}
+
+html.cnys body .b-topnav .b-tophead__login {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+  padding: 0 14px;
+}
+
+html.cnys body .b-topnav .b-tophead__login:hover {
+  background: var(--c-surface-3);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--header-h);
+  margin: 0;
+  padding: 0;
+  background: none !important;
+  float: none;
+}
+
+html.cnys body .b-topnav .b-tophead__ava {
+  display: inline-flex;
+  margin: 0;
+}
+
+html.cnys body .b-topnav .b-tophead__ava img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown ul {
+  position: absolute;
+  top: calc(100% - 4px);
+  right: 0;
+  left: auto;
+  min-width: 180px;
+  margin: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-m);
+  background: var(--c-surface-1) !important;
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li {
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li a {
+  display: block;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-s);
+  font: var(--t-ui);
+  color: var(--c-text-2) !important;
+  background-image: none;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li a:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-topnav .b-tophead-dropdown li a::before,
+html.cnys body .b-topnav .b-tophead-dropdown li a > i {
+  display: none;
+}
+
+html.cnys body #wrapper #search .b-search__field::placeholder {
+  color: var(--c-text-3);
+  opacity: 1;
+}
+
+/* Narrow windows: the wordmark gives way to the HD badge, the menu tightens. */
+@media (max-width: 1240px) {
+  html.cnys body .b-topnav .b-tophead__logo {
+    clip-path: inset(0 84px 0 0);
+    margin-right: -76px;
+  }
+
+  html.cnys body .b-topnav__item-link {
+    padding: 0 7px;
+  }
+
+  html.cnys body #topnav-menu {
+    gap: 0;
+  }
+}

@@ -1,0 +1,428 @@
+/* Page frame, text levels, browser surfaces and the blocks the extension removes. */
+
+html.cnys,
+html.cnys body,
+html.cnys input,
+html.cnys textarea,
+html.cnys button,
+html.cnys select,
+html.cnys .tooltipster-default .tooltipster-content {
+  font-family: var(--font) !important;
+}
+
+html.cnys {
+  background: var(--c-bg);
+  color-scheme: dark;
+  scrollbar-color: var(--c-surface-3) transparent;
+}
+
+html.cnys body {
+  background: var(--c-bg) !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+  font-feature-settings: "tnum" 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+html.cnys ::selection {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+html.cnys input,
+html.cnys textarea {
+  caret-color: var(--c-accent);
+}
+
+html.cnys *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html.cnys *::-webkit-scrollbar-thumb {
+  background: var(--c-surface-3);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 10px;
+}
+
+html.cnys *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--c-text-3);
+}
+
+html.cnys *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* The site zeroes the side padding while an ad branding is active (body.active-brand);
+   the html.cnys prefix keeps the gutters above that rule. */
+html.cnys body .b-wrapper {
+  width: auto;
+  max-width: calc(var(--content) + 2 * var(--gutter));
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+html.cnys body .b-wrapper .b-wrapper {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+html.cnys body #wrapper,
+html.cnys body #main {
+  width: auto !important;
+  min-width: 0;
+  background: transparent !important;
+}
+
+html.cnys body .b-content {
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-8);
+}
+
+/* Links: quiet by default, bright on hover. Colour only, so nothing shifts. */
+html.cnys body a,
+html.cnys body .user-things .count {
+  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease), border-color var(--fast) var(--ease),
+    opacity var(--fast) var(--ease) !important;
+}
+
+/* Section headings of the site: one level, sentence case. */
+html.cnys body .b-content__htitle {
+  padding: 0 0 var(--s-5);
+  text-align: left;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-content__htitle,
+html.cnys body .b-content__htitle > h1 {
+  font: var(--t-title);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  text-align: left;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-content__htitle > h1 {
+  flex: 1;
+}
+
+html.cnys body .b-content__htitle > a {
+  width: auto;
+  font: var(--t-ui);
+  text-transform: none;
+  color: var(--c-text-2) !important;
+  align-self: center;
+}
+
+html.cnys body .b-content__htitle > a:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-content__htitle .next-year {
+  margin-left: var(--s-5);
+}
+
+/* Filter tabs above lists (home, sections, favourites). */
+html.cnys body .b-content__main_filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-5);
+  padding: 0;
+  width: auto;
+  height: auto;
+  float: none;
+  overflow: visible;
+}
+
+html.cnys body .b-content__main_filters_item {
+  margin: 0;
+  float: none;
+}
+
+html.cnys body .b-content__filters_types {
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: var(--s-2);
+  margin-left: auto;
+  float: none;
+  padding: 0;
+}
+
+html.cnys body .b-content__filters_types .filter-text {
+  order: 1;
+  padding: 0 var(--s-1) 0 0;
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-content__filters_types .filter-link,
+html.cnys body .b-content__main_filters_link {
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-m) !important;
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+}
+
+html.cnys body .b-content__filters_types .filter-link:hover,
+html.cnys body .b-content__main_filters_link:hover {
+  background: var(--c-surface-3) !important;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-content__filters_types .filter-link.active,
+html.cnys body .b-content__main_filters_link.active {
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
+}
+
+/* Pagination. */
+html.cnys body .b-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s-1);
+  width: auto;
+  margin: var(--s-7) 0 0;
+  padding: 0;
+  border: 0;
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .b-navigation > a,
+html.cnys body .b-navigation > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-m);
+  background: transparent;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+}
+
+html.cnys body .b-navigation > a:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-navigation > span:not(.nav_ext):not(.no-page) {
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-navigation > span.no-page {
+  opacity: 0.35;
+}
+
+/* Footer: one quiet line at content width. */
+html.cnys body .b-footer {
+  width: auto;
+  max-width: none;
+  margin: 0 !important;
+  padding: var(--s-5) 0;
+  height: auto;
+  background: transparent !important;
+  border-top: 1px solid var(--c-line);
+}
+
+html.cnys body .b-footer__inner {
+  align-items: center;
+}
+
+html.cnys body .b-footer__left,
+html.cnys body .b-footer__right {
+  float: none;
+  width: auto;
+  padding: 0;
+}
+
+html.cnys body .b-footer__left {
+  flex: 1;
+}
+
+html.cnys body .b-footer__right {
+  flex: none;
+  white-space: nowrap;
+}
+
+html.cnys body .b-footer__menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  margin: 0;
+}
+
+html.cnys body .b-footer__menu_item {
+  margin: 0;
+  float: none;
+}
+
+html.cnys body .b-footer a,
+html.cnys body .b-footer__copyright {
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-footer a:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body #main {
+  padding-bottom: 0 !important;
+}
+
+/* Removed: promo of the site's app, the VK widget, Premium upsell, the theme switch (one dark theme),
+   SEO slogans. */
+html.cnys .b-dwnapp,
+html.cnys .vk-group,
+html.cnys .b-prem-button,
+html.cnys .btn-prem,
+html.cnys .b-tophead-dropdown li:has(> .btn-prem),
+html.cnys .b-theme__switcher,
+html.cnys .b-footer__slogan,
+html.cnys .b-footer__social,
+html.cnys .b-tophead__subscribe-dropdown,
+html.cnys .b-tophead__holiday_icon {
+  display: none !important;
+}
+
+/* Buttons the extension adds. */
+html.cnys .cnys-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2);
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none !important;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+
+html.cnys .cnys-btn:hover {
+  background: var(--c-surface-3);
+}
+
+html.cnys .cnys-btn:active {
+  transform: scale(0.98);
+}
+
+html.cnys .cnys-btn svg {
+  flex: none;
+}
+
+html.cnys .cnys-btn--primary {
+  background: var(--c-accent);
+  color: var(--c-on-accent) !important;
+  font-weight: 650;
+}
+
+html.cnys .cnys-btn--primary:hover {
+  background: var(--c-accent-hover);
+}
+
+html.cnys .cnys-btn--ghost {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+html.cnys .cnys-btn--ghost:hover {
+  background: var(--c-surface-2);
+}
+
+html.cnys .cnys-btn--small {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+html.cnys .cnys-btn[hidden],
+html.cnys .cnys-chip[hidden] {
+  display: none;
+}
+
+html.cnys .cnys-btn[disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Chips: one look for filters, voice-overs, seasons, episodes. */
+html.cnys .cnys-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font: var(--t-ui);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys .cnys-chip:hover {
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-chip.is-active {
+  background: var(--c-text-1);
+  color: var(--c-bg);
+}
+
+html.cnys .cnys-rate {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font: var(--t-ui);
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys .cnys-rate b {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-rate[data-tone="high"] b {
+  color: var(--c-rate-high);
+}
+
+html.cnys .cnys-rate[data-tone="mid"] b {
+  color: var(--c-rate-mid);
+}
+
+html.cnys .cnys-rate[data-tone="low"] b {
+  color: var(--c-rate-low);
+}
+
+/* Full-bleed decoration (the title backdrop) is sized in vw, which includes the scrollbar. */
+html.cnys body #wrapper {
+  overflow-x: clip;
+}

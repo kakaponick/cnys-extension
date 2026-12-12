@@ -1,0 +1,507 @@
+/* Signed-in pages: watch history, favourites, profile settings; forms and tabs in general. */
+
+/* ---------- Forms ---------- */
+
+html.cnys .cnys-field,
+html.cnys body .b-field,
+html.cnys body.b-theme__template__night .b-field,
+html.cnys body.b-theme__template__night select.b-select,
+html.cnys body .b-userset__fav_addcat_editor .field {
+  height: 40px;
+  padding: 0 var(--s-4);
+  border: 0 !important;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  box-shadow: none !important;
+  outline: none;
+  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+html.cnys .cnys-field:hover,
+html.cnys body .b-field:hover {
+  background: var(--c-surface-3) !important;
+}
+
+html.cnys .cnys-field:focus,
+html.cnys body .b-field:focus {
+  background: var(--c-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--c-text-3) !important;
+}
+
+html.cnys .cnys-field::placeholder,
+html.cnys body .b-field::placeholder {
+  color: var(--c-text-3);
+  opacity: 1;
+}
+
+html.cnys body textarea.b-field {
+  height: auto;
+  padding: var(--s-3) var(--s-4);
+}
+
+/* Site buttons: the main one takes the accent, the rest stay neutral. */
+html.cnys body .btn {
+  height: 40px;
+  padding: 0 18px;
+  border: 0 !important;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  line-height: 40px;
+  text-shadow: none;
+  text-transform: none;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .btn:hover {
+  background: var(--c-surface-3) !important;
+}
+
+html.cnys body .btn.btn-action {
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
+  font-weight: 650;
+}
+
+html.cnys body .btn.btn-action:hover {
+  background: var(--c-accent-hover) !important;
+}
+
+html.cnys body .btn.btn-mini {
+  height: 32px;
+  padding: 0 12px;
+  line-height: 32px;
+}
+
+/* Tabs */
+html.cnys body .b-tabs__main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  margin: 0 0 var(--s-6);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+html.cnys body .b-tabs__main_item {
+  margin: 0;
+  float: none;
+}
+
+html.cnys body .b-tabs__main_link {
+  display: block;
+  margin: 0 0 -1px;
+  padding: var(--s-3) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none !important;
+  font: var(--t-ui);
+  color: var(--c-text-2) !important;
+}
+
+html.cnys body .b-tabs__main_link:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-tabs__main_link.active {
+  border-bottom-color: var(--c-text-1);
+  color: var(--c-text-1) !important;
+}
+
+/* The Premium tabs of the settings page go with the rest of the upsell. */
+html.cnys body .b-tabs__main_item:has(> a[href*="premium"]),
+html.cnys body .b-tabs__main_item:has(> a[href*="payments"]) {
+  display: none;
+}
+
+html.cnys body .b-tabs__main_item[hidden] {
+  display: none;
+}
+
+/* ---------- Profile settings ---------- */
+
+html.cnys body .b-user__settings .b-profile__cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-7);
+}
+
+html.cnys body .b-user__settings .b-profile__col_item {
+  float: none;
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body .b-user__settings label,
+html.cnys body .b-profile_input-group label {
+  display: block;
+  margin: 0 0 var(--s-1);
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-profile_input-group {
+  margin: 0 0 var(--s-5);
+  font: var(--t-ui);
+  font-size: 15px;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-profile_input-group .b-field {
+  width: 100%;
+  min-width: 300px;
+}
+
+html.cnys body .b-user__settings .hd-label-row label {
+  display: inline;
+  font: var(--t-meta);
+  color: var(--c-rate-low) !important;
+}
+
+html.cnys body .b-userprofile__avatar_holder {
+  border: 0;
+  background: var(--c-surface-2);
+}
+
+/* ---------- Watch history: a grid of cards instead of a table ---------- */
+
+html.cnys-history .cnys-hist__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin: 0 0 var(--s-5);
+}
+
+html.cnys-history .cnys-hist__search {
+  flex: 0 1 300px;
+  min-width: 220px;
+}
+
+html.cnys-history .cnys-hist__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+html.cnys-history .cnys-hist__filters small {
+  font: var(--t-micro);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys-history .cnys-hist__empty {
+  margin: var(--s-7) 0;
+  font: var(--t-body);
+  color: var(--c-text-2);
+}
+
+html.cnys-history body #videosaves-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--s-3);
+  max-width: none;
+  width: auto;
+  margin: 0;
+  border: 0;
+}
+
+/* Header row of the former table. */
+html.cnys-history body .b-videosaves__list_item:not(:has(.cnys-hist__poster)) {
+  display: none;
+}
+
+html.cnys-history body .b-videosaves__list_item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+  height: auto !important;
+  min-height: 130px;
+  margin: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys-history body .b-videosaves__list_item[hidden] {
+  display: none;
+}
+
+html.cnys-history body .b-videosaves__list_item:hover {
+  background: var(--c-surface-2);
+}
+
+html.cnys-history .cnys-hist__poster {
+  grid-row: 1 / -1;
+  display: block;
+  width: 76px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: var(--c-surface-3);
+}
+
+html.cnys-history .cnys-hist__poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+html.cnys-history body .b-videosaves__list_item .td,
+html.cnys-history body.b-theme__template__night .b-videosaves__list_item .td,
+html.cnys-history body.b-theme__template__night .b-videosaves__list_item:hover .td {
+  display: block;
+  width: auto;
+  min-width: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  text-align: left;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.title {
+  grid-column: 2;
+  grid-row: 1;
+  padding: var(--s-1) 44px 0 0 !important;
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.title > a {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: var(--t-card);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.title small {
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+html.cnys-history body .b-videosaves__list_item .td.info {
+  grid-column: 2;
+  grid-row: 2;
+  font: var(--t-meta);
+  color: var(--c-text-2) !important;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.info br {
+  display: none;
+}
+
+html.cnys-history body .b-videosaves__list_item .info-holder {
+  display: block;
+}
+
+html.cnys-history body .b-videosaves__list_item .new-episode {
+  display: inline-block;
+  max-width: 100%;
+  margin: var(--s-1) 0 0;
+  padding: 3px 8px;
+  border-radius: var(--r-s);
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
+  font: var(--t-micro);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+html.cnys-history body .b-videosaves__list_item .new-episode b {
+  font-weight: inherit;
+  color: inherit;
+}
+
+html.cnys-history body .b-videosaves__list_item .new-episode.own {
+  display: none;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.date {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: end;
+  padding: 0 0 var(--s-1) !important;
+  font: var(--t-micro);
+  font-weight: 450;
+  color: var(--c-text-3) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys-history body .b-videosaves__list_item .td.controls {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  width: auto;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys-history body .b-videosaves__list_item:hover .td.controls,
+html.cnys-history body .b-videosaves__list_item:focus-within .td.controls {
+  opacity: 1;
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  filter: none;
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder a {
+  display: block;
+  width: 32px !important;
+  height: 32px !important;
+  margin: 0 !important;
+  border-radius: 50%;
+  background: var(--c-surface-3) !important;
+  position: relative;
+  opacity: 1 !important;
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder a:hover {
+  background: var(--c-text-3) !important;
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder a::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  background: var(--c-text-1);
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder .view::after {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys-history body .b-videosaves__list_item .controls-holder .delete::after {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- Favourites ---------- */
+
+html.cnys-favourites body .b-content__inline_inner_mainprobar {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: var(--s-5);
+}
+
+html.cnys-favourites body .b-favorites_content__sidebar {
+  position: static;
+  flex: none;
+  width: 260px;
+  margin: 0;
+  padding: var(--s-4);
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--c-surface-1) !important;
+  float: none;
+}
+
+html.cnys-favourites body .b-favorites_content__sidebar .b-userset__fav_holder_data,
+html.cnys-favourites body .b-favorites_content__cats_nolist {
+  position: static;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none !important;
+  box-shadow: none;
+  text-align: left;
+}
+
+/* The site's own explanation is a bare text node; the hint from account.js replaces it. */
+html.cnys-favourites-empty body .b-favorites_content__cats_nolist {
+  font-size: 0;
+}
+
+html.cnys-favourites body .b-favorites_content__sidebar .title {
+  display: block;
+  font: var(--t-card);
+  font-size: 16px;
+  text-transform: none;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys-favourites .cnys-fav__hint {
+  margin: var(--s-2) 0 var(--s-4);
+  font: var(--t-meta);
+  color: var(--c-text-2);
+}
+
+html.cnys-favourites body .b-favorites_content__cats_nolist > :not(.title):not(.cnys-fav__hint) {
+  display: none;
+}
+
+html.cnys-favourites body .b-userset__fav_link {
+  border: 0 !important;
+  font: var(--t-ui);
+  color: var(--c-text-1) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html.cnys-favourites body .b-favorites_content__holder {
+  flex: 1;
+}
+
+/* Nothing saved yet: the explanation takes the centre of the page. */
+html.cnys-favourites-empty body .b-content__main_filters {
+  display: none;
+}
+
+html.cnys-favourites-empty body .b-content__inline_inner_mainprobar {
+  justify-content: center;
+  padding: var(--s-7) 0;
+}
+
+html.cnys-favourites-empty body .b-favorites_content__sidebar {
+  width: 420px;
+  padding: var(--s-6);
+}
+
+html.cnys-favourites-empty body .b-favorites_content__holder {
+  display: none;
+}
+
+/* ---------- Site messages («Раздел доступен для зарегистрированных») ---------- */
+
+html.cnys body .b-info__page {
+  padding: var(--s-7) 0;
+  background: none;
+  border: 0;
+}
+
+html.cnys body .b-info__title {
+  font: var(--t-title);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-info__message {
+  margin-top: var(--s-2);
+  font: var(--t-body);
+  color: var(--c-text-2) !important;
+}

@@ -1,16 +1,45 @@
 {
   "manifest_version": 3,
   "name": "CNYS",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "description": "SYNC video players on HDRezka",
   "icons": {
     "48": "images/logo48.png",
     "128": "images/logo128.png"
   },
+  "permissions": ["storage"],
   "content_scripts": [
     {
       "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
-      "css": ["hdrezka/font.min.css", "hdrezka/fix.css", "hdrezka/cnys.css"],
+      "run_at": "document_start",
+      "css": [
+        "hdrezka/tokens.css",
+        "hdrezka/legacy.css",
+        "hdrezka/base.css",
+        "hdrezka/shell.css",
+        "hdrezka/cards.css",
+        "hdrezka/home.css",
+        "hdrezka/title.css",
+        "hdrezka/account.css",
+        "hdrezka/cnys.css"
+      ],
+      "js": ["hdrezka/early.js"]
+    },
+    {
+      "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
+      "run_at": "document_end",
+      "js": [
+        "hdrezka/lib.js",
+        "hdrezka/shell.js",
+        "hdrezka/cards.js",
+        "hdrezka/home.js",
+        "hdrezka/title.js",
+        "hdrezka/account.js"
+      ]
+    },
+    {
+      "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
+      "run_at": "document_idle",
       "js": ["hdrezka/content.js"]
     }
   ],
@@ -21,7 +50,7 @@
     },
     {
       "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
-      "resources": ["hdrezka/cnys.js"]
+      "resources": ["hdrezka/cnys.js", "hdrezka/fonts/*.woff2"]
     }
   ]
 }

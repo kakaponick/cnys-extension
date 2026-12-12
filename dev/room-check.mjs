@@ -1,0 +1,92 @@
+// Checks the room bar and the sync between two viewers without the site's player.
+// The player is refused in some regions («видео не доступно в вашем регионе»); then content.js never loads
+// hdrezka/cnys.js and the room cannot be tried by hand. This script puts a stand-in player on the page:
+// an #oframecdnplayer node, window.CDNPlayer with the api() calls cnys.js uses, and PlayerjsEvents.
+//
+// Usage: npm run browser (in another terminal), then npm run room-check -- <title page url>
+// Prints the state of the bar for both viewers and exits with 1 when the sync did not happen.
+import { chromium } from 'playwright'
+
+const url = process.argv[2]
+if (!url) {
+  console.error('usage: npm run room-check -- <title page url>')
+  process.exit(2)
+}
+
+const port = process.env.CNYS_CDP_PORT || '9333'
+const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
+const context = browser.contexts()[0]
+
+// Runs in the page before its own scripts.
+function standInPlayer(startTime) {
+  document.addEventListener('DOMContentLoaded', () => {
+    const holder = document.querySelector('#videoplayer')
+    if (!holder || !holder.querySelector('.b-player__restricted')) return
+
+    holder.innerHTML = '<div id="oframecdnplayer" style="width:100%;height:100%;background:#000"></div>'
+    const state = { playing: false, time: startTime }
+    const emit = (event, time) => setTimeout(() => window.PlayerjsEvents(event, 'cdnplayer', time))
+    window.CDNPlayer = {
+      api(command, value) {
+        if (command === 'play') { state.playing = true; emit('play') }
+        if (command === 'pause') { state.playing = false; emit('pause') }
+        if (command === 'seek') { state.time = value; emit('seek', value) }
+        return { playing: state.playing, time: state.time, duration: 3600, started: true, isfullscreen: false }[command]
+      },
+    }
+    window.PlayerjsEvents = function () {}
+    window.__standIn = state
+  }, true)
+}
+
+async function viewer(address, startTime) {
+  const page = await context.newPage()
+  await page.addInitScript(standInPlayer, startTime)
+  await page.goto(address, { waitUntil: 'domcontentloaded' })
+  return page
+}
+
+const bar = page =>
+  page.evaluate(() => ({
+    state: document.querySelector('.cnys-room')?.dataset.state,
+    title: document.querySelector('.cnys-room__title')?.textContent,
+    hint: document.querySelector('.cnys-room__hint')?.textContent,
+    time: window.__standIn?.time,
+  }))
+const waitState = (page, states) =>
+  page.waitForFunction(list => list.includes(document.querySelector('.cnys-room')?.dataset.state), states, { timeout: 90000 })
+
+let failed = false
+const expect = (label, ok) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`)
+  if (!ok) failed = true
+}
+
+// The sync server sleeps when idle: the first connection may take half a minute.
+const first = await viewer(url, 754)
+await waitState(first, ['off', 'invite'])
+console.log('первый зритель, один на странице:', await bar(first))
+
+await first.click('.cnys-room__toggle')
+await waitState(first, ['waiting', 'live'])
+console.log('первый открыл комнату:', await bar(first))
+
+// The second viewer comes by the link the bar copies: it ends with #cnys and joins at once.
+const second = await viewer(`${url}#cnys`, 10)
+await waitState(second, ['live'])
+await second.waitForTimeout(2500)
+const joined = await bar(second)
+console.log('второй пришёл по ссылке:', joined)
+expect('второй зритель получил позицию первого (12:34)', joined.time === 754)
+expect('у первого зрителя комната стала общей', (await bar(first)).state === 'live')
+
+await first.evaluate(() => window.CDNPlayer.api('seek', 2467))
+await second.waitForTimeout(2000)
+const afterSeek = await bar(second)
+console.log('первый перемотал на 41:07:', afterSeek)
+expect('перемотка дошла до второго зрителя', afterSeek.time === 2467)
+
+await first.close()
+await second.close()
+await browser.close()
+process.exit(failed ? 1 : 0)

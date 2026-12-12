@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "browser": "node dev/browser.mjs",
-    "probe": "node dev/probe.mjs"
+    "probe": "node dev/probe.mjs",
+    "room-check": "node dev/room-check.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.0"

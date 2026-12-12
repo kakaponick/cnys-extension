@@ -1,0 +1,279 @@
+/* Poster card (.b-content__inline_item) and the grids it lives in: catalogue, search, favourites, related row. */
+
+/* Grid. Column counts divide the site's page size of 36, so the last row is always full. */
+html.cnys body .b-content__inline_items {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-4);
+  align-content: start;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  float: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 1800px) {
+  html.cnys body .b-content__inline_items {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1239px) {
+  html.cnys body .b-content__inline_items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Lists without the side panel: search, sections, collections, favourites. */
+html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+@media (max-width: 1239px) {
+  html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_items {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+html.cnys body .b-content__inline_inner,
+html.cnys body .b-content__inline_inner_mainprobar {
+  margin: 0;
+  padding: 0;
+  width: auto;
+  float: none;
+}
+
+/* Card */
+html.cnys body .b-content__inline_item,
+html.cnys body .b-content__inline_inner_mainprobar .b-content__inline_item,
+html.cnys body .b-post .b-sidelist .b-content__inline_item {
+  position: relative;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0 !important;
+  padding: 0;
+  float: none;
+  background: none;
+  border: 0;
+}
+
+html.cnys body .b-content__inline_item-cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: var(--c-surface-1);
+  transition: transform var(--slow) var(--ease);
+}
+
+html.cnys body .b-content__inline_item-cover > a {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html.cnys body .b-content__inline_item-cover img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  transform: none !important;
+  transition: none;
+  will-change: auto;
+}
+
+html.cnys body .b-content__inline_item:hover .b-content__inline_item-cover,
+html.cnys body .b-content__inline_item.active .b-content__inline_item-cover {
+  transform: translateY(-4px);
+}
+
+/* Bottom shade on hover keeps the status and the rating readable on bright posters. */
+html.cnys body .b-content__inline_item-cover > a::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(to top, rgb(13 14 16 / 0.9), rgb(13 14 16 / 0));
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+  pointer-events: none;
+}
+
+html.cnys body .b-content__inline_item:hover .b-content__inline_item-cover > a::after {
+  opacity: 1;
+}
+
+/* Type badge: the section and the status line already say what it is. */
+html.cnys body .b-content__inline_item .cat {
+  display: none !important;
+}
+
+/* Status of a series: «1 сезон, 8 серия», «Завершён». */
+html.cnys body .b-content__inline_item .info,
+html.cnys body.b-theme__template__night .b-content__inline_item span.info {
+  position: absolute;
+  inset: auto auto var(--s-2) var(--s-2);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--s-2));
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: var(--r-s) !important;
+  background: var(--c-scrim) !important;
+  backdrop-filter: none;
+  color: var(--c-text-1) !important;
+  font: var(--t-micro);
+  letter-spacing: 0;
+  text-align: left;
+  overflow: hidden;
+}
+
+html.cnys body .b-content__inline_item .info br {
+  display: none;
+}
+
+/* Play mark in the centre, on hover. */
+html.cnys body .b-content__inline_item .play,
+html.cnys body .b-newest_slider__list .b-content__inline_item .play,
+html.cnys body .b-sidelist .b-content__inline_item .play {
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-text-1) !important;
+  backdrop-filter: none;
+  transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+
+html.cnys body .b-content__inline_item .play::before,
+html.cnys body .b-newest_slider__list .b-content__inline_item .play::before {
+  width: 20px !important;
+  height: 20px !important;
+  margin: 0 0 0 3px !important;
+  background: var(--c-bg) !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15l12-7.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15l12-7.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Trailer: a round button in the corner, on hover. */
+html.cnys body .b-content__inline_item .trailer {
+  top: var(--s-2);
+  right: var(--s-2);
+  left: auto;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-scrim) !important;
+  backdrop-filter: none;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+html.cnys body .b-content__inline_item:hover .trailer {
+  opacity: 1;
+}
+
+html.cnys body .b-content__inline_item .trailer:hover {
+  width: 36px;
+  background: var(--c-surface-3) !important;
+}
+
+html.cnys body .b-content__inline_item .trailer::before {
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  background: var(--c-text-1) !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Cpath d='M3 9.5h18M8 5l-2 4.5M13 5l-2 4.5M18 5l-2 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Cpath d='M3 9.5h18M8 5l-2 4.5M13 5l-2 4.5M18 5l-2 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys body .b-content__inline_item .trailer b {
+  display: none !important;
+}
+
+/* Rating and one line of facts, filled in by cards.js on hover. */
+html.cnys .cnys-card-facts {
+  position: absolute;
+  inset: auto var(--s-2) var(--s-2) auto;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: var(--r-s);
+  background: var(--c-scrim);
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-1);
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+  pointer-events: none;
+}
+
+html.cnys .cnys-card-facts b {
+  font-weight: 700;
+}
+
+html.cnys .cnys-card-facts[data-tone="high"] b {
+  color: var(--c-rate-high);
+}
+
+html.cnys .cnys-card-facts[data-tone="mid"] b {
+  color: var(--c-rate-mid);
+}
+
+html.cnys .cnys-card-facts[data-tone="low"] b {
+  color: var(--c-rate-low);
+}
+
+html.cnys .b-content__inline_item:hover .cnys-card-facts {
+  opacity: 1;
+}
+
+/* Caption */
+html.cnys body .b-content__inline_item-link {
+  padding: var(--s-3) 0 0;
+  text-align: left;
+}
+
+html.cnys body .b-content__inline_item-link a,
+html.cnys body .b-newest_slider__list .b-content__inline_item-link a,
+html.cnys body .b-sidelist .b-content__inline_item-link a {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  height: auto;
+  font: var(--t-card) !important;
+  color: var(--c-text-1) !important;
+  text-decoration: none !important;
+}
+
+html.cnys body .b-content__inline_item:hover .b-content__inline_item-link a {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-content__inline_item-link > div,
+html.cnys body .b-newest_slider__list .b-content__inline_item .misc {
+  padding: 2px 0 0;
+  font: var(--t-meta) !important;
+  color: var(--c-text-3) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The site puts pagination inside the list. */
+html.cnys body .b-content__inline_items > .b-navigation,
+html.cnys body .b-content__inline_items > :not(.b-content__inline_item) {
+  grid-column: 1 / -1;
+}

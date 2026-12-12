@@ -1,0 +1,845 @@
+/* Title page: first screen, details, watch zone, related row, schedule, reviews. */
+
+/* Undo the legacy absolute title: the first screen is a flow layout now. */
+html.cnys body .b-post__title,
+html.cnys body .b-post__origtitle {
+  position: static;
+  left: auto;
+  top: auto;
+}
+
+html.cnys body .b-post__infotable_right {
+  margin-top: 0;
+}
+
+html.cnys body .b-content__columns,
+html.cnys body .b-post > .b-content__columns {
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body .b-content__main {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- First screen ---------- */
+
+html.cnys .cnys-title {
+  position: relative;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--s-7);
+  align-items: start;
+  padding: var(--s-5) 0 var(--s-7);
+  isolation: isolate;
+}
+
+/* Backdrop: the poster, blurred, fading into the page. One still blur per page. */
+html.cnys .cnys-title::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--s-6) - var(--header-h)) calc(50% - 50vw) 0;
+  background: var(--poster, none) center 20% / cover no-repeat;
+  filter: blur(72px) saturate(1.15);
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent);
+  mask-image: linear-gradient(to bottom, black 35%, transparent);
+  pointer-events: none;
+}
+
+html.cnys .cnys-title__poster .b-sidecover {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-l) !important;
+  overflow: hidden;
+  background: var(--c-surface-1);
+  box-shadow: 0 32px 64px -24px rgb(0 0 0 / 0.8);
+}
+
+html.cnys .cnys-title__poster .b-sidecover a {
+  display: block;
+}
+
+html.cnys .cnys-title__poster .b-sidecover img {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
+
+html.cnys .cnys-title__main {
+  min-width: 0;
+  padding-top: var(--s-2);
+}
+
+html.cnys body .cnys-title .b-post__title {
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body .cnys-title .b-post__title h1 {
+  margin: 0;
+  font: var(--t-display);
+  letter-spacing: -0.02em;
+  color: var(--c-text-1) !important;
+  text-wrap: balance;
+}
+
+html.cnys body .cnys-title .b-post__origtitle {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  font: var(--t-body);
+  font-size: 18px;
+  color: var(--c-text-3) !important;
+}
+
+html.cnys .cnys-title__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) 0;
+  margin: var(--s-4) 0 0;
+  font: var(--t-ui);
+  font-size: 15px;
+  color: var(--c-text-2);
+}
+
+html.cnys .cnys-title__facts > * + *::before {
+  content: "·";
+  margin: 0 var(--s-2);
+  color: var(--c-text-3);
+}
+
+html.cnys body .cnys-title__facts a {
+  color: var(--c-text-2) !important;
+}
+
+html.cnys body .cnys-title__facts a:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys .cnys-title__rates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+html.cnys .cnys-rate--chip {
+  height: 36px;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: var(--r-m);
+  background: rgb(255 255 255 / 0.06);
+  color: var(--c-text-2) !important;
+  text-decoration: none !important;
+}
+
+html.cnys a.cnys-rate--chip:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+html.cnys .cnys-title__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+}
+
+html.cnys .cnys-title__actions .cnys-btn--ghost {
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: none;
+}
+
+html.cnys .cnys-title__actions .cnys-btn--ghost:hover {
+  background: rgb(255 255 255 / 0.12) !important;
+}
+
+/* The trailer link, moved from the poster. */
+html.cnys body .cnys-title__actions .b-sidelinks__link {
+  position: static;
+  width: auto;
+  margin: 0;
+  float: none;
+  backdrop-filter: none;
+}
+
+/* «В закладки»: the site's button and its panel of sections. */
+html.cnys .cnys-title__fav {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys body .cnys-title__fav .add-favorite {
+  border: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+html.cnys body .cnys-title__fav > .loading {
+  display: none;
+}
+
+html.cnys body .cnys-title__fav .b-userset__fav_holder {
+  top: calc(100% + var(--s-2));
+  left: 0;
+  right: auto;
+  z-index: 5;
+  min-width: 300px;
+  padding: var(--s-4);
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--c-surface-2) !important;
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  color: var(--c-text-2);
+  font: var(--t-meta);
+}
+
+html.cnys body .cnys-title__fav .b-userset__fav_holder::before,
+html.cnys body .cnys-title__fav .b-userset__fav_holder::after {
+  display: none;
+}
+
+html.cnys body .cnys-title__fav .b-userset__fav_link {
+  color: var(--c-text-1) !important;
+  border: 0;
+}
+
+/* Description */
+html.cnys body .cnys-title .b-post__description {
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  max-width: 72ch;
+}
+
+html.cnys body .cnys-title .b-post__description_text {
+  padding: 0;
+  font: var(--t-body);
+  color: var(--c-text-2) !important;
+}
+
+/* ---------- Details: what is left of the info table ---------- */
+
+html.cnys-title-ready body .b-post__infotable {
+  display: block;
+  margin: 0 0 var(--s-7);
+  padding: 0;
+}
+
+html.cnys-title-ready body .b-post__infotable_left {
+  display: none;
+}
+
+html.cnys-title-ready body .b-post__infotable_right,
+html.cnys-title-ready body .b-post__infotable_right_inner {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+
+html.cnys-title-ready body .b-post__info {
+  display: block;
+  width: 100%;
+  margin: 0;
+  font: var(--t-ui);
+}
+
+html.cnys-title-ready body .b-post__info > tbody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-7);
+}
+
+html.cnys-title-ready body .b-post__info > tbody > tr {
+  display: block;
+  border: 0;
+}
+
+html.cnys-title-ready body .b-post__info > tbody > tr.cnys-used {
+  display: none;
+}
+
+html.cnys-title-ready body .b-post__info td {
+  display: block;
+  width: auto;
+  padding: 0;
+  font: var(--t-ui);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text-2) !important;
+  vertical-align: top;
+}
+
+html.cnys-title-ready body .b-post__info td.l,
+html.cnys-title-ready body .b-post__info .l.inline {
+  display: block;
+  width: auto;
+  padding: 0 0 2px;
+  font: var(--t-meta);
+  font-size: 0;
+  color: var(--c-text-3) !important;
+}
+
+html.cnys-title-ready body .b-post__info h2 {
+  display: inline;
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-post__info a,
+html.cnys body.b-theme__template__night .b-post__info .persons-list-holder .person-name-item a {
+  color: var(--c-text-1) !important;
+  border: 0 !important;
+}
+
+html.cnys body .b-post__info a:hover,
+html.cnys body.b-theme__template__night .b-post__info .persons-list-holder .person-name-item a:hover {
+  color: var(--c-accent) !important;
+}
+
+/* ---------- Watch zone ---------- */
+
+html.cnys body .b-translators__block {
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+html.cnys body .b-translators__title {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+
+html.cnys body .b-translators__list,
+html.cnys body .b-simple_seasons__list,
+html.cnys body .b-simple_episodes__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border: 0;
+  cursor: default !important;
+}
+
+html.cnys body .b-translators__list::before,
+html.cnys body .b-simple_seasons__list::before,
+html.cnys body .b-simple_episodes__list::before {
+  flex: none;
+  width: 76px;
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+html.cnys body .b-translators__list::before {
+  content: "Озвучка";
+}
+
+html.cnys body .b-simple_seasons__list::before {
+  content: "Сезон";
+}
+
+html.cnys body .b-simple_episodes__list::before {
+  content: "Серия";
+}
+
+html.cnys body .b-translators__list.is-folded {
+  max-height: 80px;
+  overflow: hidden;
+}
+
+/* Folded list: the chosen voice-over stays in the visible rows. */
+html.cnys body .b-translators__list.is-folded .b-translator__item.active {
+  order: -1;
+}
+
+html.cnys body .b-translators__list::before {
+  order: -2;
+}
+
+html.cnys .cnys-fold {
+  margin: var(--s-2) 0 0 calc(76px + var(--s-2));
+  height: 32px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+html.cnys body .b-translator__item,
+html.cnys body .b-simple_season__item,
+html.cnys body .b-simple_episode__item,
+html.cnys body.b-theme__template__night .b-translator__item,
+html.cnys body.b-theme__template__night .b-simple_season__item,
+html.cnys body.b-theme__template__night .b-simple_episode__item {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  float: none;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body.b-theme__template__night .b-translator__item:hover,
+html.cnys body.b-theme__template__night .b-simple_season__item:hover,
+html.cnys body.b-theme__template__night .b-simple_episode__item:hover {
+  background: var(--c-surface-3) !important;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body.b-theme__template__night .b-translator__item.active,
+html.cnys body.b-theme__template__night .b-simple_season__item.active {
+  background: var(--c-text-1) !important;
+  color: var(--c-bg) !important;
+}
+
+/* The episode being watched is the one accent on the page besides the main button. */
+html.cnys body.b-theme__template__night .b-simple_episode__item.active {
+  background: var(--c-accent) !important;
+  color: var(--c-on-accent) !important;
+  font-weight: 650;
+}
+
+html.cnys body .b-translator__item .advanced {
+  font: var(--t-micro);
+  opacity: 0.75;
+}
+
+html.cnys body .b-simple_episode__item {
+  min-width: 44px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seasons and episodes sit together above the video. Their nodes stay in .b-player; only the order changes. */
+html.cnys body .b-player {
+  --player-w: min(100%, calc((100vh - var(--header-h) - 140px) * 16 / 9));
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--s-7);
+  padding: 0;
+  background: none;
+  text-align: left !important;
+}
+
+html.cnys body .b-player > * {
+  order: 4;
+}
+
+html.cnys body .b-player > #simple-seasons-tabs {
+  order: 1;
+  margin: 0 0 var(--s-3);
+}
+
+html.cnys body .b-player > #simple-episodes-tabs {
+  order: 2;
+  margin: 0 0 var(--s-3);
+}
+
+html.cnys body .b-player > #ownplayer,
+html.cnys body .b-player > #youtubeplayer {
+  order: 3;
+}
+
+/* The player fits the window: the choice rows and the video share one screen. */
+html.cnys body .b-player > #ownplayer {
+  width: var(--player-w) !important;
+  min-width: min(100%, 640px);
+  margin: var(--s-2) 0 0 !important;
+  border-radius: var(--r-l);
+  overflow: hidden;
+  background: #000;
+}
+
+html.cnys body #cdnplayer-container {
+  border-radius: var(--r-l);
+}
+
+/* Region or licence stub of the site: a calm full-width state instead of a 640×360 box in the corner. */
+html.cnys body .b-player > #ownplayer:has(.b-player__restricted),
+html.cnys body #ownplayer:has(.b-player__restricted) #videoplayer {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: auto;
+  background: var(--c-surface-1);
+}
+
+html.cnys body .b-player__restricted {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 280px;
+  padding: var(--s-7) var(--s-5);
+  background: none !important;
+}
+
+html.cnys body .b-player__restricted__block {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  text-align: center;
+  background: none !important;
+}
+
+html.cnys body .b-player__restricted__block_icon {
+  opacity: 0.5;
+  transform: scale(0.7);
+}
+
+html.cnys body .b-player__restricted__block_message {
+  display: block;
+  font: var(--t-body);
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-player__restricted__block_message small,
+html.cnys body .b-restricted__suggest {
+  display: block;
+  margin-top: var(--s-1);
+  font: var(--t-meta);
+  color: var(--c-text-3);
+}
+
+html.cnys body .b-player__restricted__block_message a {
+  color: var(--c-text-2) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Site's rating widget: hidden as before; the HDRezka score is a chip on the first screen. */
+
+/* ---------- Section headings below the player ---------- */
+
+html.cnys body .b-sidetitle,
+html.cnys body .b-post__mtitle {
+  margin: var(--s-7) 0 var(--s-4) !important;
+  padding: 0;
+  font: var(--t-title);
+  letter-spacing: -0.01em;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-post__mtitle h3 {
+  font: inherit;
+  color: inherit !important;
+}
+
+/* ---------- Related: a scrolling row, nothing cut by position ---------- */
+
+html.cnys body .b-sidelist__holder {
+  margin: 0;
+  width: auto;
+}
+
+html.cnys body .b-sidelist,
+html.cnys body .b-sidelist__holder .b-sidelist {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s-4);
+  width: auto !important;
+  margin: 0 calc(-1 * var(--s-2)) !important;
+  padding: var(--s-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--s-2);
+  scrollbar-width: thin;
+}
+
+html.cnys body .b-post .b-sidelist .b-content__inline_item {
+  display: block !important;
+  flex: none;
+  width: 160px;
+  scroll-snap-align: start;
+}
+
+/* ---------- Schedule ---------- */
+
+html.cnys body .b-post__schedule {
+  margin: 0;
+}
+
+html.cnys body .b-post__schedule .b-post__mixedtext {
+  display: none !important;
+}
+
+html.cnys body .b-post__schedule_block {
+  margin: 0 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+  overflow: hidden;
+}
+
+html.cnys body .b-post__schedule_block_title,
+html.cnys body.b-theme__template__night .b-post__schedule_block_title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  background: none !important;
+  cursor: pointer;
+}
+
+html.cnys body .b-post__schedule_block_title .title {
+  font: var(--t-ui);
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-post__schedule_block_title .act {
+  position: static;
+  font: var(--t-meta);
+  color: var(--c-text-3);
+  border: 0;
+}
+
+html.cnys body .b-post__schedule_table {
+  width: 100%;
+  font: var(--t-meta);
+  color: var(--c-text-2) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .b-post__schedule_table td {
+  padding: var(--s-2) var(--s-4);
+  border: 0;
+  border-top: 1px solid var(--c-line);
+  background: none !important;
+  font: var(--t-meta);
+  color: var(--c-text-2);
+  vertical-align: middle;
+}
+
+html.cnys body .b-post__schedule_table .td-2 b {
+  font-weight: 500;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-post__schedule_more,
+html.cnys body.b-theme__template__night .b-post__schedule_more {
+  padding: var(--s-3) var(--s-4);
+  background: none !important;
+  border-top: 1px solid var(--c-line);
+  font: var(--t-meta);
+  text-transform: none;
+}
+
+/* ---------- Reviews ---------- */
+
+html.cnys body #comments-form,
+html.cnys body #hd-comments-list,
+html.cnys body #hd-comments-navigation,
+html.cnys .cnys-reviews-more {
+  max-width: 820px;
+}
+
+html.cnys body #hd-comments-list {
+  margin: var(--s-4) 0 0;
+}
+
+html.cnys body #hd-comments-list.is-folded > .comments-tree-list > .comments-tree-item:nth-child(n + 6) {
+  display: none;
+}
+
+html.cnys .cnys-reviews-more {
+  display: none;
+  margin-top: var(--s-4);
+}
+
+html.cnys #hd-comments-list.is-folded:has(> .comments-tree-list > .comments-tree-item:nth-child(6)) + .cnys-reviews-more {
+  display: inline-flex;
+}
+
+html.cnys body #hd-comments-list .comments-tree-list {
+  margin: 0;
+  padding: 0;
+}
+
+html.cnys body.b-theme__template__night #hd-comments-list > .comments-tree-list > li,
+html.cnys body.b-theme__template__night #hd-comments-list > .comments-tree-list > li .comments-tree-item,
+html.cnys body #hd-comments-list > .comments-tree-list .comments-tree-list {
+  background: none !important;
+  border: 0;
+}
+
+html.cnys body #hd-comments-list .comments-tree-item {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-line);
+}
+
+html.cnys body #hd-comments-list > .comments-tree-list > .comments-tree-item:first-child {
+  border-top: 0;
+}
+
+html.cnys body .b-comment {
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  background: none !important;
+}
+
+html.cnys body .b-comment .ava {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+html.cnys body .b-comment .ava img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+html.cnys body .b-comment .message {
+  flex: 1;
+  min-width: 0;
+}
+
+html.cnys body .b-comment .info {
+  position: static;
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-comment .name {
+  font: var(--t-ui);
+  font-weight: 600;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-comment .date {
+  font: var(--t-meta);
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-comment .share-link {
+  color: var(--c-text-3) !important;
+}
+
+html.cnys body .b-comment .text {
+  margin: var(--s-1) 0 var(--s-2);
+  padding: 0;
+  font: var(--t-body);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text-2) !important;
+  overflow-wrap: anywhere;
+}
+
+html.cnys body .b-comment .actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  font: var(--t-meta);
+}
+
+html.cnys body .b-comment .actions .edit:empty,
+html.cnys body .b-comment .actions .edit li:empty {
+  display: none;
+}
+
+html.cnys body .b-comment__quoteuser,
+html.cnys body .b-comment__like_it,
+html.cnys body .b-comment__like_it i,
+html.cnys body .b-comment__likes_count,
+html.cnys body .b-comment__likes_count i {
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background-image: none !important;
+  font: var(--t-meta);
+  font-style: normal;
+  color: var(--c-text-3) !important;
+  cursor: pointer;
+}
+
+html.cnys body .b-comment__quoteuser:hover,
+html.cnys body .b-comment__like_it:hover i {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-comment__likes_count {
+  margin-left: calc(-1 * var(--s-3));
+  cursor: default;
+}
+
+html.cnys body #hd-comments-list .comments-tree-list .comments-tree-list {
+  margin-left: var(--s-7);
+  padding: 0;
+  border: 0;
+}
+
+/* Review form */
+html.cnys body .b-addcomment {
+  width: 100%;
+}
+
+html.cnys body .b-addcomment textarea,
+html.cnys body .b-addcomment .b-field {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s-3) var(--s-4);
+  border: 0 !important;
+  border-radius: var(--r-m);
+  background: var(--c-surface-2) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-body);
+  font-size: 15px;
+  box-shadow: none !important;
+  resize: vertical;
+}
+
+/* The site's favourite button carries .btn; keep it level with the other actions. */
+html.cnys body .cnys-title__fav .add-favorite {
+  display: inline-flex;
+  height: 44px;
+  padding: 0 18px;
+  background: rgb(255 255 255 / 0.06) !important;
+  color: var(--c-text-1) !important;
+  font: var(--t-ui);
+  font-size: 15px;
+  line-height: 44px;
+}
+
+/* Thumb icon of «Поддерживаю»: the site draws it as an absolute ::before. */
+html.cnys body .b-comment__like_it {
+  position: relative;
+  padding-left: 24px;
+}
+
+html.cnys body .b-comment__like_it::before {
+  left: 0;
+  top: 50%;
+  margin: -9px 0 0;
+  opacity: 0.7;
+}

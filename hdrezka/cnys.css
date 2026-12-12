@@ -1,98 +1,139 @@
-.connectCnys {
-  position: fixed;
-  right: 30px;
-  bottom: 30px;
-  width: 105px;
+/* Room bar under the player (markup comes from cnys.js) and the shortcuts line. */
+
+html.cnys .cnys-room {
+  order: 3;
+  width: var(--player-w, 100%);
+  min-width: min(100%, 640px);
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+  margin: var(--s-3) 0 0;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-l);
+  background: var(--c-surface-1);
+  text-align: left;
+}
+
+html.cnys .cnys-room__icon {
+  position: relative;
+  flex: none;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 10px 15px;
-  background-color: var(--transparent-bg);
-  backdrop-filter: blur(5px);
-  box-shadow: inset 0 0 0 2px var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  cursor: pointer;
-  user-select: none;
-  will-change: transform;
-  transition: all .25s ease-out;
-  z-index: 10;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
 }
 
-.connectCnys:hover {
-  background-color: var(--btn);
-}
-
-.connectCnys:hover .blur-blob {
-  transform: rotate(60deg);
-}
-
-.connectCnys:active {
-  background-color: var(--btn-hover);
-}
-
-.flex-center {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-
-.flex-center svg {
-  fill: var(--text-color-light);
-  filter: drop-shadow(rgba(255, 255, 255, 0.5) 2px -2px 5px) drop-shadow(rgb(255, 255, 255) -6px 3px 15px)
-  
-}
-
-.connectCnys-user-count {
-  color: var(--text-color-light);
-  font-size: 16px;
-  font-weight: 500;
-  text-shadow: 0px 0px 5px rgba(255, 255, 255, 0.25), 0px -5px 15px #fff;
-}
-
-.connectCnys-indicator {
-  display: inline-flex;
-  width: 6px;
-  height: 6px;
-  border-radius: 100%;
-  background-color: var(--indicator-color);
-  box-shadow: 0px 0px 10px var(--indicator-color), 0px 0px 5px var(--indicator-color);
-}
-
-.connectCnys[data-connect="disconnected"] .connectCnys-indicator {
-  --indicator-color: #FF0000;
-}
-
-.connectCnys[data-connect="connected"] .connectCnys-indicator {
-  --indicator-color: #00ff34;
-}
-
-
-.connectCnys-status {
-  font-size: 10px;
-  color: var(--text-color-light);
-}
-
-.blur-wrap {
+/* State mark: grey while off, accent while the room is live, red without the server. */
+html.cnys .cnys-room__dot {
   position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--c-surface-1);
+  border-radius: 50%;
+  background: var(--c-text-3);
+}
+
+html.cnys .cnys-room[data-state="invite"] .cnys-room__dot,
+html.cnys .cnys-room[data-state="waiting"] .cnys-room__dot,
+html.cnys .cnys-room[data-state="live"] .cnys-room__dot {
+  background: var(--c-accent);
+}
+
+html.cnys .cnys-room[data-state="live"] .cnys-room__icon {
+  color: var(--c-accent);
+}
+
+html.cnys .cnys-room[data-state="offline"] .cnys-room__dot {
+  background: var(--c-rate-low);
+}
+
+html.cnys .cnys-room__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+html.cnys .cnys-room__title {
+  font: var(--t-ui);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-room__hint {
+  font: var(--t-meta);
+  color: var(--c-text-2);
+}
+
+html.cnys .cnys-room__actions {
+  flex: none;
+  display: flex;
+  gap: var(--s-2);
+}
+
+html.cnys .cnys-keys {
+  order: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-5);
+  margin: var(--s-3) 0 0;
+  padding: 0 var(--s-4);
+  font: var(--t-meta);
+  color: var(--c-text-3);
+  text-align: left;
+}
+
+html.cnys .cnys-keys kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--r-s);
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font: var(--t-micro);
+  text-align: center;
+}
+
+/* Over the video in full screen: what the other viewer just did. */
+.cnys-room-toast {
+  position: absolute;
+  top: 24px;
   left: 50%;
-  opacity: 0.6;
-  filter: blur(15px);
-  z-index: -1;
-  animation: spinner 20000ms linear infinite;
+  z-index: 2147483647;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgb(13 14 16 / 0.86);
+  color: #ecedee;
+  font: 500 15px/20px "Onest", system-ui, sans-serif;
+  pointer-events: none;
+  animation: cnys-toast 2.2s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.b-theme__template__night .blur-wrap {
-  opacity: 0.5;
+@keyframes cnys-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  12%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
 }
 
-.blur-blob {
-  width: 100px;
-  height: 100px;
-  background: conic-gradient(from 180deg at 50% 50%, #FA8BFF 0deg, #2BFF88 46.87deg, #2BD2FF 195deg, #FA8BFF 360deg);
-  clip-path: url(#blob);
-  transition: transform 1s ease-out;
+html.cnys .cnys-room [hidden] {
+  display: none;
 }
