@@ -28,19 +28,9 @@ if (!STANDALONE.test(location.pathname)) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loaded, { once: true })
   else loaded()
 
-  // The two font files every page needs start loading now, so the first paint already has them and the
-  // text does not reflow from the fallback font.
-  for (const subset of ['cyrillic', 'latin']) {
-    document.documentElement.append(
-      h('link', {
-        rel: 'preload',
-        as: 'font',
-        type: 'font/woff2',
-        crossorigin: '',
-        href: chrome.runtime.getURL(`hdrezka/fonts/onest-${subset}.woff2`),
-      }),
-    )
-  }
+  // The fonts are not preloaded from here: a <link rel=preload> put in by a content script is fetched for
+  // the extension's world, while the @font-face of tokens.css asks for the page's, so Chrome threw the
+  // preload away ("cross-world extension resource mismatch") and the file came down twice.
 
   if (document.body) {
     keepNight(document.body)
