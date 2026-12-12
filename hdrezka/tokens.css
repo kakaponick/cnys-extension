@@ -131,7 +131,8 @@
 
   /* Layers */
   --z-header: 100;
-  --z-room: 200;
+  /* The room button: over the page, under the header and the search window it opens. */
+  --z-room: 90;
   --z-overlay: 300;
 }
 

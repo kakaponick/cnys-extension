@@ -1,10 +1,10 @@
-// Checks the room bar and the sync between two viewers without the site's player.
+// Checks the room button and the sync between two viewers without the site's player.
 // The player is refused in some regions («видео не доступно в вашем регионе»); then content.js never loads
 // hdrezka/cnys.js and the room cannot be tried by hand. This script puts a stand-in player on the page:
 // an #oframecdnplayer node, window.CDNPlayer with the api() calls cnys.js uses, and PlayerjsEvents.
 //
 // Usage: npm run browser (in another terminal), then npm run room-check -- <title page url>
-// Prints the state of the bar for both viewers and exits with 1 when the sync did not happen.
+// Prints the state of the button for both viewers and exits with 1 when the sync did not happen.
 import { chromium } from 'playwright'
 
 const url = process.argv[2]
@@ -49,8 +49,9 @@ async function viewer(address, startTime) {
 const bar = page =>
   page.evaluate(() => ({
     state: document.querySelector('.cnys-room')?.dataset.state,
-    title: document.querySelector('.cnys-room__title')?.textContent,
-    hint: document.querySelector('.cnys-room__hint')?.textContent,
+    status: document.querySelector('.cnys-room__status')?.textContent,
+    count: document.querySelector('.cnys-room__count')?.textContent,
+    note: document.querySelector('.cnys-room__note')?.textContent,
     time: window.__standIn?.time,
   }))
 const waitState = (page, states) =>
@@ -67,7 +68,7 @@ const first = await viewer(url, 754)
 await waitState(first, ['off', 'invite'])
 console.log('первый зритель, один на странице:', await bar(first))
 
-await first.click('.cnys-room__toggle')
+await first.click('.cnys-room__tile')
 await waitState(first, ['waiting', 'live'])
 console.log('первый открыл комнату:', await bar(first))
 

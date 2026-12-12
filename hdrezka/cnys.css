@@ -1,83 +1,327 @@
-/* Room bar under the player (markup comes from cnys.js) and the shortcuts line. */
+/* The room button (markup comes from cnys.js) and the shortcuts line under the player.
+
+   The button is a glass tile in the lower right corner of the window, with an aurora turning slowly
+   behind it — the look of the button of 0.2.7 in the colours, type and shapes of the current skin.
+   It says three things: how many viewers are on this page, the state of the room (a light and one word),
+   and, through the aurora, how alive the room is: pale while you are alone, full when someone watches
+   with you, colourless without the server. The sentences that explain it live in its tooltip. */
 
 html.cnys .cnys-room {
-  order: 3;
-  width: var(--player-w, 100%);
-  min-width: min(100%, 640px);
+  position: fixed;
+  right: var(--s-5);
+  bottom: var(--s-5);
+  z-index: var(--z-room);
   display: flex;
-  align-items: center;
-  gap: var(--s-4);
-  margin: var(--s-3) 0 0 var(--player-x, 0px);
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-l);
-  background: var(--c-surface-1);
-  text-align: left;
+  /* In the markup the tile comes first, so Tab goes tile → link; on the screen it is at the bottom. */
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  /* Only the parts take the pointer: the box around them does not cover the page. */
+  pointer-events: none;
 }
 
-html.cnys .cnys-room__icon {
+html.cnys .cnys-room [hidden] {
+  display: none;
+}
+
+/* ---------- Tile ---------- */
+
+html.cnys .cnys-room__tile {
+  --light: var(--c-text-3);
   position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-full);
-  background: var(--c-surface-2);
-  color: var(--c-text-2);
-}
-
-/* State mark: grey while off, accent while the room is live, red without the server. */
-html.cnys .cnys-room__dot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--c-surface-1);
-  border-radius: var(--r-full);
-  background: var(--c-text-3);
-}
-
-html.cnys .cnys-room[data-state="invite"] .cnys-room__dot,
-html.cnys .cnys-room[data-state="waiting"] .cnys-room__dot,
-html.cnys .cnys-room[data-state="live"] .cnys-room__dot {
-  background: var(--c-accent);
-}
-
-html.cnys .cnys-room[data-state="live"] .cnys-room__icon {
-  color: var(--c-accent);
-}
-
-html.cnys .cnys-room[data-state="offline"] .cnys-room__dot {
-  background: var(--c-rate-low);
-}
-
-html.cnys .cnys-room__text {
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  /* One width for every state: the longest word fits, the tile does not jump when the state changes. */
+  width: 148px;
+  margin: 0;
+  padding: 10px var(--s-4);
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: inset 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  color: var(--c-text-1);
+  font: var(--t-micro);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  appearance: none;
+  transition: background-color var(--slow) var(--ease), scale var(--fast) var(--ease);
 }
 
-html.cnys .cnys-room__title {
-  font: var(--t-ui);
-  font-size: 15px;
-  font-weight: 600;
+html.cnys .cnys-room__tile:hover {
+  background: color-mix(in srgb, var(--c-surface-3) 80%, transparent);
+}
+
+html.cnys .cnys-room__tile:active {
+  scale: 0.97;
+}
+
+html.cnys .cnys-room__tile:focus-visible,
+html.cnys .cnys-room__copy:focus-visible {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: 2px;
+}
+
+html.cnys .cnys-room__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The icon and the number glow, as on the old button. */
+html.cnys .cnys-room__row svg {
+  flex: none;
+  filter: drop-shadow(2px -2px 5px rgb(255 255 255 / 0.35)) drop-shadow(-6px 3px 15px rgb(255 255 255 / 0.7));
+}
+
+html.cnys .cnys-room__count {
+  font: 600 16px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 5px rgb(255 255 255 / 0.25), 0 -5px 15px rgb(255 255 255 / 0.9);
+}
+
+html.cnys .cnys-room__count:empty {
+  display: none;
+}
+
+/* A viewer came or left: the number answers once. */
+html.cnys .cnys-room__count.is-changed {
+  animation: cnys-room-count 320ms var(--ease);
+}
+
+html.cnys .cnys-room__status {
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+/* State light: grey while the room is off, accent while it is open, red without the server. */
+html.cnys .cnys-room__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--light);
+}
+
+html.cnys .cnys-room[data-state="invite"] .cnys-room__tile,
+html.cnys .cnys-room[data-state="waiting"] .cnys-room__tile,
+html.cnys .cnys-room[data-state="live"] .cnys-room__tile {
+  --light: var(--c-accent);
+}
+
+html.cnys .cnys-room[data-state="offline"] .cnys-room__tile {
+  --light: var(--c-rate-low);
+}
+
+html.cnys .cnys-room:not([data-state="off"], [data-state="connecting"]) .cnys-room__dot {
+  box-shadow: 0 0 10px var(--light), 0 0 5px var(--light);
+}
+
+/* The light breathes while the server is being reached and while someone waits for you in the room. */
+html.cnys .cnys-room[data-state="connecting"] .cnys-room__dot,
+html.cnys .cnys-room[data-state="invite"] .cnys-room__dot {
+  animation: cnys-room-breathe 1.4s ease-in-out infinite alternate;
+}
+
+html.cnys .cnys-room[data-state="live"] .cnys-room__status,
+html.cnys .cnys-room[data-state="invite"] .cnys-room__status {
   color: var(--c-text-1);
 }
 
-html.cnys .cnys-room__hint {
-  font: var(--t-meta);
-  color: var(--c-text-2);
+/* ---------- Aurora ----------
+   A blot of three colours, blurred, turning once in twenty seconds; under the pointer it turns a sixth
+   of a circle further. Its strength is the life of the room. */
+html.cnys .cnys-room__aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 100px;
+  height: 100px;
+  margin-top: -50px;
+  opacity: 0.4;
+  filter: blur(15px);
+  pointer-events: none;
+  animation: cnys-room-aura 20s linear infinite;
+  transition: opacity 600ms var(--ease), scale 600ms var(--ease), filter 600ms var(--ease);
 }
 
-html.cnys .cnys-room__actions {
-  flex: none;
-  display: flex;
-  gap: var(--s-2);
+html.cnys .cnys-room__blob {
+  display: block;
+  width: 100px;
+  height: 100px;
+  background: conic-gradient(from 180deg at 50% 50%, #fa8bff 0deg, var(--c-accent) 47deg, #2bd2ff 195deg, #fa8bff 360deg);
+  clip-path: url(#cnys-blob);
+  transition: transform 1s ease-out;
 }
+
+html.cnys .cnys-room__tile:hover .cnys-room__blob {
+  transform: rotate(60deg);
+}
+
+html.cnys .cnys-room[data-state="invite"] .cnys-room__aura,
+html.cnys .cnys-room[data-state="waiting"] .cnys-room__aura {
+  opacity: 0.6;
+}
+
+html.cnys .cnys-room[data-state="live"] .cnys-room__aura {
+  opacity: 0.9;
+  scale: 1.3;
+}
+
+html.cnys .cnys-room[data-state="offline"] .cnys-room__aura {
+  opacity: 0.25;
+  filter: blur(15px) grayscale(1);
+}
+
+/* Someone is here with you: one ring of light leaves the tile. */
+html.cnys .cnys-room__tile.is-joined {
+  animation: cnys-room-joined 700ms var(--ease);
+}
+
+/* ---------- Link ----------
+   The invitation. It is shown while the room waits for the second viewer — the next thing to do — and
+   otherwise comes out when the tile is pointed at or focused. Not offered without the server. */
+html.cnys .cnys-room__copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0 0 var(--s-2);
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: inset 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  color: var(--c-text-2);
+  font: var(--t-micro);
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  opacity: 0;
+  translate: 0 4px;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--fast) var(--ease),
+    translate var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    visibility 0s linear var(--fast);
+}
+
+/* The gap between the link and the tile belongs to the link, so the pointer can cross it. */
+html.cnys .cnys-room__copy::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--s-2);
+}
+
+html.cnys .cnys-room[data-state="waiting"] .cnys-room__copy,
+html.cnys .cnys-room:is([data-state="off"], [data-state="invite"], [data-state="live"]):has(.cnys-room__tile:hover, .cnys-room__tile:focus-visible, .cnys-room__copy:hover, .cnys-room__copy:focus-visible) .cnys-room__copy {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+html.cnys .cnys-room__copy:hover,
+html.cnys .cnys-room__copy.is-done {
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-room__copy.is-done svg {
+  color: var(--c-accent);
+}
+
+/* ---------- Note: what the other viewer just did ---------- */
+
+html.cnys .cnys-room__note {
+  max-width: 280px;
+  margin: 0 0 var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-m);
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: inset 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  color: var(--c-text-1);
+  font: var(--t-meta);
+  text-align: right;
+}
+
+html.cnys .cnys-room__note.is-shown {
+  animation: cnys-room-note 2.6s var(--ease) both;
+}
+
+@keyframes cnys-room-aura {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes cnys-room-breathe {
+  from {
+    opacity: 0.35;
+  }
+}
+
+@keyframes cnys-room-count {
+  from {
+    scale: 1.4;
+  }
+}
+
+@keyframes cnys-room-joined {
+  from {
+    box-shadow: inset 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7), 0 0 0 0 rgb(198 242 78 / 0.6);
+  }
+  to {
+    box-shadow: inset 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7), 0 0 0 16px rgb(198 242 78 / 0);
+  }
+}
+
+@keyframes cnys-room-note {
+  0% {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  8%,
+  86% {
+    opacity: 1;
+    translate: 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys .cnys-room__aura,
+  html.cnys .cnys-room__dot,
+  html.cnys .cnys-room__count.is-changed,
+  html.cnys .cnys-room__tile.is-joined,
+  html.cnys .cnys-room__note.is-shown {
+    animation: none !important;
+  }
+
+  html.cnys .cnys-room__blob {
+    transition: none;
+  }
+}
+
+/* ---------- Shortcuts under the player ---------- */
 
 html.cnys .cnys-keys {
   order: 3;
@@ -132,8 +376,4 @@ html.cnys .cnys-keys kbd {
     opacity: 0;
     transform: translate(-50%, 0);
   }
-}
-
-html.cnys .cnys-room [hidden] {
-  display: none;
 }

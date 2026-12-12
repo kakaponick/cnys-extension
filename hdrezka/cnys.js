@@ -1,6 +1,6 @@
 // Runs in the page's own world (injected by content.js): it needs the site's player object.
 // Room = the page path. Everyone with the extension on this page is in the room;
-// «Смотреть вместе» turns on the exchange of play, pause and seek for this viewer.
+// the room button turns on the exchange of play, pause and seek for this viewer.
 const socketUrl = 'https://cnys.fly.dev/'
 const logging = true
 
@@ -15,39 +15,51 @@ let roomOthers = 0
 let lastEvent = ''
 let connectFailed = false
 
-// ---------- Room bar ----------
+// ---------- Room button ----------
+// A glass tile in the lower right corner of the window, with a slowly turning aurora behind it: the
+// number of viewers on this page, a state light and one word for the state. A press opens the room,
+// joins it or leaves it. Everything longer than a word lives in the tooltip.
 
-const icon = body =>
-  `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+const icon = (body, size = 20) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 const togetherIcon = icon('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>')
-const linkIcon = icon('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>')
+const linkIcon = icon('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>', 16)
+
+// The outline of the aurora: a five-armed blot, 100 × 100.
+const blobClip = `
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="cnys-blob">
+      <path d="M51.9952 0.624025C64.7244 0.624024 68.6052 42.0559 82.6784 23.3454C96.7517 4.6349 103.788 35.5881 99.2562 47.3688C94.7242 59.1494 77.5501 49.6787 82.6784 63.7693C87.8068 77.8599 89.7151 110.892 72.2159 97.4873C54.7166 84.0826 56.0906 72.3824 44.2793 91.5217C32.468 110.661 20.303 88.4857 26.5386 70.8406C32.7741 53.1956 0.738132 76.981 0.6243 56.6085C0.541804 41.8443 18.6333 41.5939 14.0396 29.1429C9.44599 16.6918 13.0278 -8.76274 29.7451 17.3105C46.4624 43.3837 39.2661 0.624026 51.9952 0.624025Z" />
+    </clipPath>
+  </defs>
+</svg>
+`
 
 const roomBar = document.createElement('div')
 roomBar.className = 'cnys-room'
-roomBar.dataset.state = 'offline'
+roomBar.dataset.state = 'connecting'
+// The tile comes first for the keyboard; cnys.css stacks the three from the bottom up.
 roomBar.innerHTML = `
-  <span class="cnys-room__icon">${togetherIcon}<i class="cnys-room__dot"></i></span>
-  <div class="cnys-room__text">
-    <b class="cnys-room__title"></b>
-    <span class="cnys-room__hint" aria-live="polite"></span>
-  </div>
-  <div class="cnys-room__actions">
-    <button class="cnys-btn cnys-btn--small cnys-btn--ghost cnys-room__copy" type="button">${linkIcon}<span>Скопировать ссылку</span></button>
-    <button class="cnys-btn cnys-btn--small cnys-room__toggle" type="button"></button>
-  </div>
+  <button class="cnys-room__tile" type="button">
+    ${blobClip}
+    <span class="cnys-room__row">${togetherIcon}<b class="cnys-room__count"></b></span>
+    <span class="cnys-room__row"><i class="cnys-room__dot"></i><span class="cnys-room__status"></span></span>
+    <span class="cnys-room__aura" aria-hidden="true"><i class="cnys-room__blob"></i></span>
+  </button>
+  <button class="cnys-room__copy" type="button" title="Скопировать ссылку-приглашение">${linkIcon}<span>Ссылка</span></button>
+  <p class="cnys-room__note" aria-live="polite" hidden></p>
 `
+document.body.append(roomBar)
 
-// The video holder is #cdnplayer-container; #ownplayer exists only around the site's region stub.
-const videoHolder = document.querySelector('.b-player > #cdnplayer-container, .b-player > #ownplayer')
-if (videoHolder) videoHolder.after(roomBar)
-else (playerEl || document.body).append(roomBar)
-
-const roomTitle = roomBar.querySelector('.cnys-room__title')
-const roomHint = roomBar.querySelector('.cnys-room__hint')
-const roomToggle = roomBar.querySelector('.cnys-room__toggle')
+const roomNote = roomBar.querySelector('.cnys-room__note')
+const roomCount = roomBar.querySelector('.cnys-room__count')
+const roomStatus = roomBar.querySelector('.cnys-room__status')
+const roomToggle = roomBar.querySelector('.cnys-room__tile')
 const roomCopy = roomBar.querySelector('.cnys-room__copy')
 
 // Shortcuts the extension adds; nobody finds them without a line of text.
+// The video holder is #cdnplayer-container; #ownplayer exists only around the site's region stub.
 const keysHint = document.createElement('p')
 keysHint.className = 'cnys-keys'
 keysHint.innerHTML =
@@ -55,7 +67,9 @@ keysHint.innerHTML =
   (document.querySelector('.b-simple_episode__item')
     ? '<span><kbd>Ctrl</kbd> + <kbd>→</kbd> и <kbd>Ctrl</kbd> + <kbd>←</kbd> — следующая и предыдущая серия</span>'
     : '')
-roomBar.after(keysHint)
+const videoHolder = document.querySelector('.b-player > #cdnplayer-container, .b-player > #ownplayer')
+if (videoHolder) videoHolder.after(keysHint)
+else (playerEl || document.body).append(keysHint)
 
 const plural = (n, one, few, many) => {
   const mod10 = n % 10
@@ -73,50 +87,67 @@ const clock = seconds => {
   return hrs ? `${hrs}:${pad(min)}:${pad(total % 60)}` : `${min}:${pad(total % 60)}`
 }
 
+// One-shot motion: the class is taken off and put back, so the animation starts again.
+function replay(node, name) {
+  node.classList.remove(name)
+  void node.offsetWidth
+  node.classList.add(name)
+}
+
 function renderRoom() {
   const others = roomOthers
-  let state, title, hint, action
+  // status: the word on the tile. tip: the sentence behind it, in the tooltip and for a screen reader.
+  let state, status, tip
 
   if (!socket.connected && !connectFailed) {
     state = 'connecting'
-    title = 'Подключаемся к комнате'
-    hint = 'Сервер отвечает не сразу, это занимает до полминуты.'
-    action = ''
+    status = 'Подключение'
+    tip = 'Подключаемся к комнате: сервер отвечает не сразу, до полминуты'
   } else if (!socket.connected) {
     state = 'offline'
-    title = 'Нет связи с сервером комнаты'
-    hint = 'Совместный просмотр недоступен. Подключаемся снова.'
-    action = 'Повторить'
+    status = 'Нет связи'
+    tip = 'Нет связи с сервером комнаты. Нажмите, чтобы подключиться снова'
   } else if (!isCnysConnected) {
     state = others ? 'invite' : 'off'
-    title = others
-      ? `Здесь ещё ${others} ${plural(others, 'зритель', 'зрителя', 'зрителей')}`
-      : 'Смотреть вместе'
-    hint = others
-      ? 'Присоединяйтесь: пауза, запуск и перемотка станут общими.'
-      : 'Отправьте ссылку тому, у кого установлен CNYS: пауза, запуск и перемотка станут общими.'
-    action = others ? 'Присоединиться' : 'Открыть комнату'
+    status = others ? 'Присоединиться' : 'Смотреть вместе'
+    tip = others
+      ? `Здесь ещё ${others} ${plural(others, 'зритель', 'зрителя', 'зрителей')}. Нажмите: пауза, запуск и перемотка станут общими`
+      : 'Смотреть вместе: откройте комнату и отправьте ссылку тому, у кого установлен CNYS. Пауза, запуск и перемотка станут общими'
   } else {
     state = others ? 'live' : 'waiting'
-    title = others ? `Смотрите вместе: ${others + 1}` : 'Комната открыта'
-    hint = others ? lastEvent || 'Пауза, запуск и перемотка общие.' : 'Ждём второго зрителя. Отправьте ему ссылку.'
-    action = 'Выйти'
+    status = others ? 'Вместе' : 'Ждём второго'
+    tip = others
+      ? 'Пауза, запуск и перемотка общие. Нажмите, чтобы выйти из комнаты'
+      : 'Комната открыта, ждём второго зрителя: отправьте ему ссылку. Нажмите, чтобы закрыть комнату'
   }
 
+  const count = socket.connected ? String(others + 1) : ''
+  const was = roomBar.dataset.state
   roomBar.dataset.state = state
-  roomTitle.textContent = title
-  roomHint.textContent = hint
-  roomToggle.textContent = action
-  roomToggle.classList.toggle('cnys-btn--primary', state === 'invite' || state === 'off')
-  roomToggle.classList.toggle('cnys-btn--ghost', state !== 'invite' && state !== 'off')
-  roomToggle.hidden = !action
-  roomCopy.hidden = state === 'offline' || state === 'connecting'
+  roomStatus.textContent = status
+  roomToggle.title = tip
+  roomToggle.setAttribute('aria-label', tip)
+  roomToggle.setAttribute('aria-pressed', String(isCnysConnected))
+  // A viewer came or left: the number answers. Someone is here with you: the tile answers once.
+  if (roomCount.textContent !== count) {
+    const first = !roomCount.textContent || !count
+    roomCount.textContent = count
+    if (!first) replay(roomCount, 'is-changed')
+  }
+  if (state === 'live' && was !== 'live') replay(roomToggle, 'is-joined')
 }
 
-// What the other viewer just did: in the bar, and over the video while it is full screen.
+// What the other viewer just did: a line above the tile, and over the video while it is full screen.
+let noteTimer = 0
 function announce(message) {
   lastEvent = message
   renderRoom()
+
+  roomNote.textContent = message
+  roomNote.hidden = false
+  replay(roomNote, 'is-shown')
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => (roomNote.hidden = true), 2600)
 
   const host = document.fullscreenElement
   if (!host) return
@@ -173,11 +204,15 @@ roomCopy.addEventListener('click', async () => {
   const url = `${location.origin}${location.pathname}#cnys`
   try {
     await navigator.clipboard.writeText(url)
-    label.textContent = 'Ссылка скопирована'
+    label.textContent = 'Скопировано'
+    roomCopy.classList.add('is-done')
   } catch {
-    label.textContent = 'Не удалось скопировать'
+    label.textContent = 'Не вышло'
   }
-  setTimeout(() => (label.textContent = 'Скопировать ссылку'), 2000)
+  setTimeout(() => {
+    label.textContent = 'Ссылка'
+    roomCopy.classList.remove('is-done')
+  }, 2000)
 })
 
 // Buttons on the first screen of the page (title.js, the extension's own world) talk through messages.
