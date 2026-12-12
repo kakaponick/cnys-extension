@@ -1098,13 +1098,35 @@ html.cnys body .b-comment .ava img {
   object-fit: cover;
 }
 
+/* No photo: the site's «HD REZKA» stub gives way to the first letter of the name (title.js sets it). */
+html.cnys body .b-comment .ava.cnys-ava--none img {
+  display: none;
+}
+
+html.cnys body .b-comment .ava.cnys-ava--none::before {
+  content: attr(data-letter);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
+  background: var(--c-tint-2);
+  color: var(--c-text-2);
+  font: 600 16px/1 var(--font);
+}
+
 html.cnys body .b-comment .message {
   flex: 1;
   min-width: 0;
 }
 
+/* Name · date on one line; the link to the review and the report wait for the pointer or the focus. */
 html.cnys body .b-comment .info {
   position: static;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
   font: var(--t-meta);
   color: var(--c-text-3) !important;
 }
@@ -1122,6 +1144,57 @@ html.cnys body .b-comment .date {
 
 html.cnys body .b-comment .share-link {
   color: var(--c-text-3) !important;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+html.cnys body .b-comment .share-link:hover {
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-comment__report {
+  order: 9;
+  align-self: center;
+  float: none;
+  width: 28px;
+  height: 28px;
+  margin: -6px -6px -6px auto;
+  border-radius: var(--r-s);
+  background: none !important;
+  color: var(--c-text-3);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .b-comment__report::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 20.5v-16'/%3E%3Cpath d='M5.5 4.5h11l-2.25 4.25 2.25 4.25h-11'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 20.5v-16'/%3E%3Cpath d='M5.5 4.5h11l-2.25 4.25 2.25 4.25h-11'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+html.cnys body .b-comment__report:hover {
+  background: var(--c-tint-1) !important;
+  color: var(--c-text-1);
+}
+
+html.cnys body .b-comment:hover .share-link,
+html.cnys body .b-comment:focus-within .share-link,
+html.cnys body .b-comment:hover .b-comment__report,
+html.cnys body .b-comment:focus-within .b-comment__report {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  html.cnys body .b-comment .share-link,
+  html.cnys body .b-comment__report {
+    opacity: 1;
+  }
 }
 
 html.cnys body .b-comment .text {
@@ -1139,10 +1212,66 @@ html.cnys body #hd-comments-list .b-comment .text {
   max-width: 72ch;
 }
 
+/* Spoilers: the site's «спойлер» with a plus gif and a red «!» becomes a quiet chip with an eye; opened,
+   the hidden words keep a faint ground so the reader sees where the spoiler was. */
+html.cnys body .b-comment .title_spoiler {
+  display: inline;
+}
+
+html.cnys body .b-comment .title_spoiler img,
+html.cnys body .b-comment .title_spoiler .attention {
+  display: none !important;
+}
+
+html.cnys body .b-comment .title_spoiler a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--r-s) !important;
+  background: var(--c-tint-2) !important;
+  color: var(--c-text-2) !important;
+  font: var(--t-micro);
+  text-decoration: none;
+  text-transform: capitalize;
+  vertical-align: 1px;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .b-comment .title_spoiler a::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z'/%3E%3Ccircle cx='12' cy='12' r='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z'/%3E%3Ccircle cx='12' cy='12' r='2.75'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+html.cnys body .b-comment .title_spoiler a:hover {
+  background: var(--c-tint-3) !important;
+  color: var(--c-text-1) !important;
+}
+
+html.cnys body .b-comment .text_spoiler {
+  padding: 1px 4px;
+  background: var(--c-tint-1) !important;
+  color: var(--c-text-1);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+html.cnys body .b-comment__removed {
+  color: var(--c-text-3);
+  font: var(--t-meta);
+}
+
+/* Actions: «Поддерживаю» is a thumb with its count, «Ответить» a word; both are buttons with room to hit. */
 html.cnys body .b-comment .actions {
   display: flex;
   align-items: center;
-  gap: var(--s-4);
+  gap: var(--s-1);
+  margin-left: -8px;
   font: var(--t-meta);
 }
 
@@ -1154,7 +1283,6 @@ html.cnys body .b-comment .actions .edit li:empty {
 
 html.cnys body .b-comment__quoteuser,
 html.cnys body .b-comment__like_it,
-html.cnys body .b-comment__like_it i,
 html.cnys body .b-comment__likes_count,
 html.cnys body .b-comment__likes_count i {
   margin: 0;
@@ -1164,17 +1292,97 @@ html.cnys body .b-comment__likes_count i {
   font: var(--t-meta);
   font-style: normal;
   color: var(--c-text-3) !important;
-  cursor: pointer;
 }
 
-html.cnys body .b-comment__quoteuser:hover,
-html.cnys body .b-comment__like_it:hover i {
-  color: var(--c-text-1) !important;
+html.cnys body .b-comment__quoteuser,
+html.cnys body .b-comment__like_it {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .b-comment__like_it {
+  order: -2;
+  position: relative;
 }
 
 html.cnys body .b-comment__likes_count {
-  margin-left: calc(-1 * var(--s-3));
+  order: -1;
+  align-items: center;
+  height: 28px;
+  margin-left: -6px;
+  margin-right: var(--s-2);
+  font-size: 0;
   cursor: default;
+}
+
+/* Shown (the site writes display: inline once there are likes), the count sits on the line of the thumb. */
+html.cnys body .b-comment__likes_count[style*="inline"] {
+  display: inline-flex !important;
+}
+
+/* The count without the site's brackets: «(1)» reads as «1». */
+html.cnys body .b-comment__likes_count i {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys body .b-comment__quoteuser:hover,
+html.cnys body .b-comment__like_it:hover {
+  background: var(--c-tint-1) !important;
+  color: var(--c-text-1) !important;
+}
+
+/* The word «Поддерживаю!» stays for screen readers (title.js also names the button). */
+html.cnys body .b-comment__like_it i {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html.cnys body .b-comment__like_it::before {
+  content: "";
+  position: static;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: currentColor !important;
+  opacity: 1;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 10.5v9.5h-3a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1z'/%3E%3Cpath d='M7.5 10.5l3.75-7a2.4 2.4 0 0 1 2.4 2.4v3.6h5.1a2 2 0 0 1 2 2.35l-1.15 6.5a2 2 0 0 1-2 1.65H7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 10.5v9.5h-3a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1z'/%3E%3Cpath d='M7.5 10.5l3.75-7a2.4 2.4 0 0 1 2.4 2.4v3.6h5.1a2 2 0 0 1 2 2.35l-1.15 6.5a2 2 0 0 1-2 1.65H7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Own reviews: the site's «Изменить» and «Удалить» sit after the other actions, in the same voice. */
+html.cnys body .b-comment .actions .edit {
+  order: 2;
+  display: flex;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html.cnys body .b-comment .actions .edit a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  color: var(--c-text-3) !important;
+  font: var(--t-meta);
+  text-decoration: none;
+}
+
+html.cnys body .b-comment .actions .edit a:hover {
+  background: var(--c-tint-1);
+  color: var(--c-text-1) !important;
 }
 
 /* Replies: a hairline under the middle of the avatar above them. */
@@ -1220,56 +1428,152 @@ html.cnys body .b-addcomment textarea.expanded {
   min-height: 120px;
 }
 
+/* The form reads top to bottom: the field, then its tools, then the button. The site puts the tools
+   (and the rules line) over the field, inside a table; here the table is a column and the tools follow. */
+html.cnys body .b-addcomment,
+html.cnys body .b-addcomment > tbody,
+html.cnys body .b-addcomment > tbody > tr {
+  display: block;
+}
+
+html.cnys body .b-addcomment > tbody > tr > td {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+html.cnys body .b-addcomment td > textarea {
+  order: 1;
+}
+
+html.cnys body .b-addcomment td > .bb-panel {
+  order: 2;
+}
+
+/* A reply form opens under its review, on the review's text column (avatar 40 px + the 12 px gap). */
+html.cnys body #hd-comments-list .comments-form {
+  padding: 0 0 var(--s-4) 52px;
+}
+
+html.cnys body .addcomment-more[style*="none"] {
+  display: none !important;
+}
+
 html.cnys body .b-addcomment__actions {
   margin-top: var(--s-3);
 }
 
-/* The rules line over the field: a quiet note, not the site's red italics. */
+/* Shown, the site gives the tools display: block; here they are one row. */
+html.cnys body .bb-panel[style*="block"] {
+  display: flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+}
+
+/* The rules line: a quiet note at the end of the tools, not the site's red italics over the field. */
 html.cnys body .b-comment__attention_rules,
 html.cnys body .b-comment__attention_rules i {
-  margin: 0 0 var(--s-2);
+  margin: 0;
   font: var(--t-meta);
   font-style: normal;
   color: var(--c-text-3) !important;
 }
 
-html.cnys body .b-comment__attention_rules i {
-  margin: 0;
+html.cnys body .bb-panel .b-comment__attention_rules {
+  order: 9;
+  flex: 1 1 260px;
+  margin-left: var(--s-3);
+  text-align: right;
 }
 
-/* Formatting buttons: the site draws them as white circles with sprite glyphs. Here each is a small chip
-   with the site's own word for it, which the button carries in its title. */
+/* Formatting buttons: the site draws them as white circles with sprite glyphs and hides its words.
+   Here B, I, U and S show what they do in their own style; the spoiler button keeps its word. */
 html.cnys body .bb-panel .bb-btn {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  width: auto;
-  height: 28px;
-  margin: 0 var(--s-1) var(--s-1) 0;
-  padding: 0 10px;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
   border: 0;
   float: none;
-  background: var(--c-surface-2) !important;
+  background: var(--c-tint-1) !important;
   background-image: none !important;
   color: var(--c-text-2);
-  font: var(--t-micro) !important;
+  font-size: 0 !important;
   text-indent: 0;
   cursor: pointer;
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
+html.cnys body .bb-panel .bb-btn::before {
+  content: none !important;
+}
+
 html.cnys body .bb-panel .bb-btn::after {
-  content: attr(title);
   position: static;
   width: auto;
   height: auto;
   background: none;
+  font: 600 14px/1 var(--font);
   white-space: nowrap;
 }
 
+html.cnys body .bb-panel .bb-btn.b::after {
+  content: "B";
+  font-weight: 800;
+}
+
+html.cnys body .bb-panel .bb-btn.i::after {
+  content: "I";
+  font-style: italic;
+  font-weight: 500;
+}
+
+html.cnys body .bb-panel .bb-btn.u::after {
+  content: "U";
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html.cnys body .bb-panel .bb-btn.s::after {
+  content: "S";
+  text-decoration: line-through;
+}
+
+html.cnys body .bb-panel .bb-btn.sp {
+  width: auto;
+  padding: 0 12px;
+}
+
+html.cnys body .bb-panel .bb-btn.sp::after {
+  content: "Спойлер";
+  font: var(--t-micro);
+}
+
 html.cnys body .bb-panel .bb-btn:hover {
-  background: var(--c-surface-3) !important;
+  background: var(--c-tint-3) !important;
   color: var(--c-text-1);
+}
+
+/* After sending, the site says so in a box over the field. */
+html.cnys body .addcomment-success-box {
+  margin-bottom: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-tint-1);
+  color: var(--c-text-1);
+  font: var(--t-ui);
+}
+
+html.cnys body .addcomment-success-box i {
+  margin-left: var(--s-2);
+  color: var(--c-text-3);
+  font-style: normal;
+  cursor: pointer;
 }
 
 /* The site's favourite button carries .btn; keep it level with the other actions. */
@@ -1294,19 +1598,6 @@ html.cnys body .cnys-title__fav .add-favorite {
   html.cnys body .cnys-title__actions .cnys-btn {
     padding: 0 16px;
   }
-}
-
-/* Thumb icon of «Поддерживаю»: the site draws it as an absolute ::before. */
-html.cnys body .b-comment__like_it {
-  position: relative;
-  padding-left: 24px;
-}
-
-html.cnys body .b-comment__like_it::before {
-  left: 0;
-  top: 50%;
-  margin: -9px 0 0;
-  opacity: 0.7;
 }
 
 /* Jumps to a section stop under the header, with a little air. */

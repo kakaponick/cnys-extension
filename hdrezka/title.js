@@ -518,6 +518,63 @@ function setupReviews() {
     more.remove()
   })
   list.after(more)
+
+  // The site loads pages of reviews and opens reply forms in place, so new nodes are tidied as they come.
+  tidyReviews()
+  new MutationObserver(tidyReviews).observe(list, { childList: true, subtree: true })
+  const form = $('#comments-form')
+  if (form) new MutationObserver(tidyReviews).observe(form, { childList: true, subtree: true })
+
+  // The actions are bare spans that take only the mouse: here Enter and Space press them too.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const control = event.target.closest?.(REVIEW_CONTROLS)
+    if (!control) return
+    event.preventDefault()
+    control.click()
+  })
+}
+
+const REVIEW_CONTROLS = '.b-comment__quoteuser, .b-comment__like_it, .b-comment__report, .bb-panel .bb-btn'
+const REVIEW_LABELS = { 'b-comment__like_it': 'Поддерживаю', 'b-comment__report': 'Пожаловаться' }
+
+// One review's head reads «Имя · 5 декабря, 23:48»: the site's comma and «оставлен» go, and so does the
+// year when it is this one. A review with no photo shows the first letter of the name instead of the
+// site's «HD REZKA» stub.
+function tidyReviews() {
+  for (const comment of $$('#hd-comments-list .b-comment:not([data-cnys-tidy])')) {
+    comment.dataset.cnysTidy = ''
+    const info = $('.info', comment)
+    if (info) {
+      for (const node of [...info.childNodes]) {
+        if (node.nodeType === Node.TEXT_NODE && /^\s*,\s*$/.test(node.textContent)) node.remove()
+      }
+    }
+    const date = $('.date', comment)
+    if (date) {
+      const full = date.textContent.trim()
+      let short = full.replace(/^оставлен\s+/i, '')
+      const parts = short.match(/^(\d{1,2} \S+) (\d{4}) (\d{1,2}:\d{2})$/)
+      if (parts) short = (Number(parts[2]) === new Date().getFullYear() ? parts[1] : `${parts[1]} ${parts[2]}`) + ', ' + parts[3]
+      date.textContent = short
+      date.title = full
+    }
+    const ava = $('.ava', comment)
+    const photo = $('img', ava || comment)
+    const name = text($('.name', comment))
+    if (ava && name && (!photo || /noavatar/.test(photo.src))) {
+      ava.classList.add('cnys-ava--none')
+      ava.dataset.letter = [...name][0].toUpperCase()
+    }
+  }
+
+  for (const control of $$(REVIEW_CONTROLS)) {
+    if (control.tabIndex === 0) continue
+    control.tabIndex = 0
+    control.setAttribute('role', 'button')
+    const label = REVIEW_LABELS[[...control.classList].find(name => name in REVIEW_LABELS)] || control.title
+    if (label) control.setAttribute('aria-label', label)
+  }
 }
 
 // Position reports from cnys.js (page world) → the extension's history.
