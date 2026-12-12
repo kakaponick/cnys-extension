@@ -20,6 +20,28 @@
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
+  // Ambient light (below). AMBIENT_ON is the feature itself: false leaves the player without the light
+  // and its switch. The viewer's own choice, the switch in the settings, lives on <html> as a class and is
+  // kept in the site's localStorage: the page world has no extension storage.
+  const AMBIENT_ON = true
+  const AMBIENT_KEY = 'cnys-ambient'
+  const AMBIENT_OFF = 'cnys-ambient-off'
+  const AMBIENT_STEP = 140 // ms between frames: seven a second are enough for a light this blurred
+  const POSTER_WAIT = 10000 // ms to look for the poster Playerjs paints late
+  const ambientLit = () => !root.classList.contains(AMBIENT_OFF)
+  let ambientWake = () => {}
+  const setAmbient = on => {
+    try {
+      if (on) localStorage.removeItem(AMBIENT_KEY)
+      else localStorage.setItem(AMBIENT_KEY, 'off')
+    } catch {}
+    root.classList.toggle(AMBIENT_OFF, !on)
+    if (on) ambientWake()
+  }
+  try {
+    if (localStorage.getItem(AMBIENT_KEY) === 'off') root.classList.add(AMBIENT_OFF)
+  } catch {}
+
   const svg = (body, size = 24) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
   const ICONS = {
@@ -590,12 +612,18 @@
       const list = sections()
       const page = list.find(section => section.key === menuPage)
       if (!page) {
-        ui.menu.innerHTML = list
-          .map(
-            section =>
-              `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${section.value}</span>${ICONS.more}</button>`,
-          )
-          .join('')
+        // The light's switch heads the list, as on YouTube; the lists of values follow.
+        const light = AMBIENT_ON
+          ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Режим подсветки</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
+          : ''
+        ui.menu.innerHTML =
+          light +
+          list
+            .map(
+              section =>
+                `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${section.value}</span>${ICONS.more}</button>`,
+            )
+            .join('')
       } else {
         ui.menu.innerHTML =
           `<button class="cnys-pl__item cnys-pl__head" type="button" role="menuitem" data-back>${ICONS.back}<span>${page.name}</span></button>` +
@@ -629,13 +657,15 @@
       const item = event.target.closest('button')
       if (!item) return
       if (item.dataset.open) menuPage = item.dataset.open
+      else if (item.dataset.toggle === 'ambient') setAmbient(!ambientLit())
       else if (item.dataset.back !== undefined) menuPage = ''
       else if (item.dataset.key) {
         choose(item.dataset.key, Number(item.dataset.value))
         menuPage = ''
       }
       renderMenu()
-      ui.menu.querySelector(item.dataset.open ? '[aria-checked="true"], .cnys-pl__option' : 'button')?.focus({ preventScroll: true })
+      const next = item.dataset.open ? '[aria-checked="true"], .cnys-pl__option' : item.dataset.toggle ? `[data-toggle="${item.dataset.toggle}"]` : 'button'
+      ui.menu.querySelector(next)?.focus({ preventScroll: true })
     })
     document.addEventListener('pointerdown', event => {
       if (menuOpen && !event.target.closest('.cnys-pl__menu, .cnys-pl__gear')) closeMenu()
@@ -860,7 +890,7 @@
   // the canvas only cannot be read back, and nothing reads it.
   function ambient(frame, video, playing) {
     const holder = frame.closest('#cdnplayer-container')
-    if (!holder || holder.querySelector(':scope > .cnys-ambient')) return
+    if (!AMBIENT_ON || !holder || holder.querySelector(':scope > .cnys-ambient')) return
     const canvas = document.createElement('canvas')
     canvas.className = 'cnys-ambient'
     canvas.width = 48
@@ -886,7 +916,7 @@
       const poster = frame.querySelector(POSTER)
       const url = poster && getComputedStyle(poster).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
       if (!url) {
-        if (Date.now() - posterStarted < 10000 && !canvas.classList.contains('has-frame')) setTimeout(findPoster, 250)
+        if (Date.now() - posterStarted < POSTER_WAIT && !canvas.classList.contains('has-frame')) setTimeout(findPoster, 250)
         return
       }
       const image = new Image()
@@ -903,24 +933,29 @@
       if (seen) run()
     }).observe(holder)
 
-    // Seven frames a second are enough for a light this blurred: a timer, not a loop at the display's rate.
+    // A timer, not a loop at the display's rate. Switched off, the light draws nothing; switched on again,
+    // it takes the frame on the screen at once.
     let handle = 0
     const frameOf = () => {
       const v = video()
-      if (v && v.readyState >= 2) {
+      if (ambientLit() && v && v.readyState >= 2) {
         draw(v)
         mark('has-frame')
       }
     }
     const step = () => {
       handle = 0
-      if (!playing() || !seen || document.hidden) return
+      if (!playing() || !seen || document.hidden || !ambientLit()) return
       frameOf()
-      handle = setTimeout(step, 140)
+      handle = setTimeout(step, AMBIENT_STEP)
     }
     const run = () => {
       if (calm.matches) return frameOf()
       if (!handle) step()
+    }
+    ambientWake = () => {
+      frameOf()
+      run()
     }
     const v = video()
     v?.addEventListener('play', run)

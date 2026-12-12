@@ -674,6 +674,40 @@ html.cnys body .cnys-pl__option[aria-checked="true"] svg {
   color: var(--c-accent);
 }
 
+/* A switch row (the ambient light): the site's own toggle, a lime pill with a dark knob when on. */
+html.cnys body .cnys-pl__switch {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.24);
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition:
+    translate var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
+  background: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
+  translate: 16px 0;
+  background: var(--c-on-accent);
+}
+
 /* ---------- Subtitles ----------
    Playerjs's own box, restyled: white type with a soft shadow, no dark box over the picture, a size that
    follows the player. It rises above the bar while the bar is shown. */
@@ -722,6 +756,12 @@ html.cnys body .b-player > #cdnplayer-container > .cnys-ambient {
 
 html.cnys body .b-player > #cdnplayer-container > .cnys-ambient.is-lit {
   opacity: 0.5;
+}
+
+/* Switched off in the player's settings: the light goes out quicker than it comes up. */
+html.cnys.cnys-ambient-off body .b-player > #cdnplayer-container > .cnys-ambient {
+  opacity: 0;
+  transition-duration: 400ms;
 }
 
 /* ---------- Deck in the bar ----------
