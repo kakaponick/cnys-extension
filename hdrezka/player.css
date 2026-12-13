@@ -24,7 +24,7 @@ html.cnys-pl-on body #oframecdnplayer > [data-cnys-native] * {
 html.cnys body #oframecdnplayer > .cnys-pl {
   --pad-x: clamp(12px, 2.2cqw, 40px);
   --pad-b: clamp(8px, 1.4cqh, 24px);
-  --btn: clamp(40px, 3.4cqw, 52px);
+  --btn: clamp(44px, 3.4cqw, 52px); /* 44 px at least: a finger's target */
   --icon: clamp(22px, 1.9cqw, 30px);
   --row-font: 500 clamp(13px, 1.05cqw, 17px) / 1 var(--font);
   position: absolute !important;
@@ -63,6 +63,25 @@ html.cnys body .cnys-pl button:focus-visible,
 html.cnys body .cnys-pl [role="slider"]:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+/* The track's ring hugs its band with the radius of the other controls, clear of the row of buttons. */
+html.cnys body .cnys-pl .cnys-pl__track:focus-visible {
+  outline-offset: 0;
+  border-radius: var(--r-s);
+}
+
+/* What a key did, said to a screen reader (player.js); the sign in the middle is for the eye. */
+html.cnys body .cnys-pl__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The bottom scrim carries the controls; in full screen a second one carries the title. */
@@ -251,6 +270,11 @@ html.cnys.cnys-switching body #oframecdnplayer > .cnys-pl::after {
   pointer-events: none;
 }
 
+/* Before the first play the big button holds the middle: the sign of a key stands above it. */
+html.cnys body .cnys-pl:not(.is-started) .cnys-pl__flash {
+  top: calc(50% - clamp(64px, 7cqw, 96px) - var(--s-3));
+}
+
 html.cnys body .cnys-pl__flash {
   position: absolute;
   top: 50%;
@@ -384,7 +408,8 @@ html.cnys body .cnys-pl__peek {
 }
 
 html.cnys body .cnys-pl__track:hover .cnys-pl__peek,
-html.cnys body .cnys-pl.is-dragging .cnys-pl__peek {
+html.cnys body .cnys-pl.is-dragging .cnys-pl__peek,
+html.cnys body .cnys-pl__track:focus-visible .cnys-pl__peek {
   opacity: 1;
 }
 
@@ -553,12 +578,10 @@ html.cnys body .cnys-pl__level::-moz-range-thumb {
   background: #fff;
 }
 
-html.cnys body .cnys-pl__level:focus-visible {
-  outline: none;
-}
-
-html.cnys body .cnys-pl__level:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.4);
+/* The ring of base.css (!important) stays; it takes the slider's pill shape, as the other rings round. */
+html.cnys body .cnys-pl .cnys-pl__level:focus-visible {
+  border-radius: var(--r-full);
+  outline-offset: 4px;
 }
 
 html.cnys body .cnys-pl__time {
@@ -566,11 +589,13 @@ html.cnys body .cnys-pl__time {
   font: var(--row-font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.6);
 }
 
+/* Dimmer than the time played, but readable over a bright frame (4.5 : 1 and more on the scrim). */
 html.cnys body .cnys-pl__sep,
 html.cnys body .cnys-pl__total {
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(255 255 255 / 0.76);
 }
 
 /* Until the length is known (a series reads it late) there is no time to show and nothing to seek: the
@@ -644,7 +669,7 @@ html.cnys body .cnys-pl__item > span:first-child {
 }
 
 html.cnys body .cnys-pl__value {
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.64);
   white-space: nowrap;
 }
 
@@ -720,6 +745,17 @@ html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] {
 
 html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl.is-idle) > [data-cnys-subs] {
   bottom: 7% !important;
+}
+
+/* Over the controls' scrim (the layer is z-index 20), so they stay white with the bar shown; under the
+   menu, a sheet of the deck and the track's frame while those are open. */
+html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] {
+  z-index: 21 !important;
+  pointer-events: none !important;
+}
+
+html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl:is(.is-menu, .is-dragging), .cnys-pick.is-open, .cnys-pl__track:hover) > [data-cnys-subs] {
+  z-index: 19 !important;
 }
 
 html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] * {
@@ -799,6 +835,21 @@ html.cnys body #oframecdnplayer .cnys-deck {
   padding: 0;
 }
 
+/* Short of room, the episode is never cut («1 сезо…»): the voice-over's name gives way, down to a few
+   letters of it. */
+html.cnys body #oframecdnplayer .cnys-pick--episode {
+  flex: none;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick--episode .cnys-pick__value {
+  max-width: none;
+  overflow: visible;
+}
+
+html.cnys body #oframecdnplayer .cnys-pick--voice .cnys-pick__button {
+  min-width: calc(var(--btn) + 5ch);
+}
+
 /* The deck has its own arrows to the neighbouring episodes: the bar's «next» steps aside. */
 html.cnys body .cnys-pl:has(.cnys-pick--episode:not([hidden])) .cnys-pl__next {
   display: none;
@@ -841,7 +892,7 @@ html.cnys body #oframecdnplayer .cnys-pick__step:disabled {
 
 html.cnys body #oframecdnplayer .cnys-pick__label,
 html.cnys body #oframecdnplayer .cnys-pick__button > svg {
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(255 255 255 / 0.76);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__button:focus-visible,
@@ -895,6 +946,21 @@ html.cnys body #oframecdnplayer .cnys-pick__sheet .b-simple_episode__item.active
 @container cnys-player (width < 1000px) {
   html.cnys body #oframecdnplayer .cnys-pick__label {
     display: none;
+  }
+
+  /* The volume slider, out under the pointer, takes the time's place instead of squeezing the deck. */
+  html.cnys body .cnys-pl__volume:is(:hover, :has(:focus-visible)) ~ .cnys-pl__time {
+    display: none;
+  }
+
+  /* A microphone keeps saying what the bare name is. */
+  html.cnys body #oframecdnplayer .cnys-pick--voice .cnys-pick__button::before {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background: rgb(255 255 255 / 0.76);
+    mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><rect x='9' y='3' width='6' height='11' rx='3'/><path d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/></svg>") center / contain no-repeat;
   }
 
   html.cnys body #oframecdnplayer .cnys-pick__value {

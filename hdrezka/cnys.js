@@ -141,9 +141,14 @@ function renderRoom() {
   const count = socket.connected ? String(others + 1) : ''
   const was = roomBar.dataset.state
   roomBar.dataset.state = state
+  // Nobody else: the «1» is the viewer alone and says nothing (cnys.css hides it in the player's bar).
+  roomBar.dataset.others = String(others)
   roomStatus.textContent = status
   roomToggle.title = tip
-  roomToggle.setAttribute('aria-label', tip)
+  // The name a screen reader says starts with the word on the tile; the sentence follows as a description.
+  const viewers = others ? `, ${others + 1} ${plural(others + 1, 'зритель', 'зрителя', 'зрителей')}` : ''
+  roomToggle.setAttribute('aria-label', status + viewers)
+  roomToggle.setAttribute('aria-description', tip)
   roomToggle.setAttribute('aria-pressed', String(isCnysConnected))
   // A viewer came or left: the number answers. You are no longer alone in the room: the tile answers once.
   if (roomCount.textContent !== count) {
@@ -434,6 +439,17 @@ document.addEventListener('keydown', async event => {
   keysPressed[event.key] = true
   if ((keysPressed['Alt'] || keysPressed['AltGraph']) && keysPressed['Enter']) {
     player.api('isfullscreen') ? player.api('exitfullscreen') : player.api('fullscreen')
+  }
+
+  // Ctrl + ← → press the deck's own arrows (title.js): they show the switch and play only once the new
+  // file is ready. A held key does not run through the episodes. Without the deck, the old way.
+  if (keysPressed['Control'] && (keysPressed['ArrowRight'] || keysPressed['ArrowLeft'])) {
+    if (event.repeat) return
+    const arrow = document.querySelector(`.cnys-pick__step[aria-label="${keysPressed['ArrowRight'] ? 'Следующая' : 'Предыдущая'} серия"]`)
+    if (arrow) {
+      if (!arrow.disabled) arrow.click()
+      return
+    }
   }
 
   if (keysPressed['Control'] && keysPressed['ArrowRight']) {

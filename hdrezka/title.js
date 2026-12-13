@@ -276,12 +276,18 @@ function setupDeck() {
     }
   }
   const optionSelector = '.b-translator__item, .b-simple_season__item, .b-simple_episode__item'
-  // The site's options are bare list items: here they can be reached and pressed from the keyboard.
+  // The site's options are bare list items: here they can be reached and pressed from the keyboard. One
+  // Tab stop per list (the focused option, else the current one), the arrows move inside it: Tab no longer
+  // walks every episode before it leaves the sheet.
   const prepare = pick => {
-    for (const option of $$(optionSelector, pick.sheet)) {
-      if (option.tabIndex === 0) continue
-      option.tabIndex = 0
-      option.setAttribute('role', 'button')
+    for (const list of $$('.b-translators__list, .b-simple_seasons__list, .b-simple_episodes__list', pick.sheet)) {
+      const options = $$(optionSelector, list)
+      const stop = options.find(o => o === document.activeElement) || options.find(o => o.classList.contains('active')) || options[0]
+      for (const option of options) {
+        const index = option === stop ? 0 : -1
+        if (option.tabIndex !== index) option.tabIndex = index
+        if (option.getAttribute('role') !== 'button') option.setAttribute('role', 'button')
+      }
     }
   }
   const open = pick => {
@@ -304,13 +310,18 @@ function setupDeck() {
       class: 'cnys-pick__button',
       type: 'button',
       title,
-      'aria-haspopup': 'true',
+      'aria-haspopup': 'dialog',
       'aria-expanded': 'false',
     })
     const sheet = h('div', { class: 'cnys-pick__sheet' })
     const node = h('div', { class: `cnys-pick cnys-pick--${name}` }, [button, sheet])
     const pick = { node, button, sheet }
     button.addEventListener('click', () => (node.classList.contains('is-open') ? close() : open(pick)))
+    // Tab out of the sheet closes it, as it closes the player's settings; the focus lost to nowhere (the
+    // site redrawing the list under it) does not.
+    node.addEventListener('focusout', event => {
+      if (node.classList.contains('is-open') && event.relatedTarget && !node.contains(event.relatedTarget)) close()
+    })
     picks.push(pick)
     return pick
   }
@@ -380,6 +391,11 @@ function setupDeck() {
   }
   const render = () => {
     for (const pick of picks) if (pick.node.classList.contains('is-open')) prepare(pick)
+    // The site marks what is on with a class only; a screen reader is told too.
+    for (const option of $$(optionSelector, deck)) {
+      const on = option.classList.contains('active')
+      if (on !== option.hasAttribute('aria-current')) on ? option.setAttribute('aria-current', 'true') : option.removeAttribute('aria-current')
+    }
     if (voice) {
       const options = $$('.b-translator__item', voice.sheet)
       const current = options.find(option => option.classList.contains('active')) || options[0]
@@ -444,11 +460,17 @@ function setupDeck() {
       event.preventDefault()
       option.click()
     }
-    const move = { ArrowRight: 'nextElementSibling', ArrowDown: 'nextElementSibling', ArrowLeft: 'previousElementSibling', ArrowUp: 'previousElementSibling' }[event.key]
-    if (move && option[move]) {
+    // ← → go one option, ↑ ↓ one row: a row of the grid of seasons and episodes, one option in the list of
+    // voice-overs (a list has no grid columns).
+    const list = [...option.parentElement.children]
+    const columns = getComputedStyle(option.parentElement).gridTemplateColumns.split(' ').filter(c => c !== 'none').length || 1
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key]
+    const target = by && list[list.indexOf(option) + by]
+    if (target) {
       event.preventDefault()
-      option[move].tabIndex = 0
-      option[move].focus()
+      option.tabIndex = -1
+      target.tabIndex = 0
+      target.focus()
     }
   })
   document.addEventListener('pointerdown', event => {

@@ -148,8 +148,9 @@
       <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
       <div class="cnys-pl__spin" aria-hidden="true"></div>
       <div class="cnys-pl__flash" aria-hidden="true"></div>
+      <span class="cnys-pl__live" role="status" aria-live="polite"></span>
       <div class="cnys-pl__bar">
-        <div class="cnys-pl__track" role="slider" tabindex="0" title="Перемотка · ← →" aria-label="Перемотка" aria-valuemin="0">
+        <div class="cnys-pl__track" role="slider" tabindex="0" aria-label="Перемотка" aria-valuemin="0">
           <div class="cnys-pl__rail"><i class="cnys-pl__buffered"></i><i class="cnys-pl__hovered"></i><i class="cnys-pl__played"></i></div>
           <i class="cnys-pl__knob"></i>
           <span class="cnys-pl__peek"><span class="cnys-pl__still" hidden></span><span class="cnys-pl__tip"></span></span>
@@ -168,12 +169,12 @@
             <div class="cnys-pl__room"></div>
             <button class="cnys-pl__btn cnys-pl__next" type="button" title="Следующая серия" hidden>${ICONS.next}</button>
             <button class="cnys-pl__btn cnys-pl__cc" type="button" title="Субтитры · C" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
-            <button class="cnys-pl__btn cnys-pl__gear" type="button" title="Настройки" aria-label="Настройки" aria-haspopup="true" aria-expanded="false">${ICONS.settings}</button>
+            <button class="cnys-pl__btn cnys-pl__gear" type="button" title="Настройки" aria-label="Настройки" aria-haspopup="menu" aria-controls="cnys-pl-menu" aria-expanded="false">${ICONS.settings}</button>
             <button class="cnys-pl__btn cnys-pl__full" type="button" aria-label="На весь экран">${ICONS.expand}</button>
           </div>
         </div>
       </div>
-      <div class="cnys-pl__menu" role="menu" hidden></div>
+      <div class="cnys-pl__menu" id="cnys-pl-menu" role="menu" aria-label="Настройки" hidden></div>
     `
     frame.append(el)
     // title.js waits for this to move the deck (voice-over, season and episode) into the bar, cnys.js to
@@ -185,6 +186,7 @@
       big: $('.cnys-pl__big'),
       resume: $('.cnys-pl__resume'),
       flash: $('.cnys-pl__flash'),
+      live: $('.cnys-pl__live'),
       track: $('.cnys-pl__track'),
       played: $('.cnys-pl__played'),
       buffered: $('.cnys-pl__buffered'),
@@ -338,10 +340,19 @@
       wake()
     }
     // A sheet of the deck open in the bar holds the controls, as the settings menu does; so do the pointer
-    // resting on the bar and the keyboard's focus inside the player — the bar going away under them would
-    // let the next press land on the picture.
+    // resting on the bar and the focus of a viewer who moves with Tab — the bar going away under them would
+    // let the next press land on the picture. Only Tab counts: a button clicked with the mouse keeps the
+    // focus, and Chrome shows it as :focus-visible after the next key (an arrow, Escape), which held the
+    // bar for the rest of the film.
+    let tabbing = false
+    window.addEventListener('keydown', event => event.key === 'Tab' && (tabbing = true), true)
+    window.addEventListener('pointerdown', () => (tabbing = false), true)
     const held = () =>
-      menuOpen || dragging || !!el.querySelector('.cnys-pick.is-open, :focus-visible') || ui.bar.matches(':hover')
+      menuOpen ||
+      dragging ||
+      !!el.querySelector('.cnys-pick.is-open') ||
+      ui.bar.matches(':hover') ||
+      (tabbing && el.contains(document.activeElement))
     const rest = delay => {
       clearTimeout(idleTimer)
       if (!playing()) return
@@ -354,6 +365,7 @@
     el.addEventListener('pointermove', moved)
     el.addEventListener('pointerdown', wake)
     el.addEventListener('focusin', wake)
+    el.addEventListener('keydown', wake)
     el.addEventListener('pointerleave', () => rest(LEAVE_HIDE))
 
     // What a press found before anything answered it (the document closes the menu and the sheets on the
@@ -361,11 +373,13 @@
     // not also play or pause the film.
     let dismiss = false
     let wasIdle = false
+    let pointerKind = 'mouse'
     el.addEventListener(
       'pointerdown',
-      () => {
+      event => {
         dismiss = menuOpen || !!el.querySelector('.cnys-pick.is-open')
         wasIdle = el.classList.contains('is-idle')
+        pointerKind = event.pointerType || 'mouse'
       },
       true,
     )
@@ -377,11 +391,27 @@
     }
     el.addEventListener('keydown', keep)
     el.addEventListener('keyup', keep)
+    // A control of the bar pressed with a pointer does not keep the focus: Space would press it again (the
+    // subtitles off, the next episode once more, the room left) instead of pausing, and the volume slider
+    // would stay out after the pointer went. Read from document.activeElement: the speaker redraws its icon
+    // in its own handler, so event.target is out of the page already. Sheets and the menu take the focus
+    // themselves and keep it; a press from the keyboard (detail 0) keeps it too.
+    ui.bar.addEventListener('click', event => {
+      if (event.detail === 0) return
+      const pressed = document.activeElement
+      if (pressed && ui.bar.contains(pressed) && pressed.matches('button, input')) pressed.blur()
+    })
+    ui.level.addEventListener('pointerup', () => ui.level.blur())
 
     // ---------- Feedback in the middle ----------
+    // The sign is drawn for the eye; what it means is said, in words, through a live region.
     let flashTimer = 0
-    const flash = (icon, label = '') => {
+    const flash = (icon, label = '', said = label) => {
       ui.flash.innerHTML = `${icon}${label ? `<span>${label}</span>` : ''}`
+      if (said) {
+        ui.live.textContent = ''
+        requestAnimationFrame(() => (ui.live.textContent = said))
+      }
       ui.flash.classList.remove('is-shown')
       void ui.flash.offsetWidth
       ui.flash.classList.add('is-shown')
@@ -400,10 +430,16 @@
       const target = Math.max(0, Math.min(total ? total - 0.5 : time, time))
       api('seek', target)
       paintTime(target, true)
+      tipAtFilm(target)
+      return target
     }
     const seekBy = delta => {
-      seekTo(current() + delta)
-      flash(delta < 0 ? ICONS.rewind : ICONS.forward, `${delta < 0 ? '−' : '+'}${Math.abs(delta)} с`)
+      const target = seekTo(current() + delta)
+      flash(
+        delta < 0 ? ICONS.rewind : ICONS.forward,
+        `${delta < 0 ? '−' : '+'}${Math.abs(delta)} с`,
+        `${delta < 0 ? 'Назад' : 'Вперёд'} на ${Math.abs(delta)} с, ${clock(target)}`,
+      )
     }
     const setVolume = level => {
       const value = Math.round(Math.max(0, Math.min(1, level)) * 100) / 100
@@ -476,7 +512,7 @@
     const toggleShown = () => {
       const was = playing()
       toggle()
-      flash(was ? ICONS.pause : ICONS.play)
+      flash(was ? ICONS.pause : ICONS.play, '', was ? 'Пауза' : 'Воспроизведение')
     }
 
     // The picture: a click plays or pauses, a double click opens full screen. The click waits a moment for
@@ -488,7 +524,9 @@
         if (menuOpen) closeMenu()
         return
       }
-      if (wasIdle && event.clientY >= ui.bar.getBoundingClientRect().top) return wake()
+      // With the controls away, a tap of a finger or a pen only brings them back, as on YouTube; a mouse
+      // click plays or pauses unless it falls where the bar was.
+      if (wasIdle && (pointerKind !== 'mouse' || event.clientY >= ui.bar.getBoundingClientRect().top)) return wake()
       if (event.detail > 1) return
       clearTimeout(clickTimer)
       clickTimer = setTimeout(toggleShown, 220)
@@ -567,8 +605,8 @@
       const box = ui.track.getBoundingClientRect()
       return Math.min(1, Math.max(0, (clientX - box.left) / box.width))
     }
-    const showTip = clientX => {
-      const ratio = ratioAt(clientX)
+    const showTip = clientX => showTipAt(ratioAt(clientX))
+    const showTipAt = ratio => {
       const time = ratio * duration()
       ui.tip.textContent = clock(time)
       paintFrame(time)
@@ -578,6 +616,12 @@
       ui.hovered.style.transform = `scaleX(${ratio})`
     }
     ui.track.addEventListener('pointermove', event => showTip(event.clientX))
+    // From the keyboard the time over the track stands where the film is, and follows every step.
+    const tipAtFilm = (time = current()) => {
+      const total = duration()
+      if (total && document.activeElement === ui.track) showTipAt(Math.min(1, Math.max(0, time / total)))
+    }
+    ui.track.addEventListener('focus', () => tipAtFilm())
     ui.track.addEventListener('pointerdown', event => {
       if (event.button !== 0) return
       event.preventDefault()
@@ -599,9 +643,11 @@
       wake()
     }
     ui.track.addEventListener('pointerup', endDrag)
+    // A drag the browser cancelled (a finger turned into a scroll) seeks nothing: the knob goes back to the film.
     ui.track.addEventListener('pointercancel', event => {
       dragging = null
       set('is-dragging', false)
+      paintTime(current(), true)
     })
 
     // ---------- Settings: the light's switch, then lists that open their values ----------
@@ -646,6 +692,22 @@
     }
     let menuPage = ''
     const renderMenu = () => {
+      // A redraw (the player answering a choice a moment later) keeps the focus on the same row: lost to
+      // the page, it would let ↓ turn the volume down with the menu still open.
+      const held = ui.menu.contains(document.activeElement) ? document.activeElement.dataset : null
+      const again =
+        held &&
+        (held.open
+          ? `[data-open="${held.open}"]`
+          : held.toggle
+            ? `[data-toggle="${held.toggle}"]`
+            : held.key
+              ? `[data-key="${held.key}"][data-value="${held.value}"]`
+              : '[data-back]')
+      paintMenu()
+      if (again) (ui.menu.querySelector(again) || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
+    }
+    const paintMenu = () => {
       const list = sections()
       const page = list.find(section => section.key === menuPage)
       if (!page) {
@@ -675,7 +737,7 @@
     const openMenu = () => {
       menuOpen = true
       menuPage = ''
-      renderMenu()
+      paintMenu()
       ui.menu.hidden = false
       set('is-menu', true)
       ui.gear.setAttribute('aria-expanded', 'true')
@@ -693,23 +755,46 @@
     ui.menu.addEventListener('click', event => {
       const item = event.target.closest('button')
       if (!item) return
+      const from = menuPage
+      // The switch stays the same node, so its knob slides and the focus stays on it.
+      if (item.dataset.toggle === 'ambient') {
+        setAmbient(!ambientLit())
+        item.setAttribute('aria-checked', String(ambientLit()))
+        return
+      }
       if (item.dataset.open) menuPage = item.dataset.open
-      else if (item.dataset.toggle === 'ambient') setAmbient(!ambientLit())
       else if (item.dataset.back !== undefined) menuPage = ''
       else if (item.dataset.key) {
         choose(item.dataset.key, Number(item.dataset.value))
         menuPage = ''
       }
-      renderMenu()
-      const next = item.dataset.open ? '[aria-checked="true"], .cnys-pl__option' : item.dataset.toggle ? `[data-toggle="${item.dataset.toggle}"]` : 'button'
-      ui.menu.querySelector(next)?.focus({ preventScroll: true })
+      paintMenu()
+      // The focus lands where the eye is: on the ticked value of a list just opened, and back on the row
+      // of the list just left.
+      const target = item.dataset.open
+        ? ui.menu.querySelector('.cnys-pl__option[aria-checked="true"]') || ui.menu.querySelector('.cnys-pl__option')
+        : ui.menu.querySelector(`[data-open="${from}"]`)
+      ;(target || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     })
+    // Out of a list of values, one step back to the settings; out of the settings, the menu closes.
+    const menuBack = () => {
+      if (!menuPage) return false
+      ui.menu.querySelector('[data-back]')?.click()
+      return true
+    }
     document.addEventListener('pointerdown', event => {
       if (menuOpen && !event.target.closest('.cnys-pl__menu, .cnys-pl__gear')) closeMenu()
     })
-    // The keys of a menu: the arrows go round its rows, Home and End to its ends.
+    // The keys of a menu: the arrows go round its rows, Home and End to its ends; → opens a list of values,
+    // ← and Backspace go back from one.
     ui.menu.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      const row = event.target.closest('button')
+      if (event.key === 'ArrowRight' && row?.dataset.open) {
+        event.preventDefault()
+        return row.click()
+      }
+      if ((event.key === 'ArrowLeft' || event.key === 'Backspace') && menuBack()) return event.preventDefault()
       const items = [...ui.menu.querySelectorAll('button')]
       if (!items.length) return
       const at = items.indexOf(event.target.closest('button'))
@@ -761,6 +846,7 @@
         if (target.closest?.('.cnys-pl__menu')) {
           if (event.key === 'Escape') {
             event.preventDefault()
+            if (menuBack()) return
             closeMenu()
             ui.gear.focus()
           }
@@ -806,14 +892,16 @@
           case 'ArrowDown':
             return run(() => {
               const v = video()
-              const base = v && !v.muted ? v.volume : 0
-              const value = setVolume(base + (event.code === 'ArrowUp' ? 0.1 : -0.1))
-              flash(value === 0 ? ICONS.muted : value < 0.5 ? ICONS.volumeLow : ICONS.volume, `${Math.round(value * 100)}%`)
+              const up = event.code === 'ArrowUp'
+              // Muted: ↑ brings the sound back at the level it had, ↓ leaves it muted and the level kept.
+              const value = v?.muted ? (up ? setVolume(Math.max(v.volume, 0.1)) : 0) : setVolume((v ? v.volume : 0) + (up ? 0.1 : -0.1))
+              const percent = `${Math.round(value * 100)}%`
+              flash(value === 0 ? ICONS.muted : value < 0.5 ? ICONS.volumeLow : ICONS.volume, percent, `Громкость ${percent}`)
             })
           case 'KeyM':
             return run(() => {
               const on = toggleMute()
-              flash(on ? ICONS.muted : ICONS.volume)
+              flash(on ? ICONS.muted : ICONS.volume, '', on ? 'Звук выключен' : 'Звук включён')
             }, true)
           case 'KeyF':
             return run(toggleFull, true)
@@ -821,7 +909,7 @@
             if (ui.cc.hidden) return
             return run(() => {
               const now = toggleSubtitles()
-              flash(ICONS.subtitles, now || 'Выкл.')
+              flash(ICONS.subtitles, now || 'Выкл.', `Субтитры: ${now || 'выключены'}`)
             }, true)
           case 'Escape':
             if (menuOpen) return run(closeMenu)

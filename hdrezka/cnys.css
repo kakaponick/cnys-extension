@@ -388,10 +388,42 @@ html.cnys body #oframecdnplayer .cnys-room__count {
   font: 600 15px/1 var(--font);
 }
 
+/* No room and nobody else on the page: a plain control of the bar, as quiet as its neighbours, with the
+   aurora under the pointer only; the «1» (the viewer alone) goes. */
+html.cnys body #oframecdnplayer .cnys-room[data-state="off"][data-others="0"] .cnys-room__tile {
+  background: none;
+  box-shadow: none;
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-state="off"][data-others="0"] .cnys-room__tile:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-state="off"][data-others="0"] .cnys-room__aura {
+  opacity: 0;
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-state="off"][data-others="0"] .cnys-room__tile:is(:hover, :focus-visible) .cnys-room__aura {
+  opacity: 0.4;
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-others="0"] .cnys-room__count {
+  display: none;
+}
+
+/* Over a bright frame the tile carries a dark ground of its own, and the word is near white. */
+html.cnys body #oframecdnplayer .cnys-room:not([data-state="off"][data-others="0"]) .cnys-room__tile {
+  background: rgb(0 0 0 / 0.32);
+}
+
+html.cnys body #oframecdnplayer .cnys-room:not([data-state="off"][data-others="0"]) .cnys-room__tile:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
 /* One width for every state, as the tile had: the bar does not shift when the word changes. */
 html.cnys body #oframecdnplayer .cnys-room__status {
   min-width: 8.6em;
-  color: rgb(255 255 255 / 0.75);
+  color: rgb(255 255 255 / 0.92);
   text-align: left;
 }
 
@@ -433,9 +465,10 @@ html.cnys body #oframecdnplayer .cnys-room__note {
   bottom: calc(100% + var(--s-3));
 }
 
-/* A small player keeps the number and the light; the word goes to the tooltip. */
+/* A small player keeps the number and the light; the word goes to the tooltip. «Нет связи» and
+   «Присоединиться» keep theirs: a dot alone would not say either. */
 @container cnys-player (width < 1100px) {
-  html.cnys body #oframecdnplayer .cnys-room__status {
+  html.cnys body #oframecdnplayer .cnys-room:not([data-state="offline"], [data-state="invite"]) .cnys-room__status {
     display: none;
     min-width: 0;
   }
