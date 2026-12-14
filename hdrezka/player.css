@@ -917,6 +917,11 @@ html.cnys body .cnys-pl__note.is-error {
    screen) and the play button dimmed. The middle holds the site's word, as the stub did, with the field for
    a link of one's own under it, in the big button's place. */
 
+/* The poster (cnys.js) stays behind, dimmed: the words and the field over it are read first. */
+html.cnys body .cnys-pl.is-bare {
+  background: rgb(0 0 0 / 0.72);
+}
+
 html.cnys body .cnys-pl.is-bare .cnys-pl__big,
 html.cnys body .cnys-pl.is-bare .cnys-pl__resume,
 html.cnys body .cnys-pl.is-bare .cnys-pl__spin {

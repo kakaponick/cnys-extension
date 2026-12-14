@@ -85,15 +85,18 @@
   const FOREIGN = 'cnys-foreign' // on <html> while a pasted link plays (CSS and the extension's own world)
   const FOREIGN_HEARD = new Set(['fullscreen', 'exitfullscreen']) // player events the page still hears then
   const ROOM_BUSY = new Set(['connecting', 'waiting', 'live', 'lost']) // room states a pasted link gives way to
+  const ROOM_TOGETHER = 'live' // the room's state with others in it
+  const ROOM_LINK_EVENT = 'cnys-room-link' // to room.js: a link pasted on a refused title, for the others
   const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
   const STREAM_PAGE = 'stream' // the settings' page of the stream's link
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
   const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
   // A title the site refuses in this region: refused.js built the player without a file, and puts this
-  // class on <html> first. Until a link of the viewer's own plays, the player is bare: the bar without play,
-  // and the site's word with the field for a link in the middle. Every file here is a pasted one: no episode
-  // to go back to, no episode's link to copy, and a switch of episode on the page does not end what plays.
+  // class on <html> first. Until a link plays, the player is bare: the bar without play, and the site's word
+  // with the field for a link in the middle. Every file here is a link, pasted or handed over by the room
+  // (room.js): no episode to go back to, no episode's link to copy, and a switch of episode on the page does
+  // not end what plays.
   const REFUSED = 'cnys-refused'
   const refused = STREAM_ON && root.classList.contains(REFUSED)
   // The keys a bare player still answers: full screen, the sound, the menu's Escape. Play and seek have no file.
@@ -204,6 +207,7 @@
     }
   }
   const roomBusy = () => ROOM_BUSY.has(document.querySelector('.cnys-room')?.dataset.state)
+  const roomTogether = () => document.querySelector('.cnys-room')?.dataset.state === ROOM_TOGETHER
   // This title's places only («pljsplayfrom_rezka.ag94576-35-1-2»: the site's host, the title's id, the
   // voice-over, season and episode): other tabs keep writing theirs meanwhile.
   const ownPlace = key => {
@@ -226,7 +230,9 @@
       for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value)
     } catch {}
   }
-  const startForeign = link => {
+  // The link in, paused where it starts: what the room hands a refused title, and a paste there while others
+  // watch (the room says where to go). startForeign plays it as well.
+  const loadForeign = link => {
     if (!foreign) {
       foreign = { time: Number(api('time')) || 0, places: savedPlaces(), choice: choiceKey(), back: null, link }
       // Kept aside and taken away: Playerjs would start the pasted link at the episode's place.
@@ -236,8 +242,11 @@
     root.classList.add(FOREIGN)
     setFile('subtitle', '')
     setFile('file', link)
-    api('play')
     changed()
+  }
+  const startForeign = link => {
+    loadForeign(link)
+    api('play')
   }
   // The state alone: the site has already put a file of its own in (a switch), or the episode comes back.
   const endForeign = () => {
@@ -288,12 +297,15 @@
   if (STREAM_ON) {
     // While a pasted link plays, the page does not hear the player: the site would save its time as the
     // episode's and start the next episode at its end, the room would send it. player.js comes last of the
-    // three page scripts (content.js), so this gate stands before cnys.js and room.js.
+    // three page scripts (content.js), so this gate stands before cnys.js and room.js. On a refused title the
+    // link is what is watched, and the room hears it; the site hears nothing there anyway (refused.js).
     const heard = window.PlayerjsEvents
     window.PlayerjsEvents = (event, id, data) => {
-      if (foreign && !FOREIGN_HEARD.has(event)) return
+      if (foreign && !refused && !FOREIGN_HEARD.has(event)) return
       if (typeof heard === 'function') heard(event, id, data)
     }
+    // room.js on a refused title: the room's link comes in through here, and the room asks what plays.
+    window.cnysTakeLink = link => refused && isStreamLink(link) && loadForeign(link)
     // cnys.js keeps the extension's history: it asks before it writes a position.
     window.cnysForeign = () => !!foreign
     // A tab closed or left with a pasted link on: Playerjs's places go back as they were.
@@ -303,7 +315,7 @@
     const room = document.querySelector('.cnys-room')
     if (room)
       new MutationObserver(() => {
-        if (foreign && roomBusy()) backToEpisode().catch(endForeign)
+        if (!refused && foreign && roomBusy()) backToEpisode().catch(endForeign)
       }).observe(room, { attributes: true, attributeFilter: ['data-state'] })
   }
 
@@ -405,7 +417,7 @@
             </div>
             <span class="cnys-pl__time"><span class="cnys-pl__now">0:00</span><span class="cnys-pl__sep"> / </span><span class="cnys-pl__total">0:00</span></span>
           </div>
-          ${refused ? '' : '<div class="cnys-pl__deck"></div>'}
+          <div class="cnys-pl__deck"></div>
           <div class="cnys-pl__group">
             <div class="cnys-pl__room"></div>
             <button class="cnys-pl__btn cnys-pl__next" type="button" title="Следующая серия" hidden>${ICONS.next}</button>
@@ -432,8 +444,7 @@
     `
     frame.append(el)
     // title.js waits for this to move the deck (voice-over, season and episode) into the bar, cnys.js to
-    // move the room button there. A refused title's bar has no slot: the deck stays under the player, as
-    // its choice does not change what plays.
+    // move the room button there.
     document.dispatchEvent(new Event('cnys-player-ready'))
 
     const $ = selector => el.querySelector(selector)
@@ -1040,6 +1051,22 @@
       if (!list.length) throw new Error('no link')
       return (list.find(entry => entry.quality === api('quality')) || list[list.length - 1]).link
     }
+    // room.js asks what plays, to hand it to a viewer whose site gives no file: the link, at once if known
+    // for this choice, else '' and asked for (the room asks again a moment later).
+    let shared = { key: '', link: '', asking: '' }
+    window.cnysStreamLink = () => {
+      if (foreign) return foreign.link
+      if (refused) return ''
+      const key = choiceKey()
+      if (shared.key === key) return shared.link
+      if (shared.asking !== key) {
+        shared.asking = key
+        linkNow()
+          .then(link => (shared = { key, link, asking: '' }))
+          .catch(() => (shared = { key, link: '', asking: '' }))
+      }
+      return ''
+    }
     // The row says how the copy went for a moment, then names what it copies again; the menu stays.
     const copyRow = async row => {
       if (row.classList.contains('is-busy')) return
@@ -1071,7 +1098,7 @@
         ? 'Вставьте ссылку на поток'
         : !isStreamLink(text)
           ? 'Нужна ссылка вида https://….m3u8'
-          : roomBusy()
+          : roomBusy() && !refused
             ? 'Пока идёт совместный просмотр, своя ссылка не откроется'
             : ''
       if (wrong) {
@@ -1089,6 +1116,13 @@
       if (menuOpen) closeMenu()
       // The focus left in a closed menu goes; given to a button of the bar, it would hold the bar up.
       if (el.contains(document.activeElement)) document.activeElement.blur()
+      // On a refused title with others in the room the link is for everyone: it comes in paused at its start,
+      // and room.js hands it to the others there.
+      if (refused && roomTogether()) {
+        loadForeign(text)
+        document.dispatchEvent(new Event(ROOM_LINK_EVENT))
+        return flash(ICONS.link, 'Своя ссылка', 'Ссылка открыта у всех в комнате')
+      }
       startForeign(text)
       flash(ICONS.link, 'Своя ссылка', 'Играет вставленная ссылка')
     }
@@ -1456,13 +1490,12 @@
       })
       appear.observe(frame, { childList: true, subtree: true })
     }
-    // The «Смотреть» button on the first screen (title.js) asks for a play; on a refused title cnys.js, which
-    // answers it elsewhere, is not loaded. The bare player answers with its field, else it plays.
+    // The «Смотреть» button on the first screen (title.js) asks for a play (cnys.js plays): the bare player,
+    // with nothing to play, puts the focus in its field.
     if (refused)
       window.addEventListener('message', event => {
         if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'play') return
         if (bare()) ui.bareField?.focus({ preventScroll: true })
-        else api('play')
       })
     document.addEventListener('fullscreenchange', () => {
       paintFull()

@@ -22,6 +22,9 @@
   const FOLLOW_SWITCH_ON = true // a voice-over or an episode switched by one is switched for everyone
   const DRIFT_SYNC_ON = true // the leader's regular state pulls the others back in step
   const AUTO_COPY_ON = true // opening a room copies its invitation
+  // The stream's link of what plays goes to the room, and a viewer whose site refuses the title in its region
+  // (refused.js) plays it: watching together where the site gives that viewer no file.
+  const LINK_SHARE_ON = true
   const STORE_URL = 'https://chromewebstore.google.com/detail/aoccggejlccnodmfimkkfmpdkpgfonbb'
 
   const TICK_MS = 5000 // the leader's regular state
@@ -69,6 +72,14 @@
   // The site's ids of a voice-over, a season and an episode. What a room sends is used only in this form.
   const PLAYER_ID = /^\d{1,6}$/
   const MAX_SEEK_SECONDS = 1e6
+  // A stream's link, as the server lets it through: https, a path ending in .m3u8, none of the characters
+  // Playerjs reads as its own syntax ("[720p]a,[1080p]b", "{lang}", "a or b").
+  const MAX_LINK_LENGTH = 2048
+  const LINK_SYNTAX = /[[\]{},\s]/
+  // player.js, when a link is pasted on a refused title while others watch: it is for them too.
+  const ROOM_LINK_EVENT = 'cnys-room-link'
+  // This page's site gives no file (refused.js built the player): what plays comes from a link.
+  const refusedPage = document.documentElement.classList.contains('cnys-refused')
 
   // ---------- The player ----------
   const api = (...args) => {
@@ -100,6 +111,17 @@
     const time = Number(value)
     return Number.isFinite(time) && time >= 0 && time <= MAX_SEEK_SECONDS ? time : null
   }
+  const toStreamLink = value => {
+    if (typeof value !== 'string' || value.length > MAX_LINK_LENGTH || LINK_SYNTAX.test(value)) return ''
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' && /\.m3u8$/i.test(url.pathname) ? url.href : ''
+    } catch {
+      return ''
+    }
+  }
+  // The link of what plays here, as player.js knows it ('' until it does).
+  const streamLink = () => (LINK_SHARE_ON ? toStreamLink(window.cnysStreamLink?.()) : '')
   // What this page can switch to of another viewer's choice. A voice-over this viewer does not have (a
   // Premium one), or an episode its list lacks, stays this viewer's own, and is said once.
   const missingNoted = new Set()
@@ -346,7 +368,8 @@
   }
 
   function snapshot(action, time = playerTime(), playing = isPlaying()) {
-    return { time: Math.max(0, Number(time) || 0), playing, ...choice(), action }
+    const link = streamLink()
+    return { time: Math.max(0, Number(time) || 0), playing, ...choice(), ...(link && { link }), action }
   }
   // to: the socket the state is for (the leader's sync for the one who asked); else the whole room.
   function sendState(action, time, playing, to) {
@@ -389,10 +412,34 @@
     }
   }
 
+  // The link of what plays goes to the others once this page knows it: player.js asks the site for it after a
+  // switch, a moment after the switch itself went. Sent once per link, and only with others to hear it; a
+  // viewer on a refused title plays it (onState). A link the room handed over is not sent back.
+  let linkSent = ''
+  // On a refused title: the voice-over and episode the playing link is of, as the room said.
+  let linkChoice = null
+  function shareLink() {
+    if (!LINK_SHARE_ON || !inRoom || !socket.connected || joining || size < 2) return
+    if (pendingChoice || switching() || !sameChoice(choice(), sentChoice)) return
+    const link = streamLink()
+    if (!link || link === linkSent) return
+    linkSent = link
+    sendState('link')
+  }
+  // A link pasted on a refused title while others watch: everyone goes to its start, paused.
+  document.addEventListener(ROOM_LINK_EVENT, () => {
+    if (!refusedPage || !inRoom || !socket.connected) return
+    linkSent = streamLink()
+    linkChoice = choice()
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    sendState('link', 0, false)
+  })
+
   // A voice-over or an episode chosen here goes to the room once it stands: the site passes through other
   // choices on the way (a new voice-over starts at its first episode before content.js brings the season
   // and episode back), and only the last one is news.
   setInterval(() => {
+    shareLink()
     const now = choice()
     if (!sameChoice(now, lastChoice)) {
       // A change from one file to another (not the lists' first build as the page loads).
@@ -526,10 +573,16 @@
     const tick = action === 'tick'
     const isSync = action === 'sync'
     const mine = choice()
+    // A link for a refused title: it plays what the others play. News when nothing plays yet, when it is for
+    // another episode or voice-over, or when it is the room's new link («link»: a switch's file once known, a
+    // paste); another viewer's own quality of the same episode, riding on its play or tick, is not.
+    const link = refusedPage ? toStreamLink(state.link) : ''
+    const fresh = !!link && link !== streamLink() && (!linkChoice || action === 'link' || !sameChoice(wanted(state, mine), linkChoice))
+    if (action === 'link' && !fresh) return
     // A choice of one's own not yet told to the room: the leader's tick does not undo it.
     const unsent = !sameChoice(mine, sentChoice)
     // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
-    if (tick && (!DRIFT_SYNC_ON || Date.now() < graceUntil || pendingChoice || switching() || unsent || cardShown() || applying)) return
+    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || pendingChoice || switching() || unsent || cardShown() || applying)) return
     if (!tick) graceUntil = Date.now() + ACTION_GRACE_MS
     if (isSync) clearTimeout(syncTimer)
     // States are applied in order: one that waits (a start, a switch) gives way to a newer one.
@@ -538,8 +591,19 @@
 
     // The voice-over and the episode first: the time belongs to them. Only a switch and the newcomer's
     // sync decide them; the leader's tick and a play, a pause or a seek of another episode move none.
+    // A new link on a refused title brings its choice along (the deck shows what plays, the site sends no
+    // file for it there), then goes in, and the time is met in it once its length is known.
     const target = wanted(state, mine)
-    if (!sameChoice(target, mine)) {
+    if (fresh) {
+      if (!sameChoice(target, mine) && !pendingChoice) await switchChoice(target)
+      if (stale()) return
+      linkSent = link
+      linkChoice = target
+      fileChangedAt = Date.now()
+      window.cnysTakeLink?.(link)
+      await until(() => Number(api('duration')) > 0, START_WAIT_MS)
+      if (stale()) return
+    } else if (!sameChoice(target, mine)) {
       if (pendingChoice) {
         // The file is still loading: the time is asked for again once it plays, the play or pause held.
         resyncAfterSwitch = true
@@ -558,7 +622,7 @@
       if (setPlaying(state.playing)) toast(state.playing ? 'Друг включил видео' : 'Друг поставил на паузу')
       return
     }
-    if (action === 'switch') return
+    if (action === 'switch' && !fresh) return
 
     applying++
     try {
@@ -577,7 +641,7 @@
       if (cardKind === 'blocked') hideCard('blocked')
       const targetTime = time + (state.playing ? latency() : 0)
       // A seek, a newcomer's sync and a paused room are met to the frame; a playing room within DRIFT_MAX_S.
-      const tolerance = action === 'seek' || isSync || !state.playing ? SEEK_TOLERANCE_S : DRIFT_MAX_S
+      const tolerance = action === 'seek' || isSync || fresh || !state.playing ? SEEK_TOLERANCE_S : DRIFT_MAX_S
       let moved = false
       if (Math.abs(playerTime() - targetTime) > tolerance) {
         seekTo(targetTime)
@@ -585,7 +649,8 @@
       }
       const played = setPlaying(state.playing) || started
 
-      // The leader's tick corrects in silence; what a person did is said.
+      // The leader's tick corrects in silence; what a person did is said. A new link is said always.
+      if (fresh && !isSync) return toast(`Включено видео друга, ${clock(time)}`)
       if (tick) return
       if (isSync) return toast(`Вы смотрите вместе, с ${clock(time)}`)
       if (action === 'seek' && moved) return toast(`Друг перемотал на ${clock(time)}`)
@@ -634,6 +699,8 @@
       wantRoom = false
       store.set(ROOM_ON_KEY, '1')
       lastChoice = sentChoice = choice()
+      // The others of this room have not heard this page's link yet.
+      linkSent = ''
       if (size > 1) {
         // The leader was asked by the server; once more if its answer does not come.
         clearTimeout(syncTimer)

@@ -182,11 +182,9 @@ function buildFirstScreen() {
   for (const label of $$('h2', anchors.info)) label.setAttribute('role', 'none')
   document.documentElement.classList.add('cnys-title-ready')
 
-  // The room button appears once the player exists: without it there is nothing to sync. The player a
-  // refused title gets (refused.js) plays only a link of the viewer's own, and the room is not loaded there.
+  // The room button appears once the player exists: without it there is nothing to sync.
   const reveal = () => {
     if (!$('#oframecdnplayer')) return false
-    if (document.documentElement.classList.contains('cnys-refused')) return true
     together.hidden = false
     return true
   }
