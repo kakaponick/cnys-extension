@@ -29,7 +29,7 @@ const context = browser.contexts()[0]
 
 const manager = await context.newPage()
 await manager.goto('chrome://extensions/')
-const state = await manager.evaluate(async () => {
+const reload = () => manager.evaluate(async () => {
   // Without developer mode a reloaded unpacked extension comes back switched off.
   await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })
   const unpacked = async () => (await chrome.developerPrivate.getExtensionsInfo()).filter(item => item.location === 'UNPACKED')
@@ -37,6 +37,15 @@ const state = await manager.evaluate(async () => {
   await new Promise(done => setTimeout(done, 1500))
   return (await unpacked()).map(item => `${item.name} ${item.version} ${item.state}`)
 })
+let state = await reload()
+// A reload that failed (its files were being copied by another reload at that moment) unloads the extension,
+// and one loaded from the command line does not come back by itself: it is loaded again from .dev/ext.
+if (!state.length) {
+  const session = await browser.newBrowserCDPSession()
+  await session.send('Extensions.loadUnpacked', { path: extDir })
+  await session.detach()
+  state = (await reload()).map(line => `${line} (loaded again)`)
+}
 await manager.close()
 
 const pages = context.pages().filter(page => /^https?:/.test(page.url()))
