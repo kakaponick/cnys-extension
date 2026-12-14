@@ -32,6 +32,9 @@
   const SEEK_TOLERANCE_S = 0.75 // a seek, or a newcomer's sync, closer than this is not repeated
   const ACTION_GRACE_MS = 2500 // after a play, pause, seek or switch, the leader's ticks are not applied
   const ECHO_MS = 1500 // a player event this soon after the room's command is that command coming back
+  // Playerjs says «seek» only once the frame at the new time has loaded: 0.2 to 2 s, more on a slow network.
+  // The room's seek is told from the viewer's own by its time, so its echo is waited for this long.
+  const SEEK_ECHO_MS = 10000
   const PLAY_CHECK_MS = 1200 // a play that has not started by then was refused by the browser
   const START_WAIT_MS = 5000 // for the first frame of a video that never played
   const SWITCH_WAIT_MS = 10000 // for a voice-over or an episode the room switched to
@@ -80,6 +83,8 @@
   const ROOM_LINK_EVENT = 'cnys-room-link'
   // This page's site gives no file (refused.js built the player): what plays comes from a link.
   const refusedPage = document.documentElement.classList.contains('cnys-refused')
+  // The site's player frame (Playerjs builds it; player.js draws the bar in it).
+  const PLAYER_FRAME = '#oframecdnplayer'
 
   // ---------- The player ----------
   const api = (...args) => {
@@ -93,6 +98,8 @@
   const playerTime = () => Number(api('time')) || 0
   const isPlaying = () => api('playing') === true
   const isStarted = () => !!api('started')
+  // The player's video on its way to a new time: Playerjs reports the seek only once it is there.
+  const isSeeking = () => !!$(`${PLAYER_FRAME} video`)?.seeking
   // The voice-over, season and episode on screen. The season is the playing episode's: the season tabs
   // only turn the page of episodes.
   const choice = () => {
@@ -402,6 +409,17 @@
       }, SEEK_SEND_MS)
     }
   }
+  // A seek begins at the video, a second or two before Playerjs reports it (onPlayerEvent): the leader's
+  // tick heard meanwhile would take the player back to where it stood, and the seek, reported with the
+  // tick's time, would pass for the room's echo and reach nobody. Heard on the way down: media events do
+  // not bubble, and a refused title's video comes later.
+  document.addEventListener(
+    'seeking',
+    event => {
+      if (event.target.closest?.(PLAYER_FRAME)) graceUntil = Math.max(graceUntil, Date.now() + ACTION_GRACE_MS)
+    },
+    true,
+  )
   const previousEvents = window.PlayerjsEvents
   window.PlayerjsEvents = (event, id, data) => {
     if (typeof previousEvents === 'function') previousEvents(event, id, data)
@@ -513,7 +531,7 @@
   }
 
   function seekTo(time) {
-    expect('seek', ECHO_MS, time)
+    expect('seek', SEEK_ECHO_MS, time)
     api('seek', time)
   }
 
@@ -582,7 +600,8 @@
     // A choice of one's own not yet told to the room: the leader's tick does not undo it.
     const unsent = !sameChoice(mine, sentChoice)
     // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
-    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || pendingChoice || switching() || unsent || cardShown() || applying)) return
+    // Nor while the player is still on its way to a new time (a seek on a slow network outlasts the grace).
+    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || pendingChoice || switching() || unsent || cardShown() || applying)) return
     if (!tick) graceUntil = Date.now() + ACTION_GRACE_MS
     if (isSync) clearTimeout(syncTimer)
     // States are applied in order: one that waits (a start, a switch) gives way to a newer one.
@@ -903,9 +922,9 @@
   const live = roomBar.querySelector('.cnys-room__live')
 
   // Into the player's bar (player.js leaves a slot), and back to the body if the player is rebuilt.
-  const frame = () => $('#oframecdnplayer')
+  const frame = () => $(PLAYER_FRAME)
   const placeRoom = () => {
-    const slot = $('#oframecdnplayer .cnys-pl__room')
+    const slot = $(`${PLAYER_FRAME} .cnys-pl__room`)
     if (slot) {
       if (roomBar.parentNode !== slot) slot.append(roomBar)
     } else if (!roomBar.isConnected) {

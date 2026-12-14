@@ -174,6 +174,40 @@ test('a drag on the track sends a few seeks, and the other viewer ends where the
   await closeAll(host, guest)
 })
 
+// The site's player reports a seek only once the frame at the new time has loaded (up to 2 s, more on a
+// slow network); the leader ticks every 5 s.
+const seeksSent = v => v.sent().then(list => list.filter(m => m.d?.action === 'seek').length)
+
+test('a seek whose frame loads slowly is not undone by the leader\'s tick, and reaches the room', async () => {
+  const { host, guest } = await pair({ guestQuery: '?seekLoad=6000' })
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await guest.clearSent()
+  // The follower seeks; the leader's tick comes while the frame there still loads.
+  await guest.api('seek', 2000)
+  await host.waitFor(() => window.__fake.state.time > 1990, null, 12000)
+  const [h, g] = [await host.time(), await guest.time()]
+  assert.ok(g > 1990 && near(h, g, 1.5), `host ${h.toFixed(1)}, guest ${g.toFixed(1)}`)
+  assert.equal(await seeksSent(guest), 1)
+  await closeAll(host, guest)
+})
+
+test('the room\'s seek reported late by the player does not go back to the room', async () => {
+  const { host, guest } = await pair({ guestQuery: '?seekLoad=2500' })
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.clearSent()
+  await guest.clearSent()
+  await host.api('seek', 1500)
+  await guest.waitToast('Друг перемотал на 25:00')
+  await sleep(4000)
+  assert.equal(await seeksSent(guest), 0)
+  assert.equal(await seeksSent(host), 1)
+  assert.equal(await host.time(), 1500)
+  await closeAll(host, guest)
+})
+
 test('drift: a follower whose film runs fast or slow is pulled back by the leader', async () => {
   const { host, guest } = await pair()
   await accept(guest)

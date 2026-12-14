@@ -10,6 +10,9 @@
 //     content.js brings them back on the site (from the room's data, else the ones on screen);
 //   - ?voices=56,111 lists the voice-overs this viewer has (a Premium one may be missing).
 //   - ?startDelay=<ms>: the first play takes this long to start (a slow first frame).
+//   - a seek moves the time at once and its <video> says «seeking»; «seek» is reported once the frame at
+//     the new time has loaded, ?seekLoad=<ms> later (0 by default). A seek that overtakes one still loading
+//     is reported alone, with its own time.
 // The page's address sets the start: ?t=56&s=1&e=1&time=0&block=0&rate=1&started=0&voices=56,111
 ;(() => {
   const params = new URLSearchParams(location.search)
@@ -30,9 +33,15 @@
     block: params.get('block') === '1',
     rate: Number(params.get('rate') || 1),
     startDelay: Number(params.get('startDelay') || 0),
+    seekLoad: Number(params.get('seekLoad') || 0),
+    seeking: false,
     starting: false,
     plays: 0,
   }
+  // The video inside the player's frame, as far as room.js looks at it: its «seeking» and its event.
+  const video = Object.assign(document.createElement('video'), { hidden: true })
+  Object.defineProperty(video, 'seeking', { get: () => state.seeking })
+  let seekTimer = 0
   let pressed = false
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => (pressed = true), true)
   const emit = (event, data) => setTimeout(() => window.PlayerjsEvents?.(event, 'cdnplayer', data), EVENT_DELAY_MS)
@@ -71,7 +80,13 @@
         case 'seek':
           if (!state.started) return
           state.time = Math.max(0, Number(value) || 0)
-          emit('seek', state.time)
+          state.seeking = true
+          video.dispatchEvent(new Event('seeking'))
+          clearTimeout(seekTimer)
+          seekTimer = setTimeout(() => {
+            state.seeking = false
+            emit('seek', state.time)
+          }, state.seekLoad)
           return
         case 'time':
           return state.time
@@ -175,6 +190,7 @@
     choice: () => ({ translator, season, episode }),
   }
   document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('oframecdnplayer').prepend(video)
     buildVoices()
     build()
   })
