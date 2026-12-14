@@ -462,6 +462,8 @@
   const previousEvents = window.PlayerjsEvents
   window.PlayerjsEvents = (event, id, data) => {
     if (typeof previousEvents === 'function') previousEvents(event, id, data)
+      // A new quality's file sought back to the old place by Playerjs itself (player.js holds it quiet).
+      if (window.cnysQuiet?.()) return
     try {
       onPlayerEvent(event, data)
     } catch (error) {

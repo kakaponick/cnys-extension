@@ -258,6 +258,14 @@ test('a seek goes to the room before the frame here has loaded, and its late rep
 
 test('drift: a follower whose film runs fast or slow is pulled back by the leader', async () => {
   const { host, guest } = await pair()
+  // A new quality's file sought back to its place by Playerjs itself, while player.js holds the page quiet
+  // (window.cnysQuiet), is not the viewer's seek.
+  await host.page.evaluate(() => {
+    window.cnysQuiet = () => true
+    window.CDNPlayer.api('seek', 900)
+  })
+  await sleep(500)
+  assert.equal((await host.sent()).filter(m => m.d?.action === 'seek').length, 1)
   await accept(guest)
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)

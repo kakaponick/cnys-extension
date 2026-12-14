@@ -370,6 +370,37 @@
       }).observe(room, { attributes: true, attributeFilter: ['data-state'] })
   }
 
+  // A quality chosen in the settings is another file, and Playerjs starts it whatever stood before, then seeks
+  // it back to the old place: a film that stood paused would play, and the room would hear a play and a seek
+  // of the viewer's own and pass them to everyone. Until the new file has its frame (holdQuality), the page
+  // does not hear the player, room.js asks window.cnysQuiet before it sends a seek, and a film that stood
+  // paused is paused again as Playerjs starts it.
+  let qualityHold = null // { paused, until }
+  const holding = () => !!qualityHold && Date.now() < qualityHold.until
+  {
+    const heard = window.PlayerjsEvents
+    window.PlayerjsEvents = (event, id, data) => {
+      if (holding() && !FOREIGN_HEARD.has(event)) {
+        if (event === 'play' && qualityHold.paused) setTimeout(() => api('pause'))
+        return
+      }
+      if (typeof heard === 'function') heard(event, id, data)
+    }
+    window.cnysQuiet = holding
+  }
+  const holdQuality = (shown, paused) => {
+    const hold = (qualityHold = { paused, until: Date.now() + SWITCH_SHOWN_MAX })
+    const timer = setInterval(() => {
+      const v = document.querySelector(PLAYER_VIDEO)
+      if (qualityHold !== hold) return clearInterval(timer)
+      if (!(shown.framed() && v && !v.seeking) && holding()) return
+      clearInterval(timer)
+      if (paused && v && !v.paused) api('pause')
+      // The pause above is Playerjs's own news too: heard by nobody, the hold ends a step later.
+      setTimeout(() => qualityHold === hold && (qualityHold = null), SWITCH_STEP)
+    }, SWITCH_STEP)
+  }
+
   const svg = (body, size = 24) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
   const ICONS = {
@@ -756,7 +787,9 @@
     }
 
     // ---------- Actions ----------
+    // The viewer's own press ends a quality's hold (holdQuality): it is news to the room.
     const toggle = () => {
+      qualityHold = null
       if (playing()) api('pause')
       else api('play')
     }
@@ -1025,7 +1058,7 @@
       // Another quality is another file, a second or two away: the frame goes black while it loads.
       if (key === 'quality') {
         const name = (api('qualities') || [])[value]
-        if (name && name !== api('quality')) showSwitch(`Качество ${name}`)
+        if (name && name !== api('quality')) holdQuality(showSwitch(`Качество ${name}`), !playing())
       }
       api(key, value)
       setTimeout(() => {
