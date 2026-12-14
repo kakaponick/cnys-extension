@@ -91,11 +91,13 @@
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
   const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
   // A title the site refuses in this region: refused.js built the player without a file, and puts this
-  // class on <html> first. Until a link of the viewer's own plays, the player is bare: no controls, only the
-  // site's word and the field for a link. Every file here is a pasted one: no episode to go back to, no
-  // episode's link to copy, and a switch of episode on the page does not end what plays.
+  // class on <html> first. Until a link of the viewer's own plays, the player is bare: the bar without play,
+  // and the site's word with the field for a link in the middle. Every file here is a pasted one: no episode
+  // to go back to, no episode's link to copy, and a switch of episode on the page does not end what plays.
   const REFUSED = 'cnys-refused'
   const refused = STREAM_ON && root.classList.contains(REFUSED)
+  // The keys a bare player still answers: full screen, the sound, the menu's Escape. Play and seek have no file.
+  const BARE_KEYS = new Set(['KeyF', 'KeyM', 'ArrowUp', 'ArrowDown', 'Escape'])
   const BARE_FIELD = 'cnys-pl-bare-field' // id of the bare player's field
   const BARE_NOTE = 'cnys-pl-bare-note' // id of the hint (or complaint) under it
   // A playlist the player can take as one file: http(s), a path ending in .m3u8, and none of the characters
@@ -999,7 +1001,7 @@
       ui.menu.innerHTML = `
         <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Ссылка на поток</span></button>
         <div class="cnys-pl__return-slot"></div>
-        <button class="cnys-pl__item cnys-pl__copy" type="button" data-act="copy"><span>Копировать ссылку</span><span class="cnys-pl__value"></span>${ICONS.link}</button>
+        ${refused && !foreign ? '' : `<button class="cnys-pl__item cnys-pl__copy" type="button" data-act="copy"><span>Копировать ссылку</span><span class="cnys-pl__value"></span>${ICONS.link}</button>`}
         <label class="cnys-pl__caption" for="${PASTE_FIELD}">Смотреть свою ссылку</label>
         <form class="cnys-pl__paste" novalidate>
           <input class="cnys-pl__field" id="${PASTE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="${PASTE_NOTE}">
@@ -1103,8 +1105,13 @@
       ui.away.hidden = !foreign || refused
       ui.awayBack.textContent = backWords()
     }
-    // The bare player: until the first link plays (player.css hides the controls and shows the field).
-    const paintBare = () => set('is-bare', refused && !foreign)
+    // The bare player: until the first link plays. The bar stands with the play button dimmed, the field holds
+    // the middle (player.css).
+    const paintBare = () => {
+      const on = refused && !foreign
+      set('is-bare', on)
+      ui.play.disabled = on
+    }
     if (STREAM_ON)
       listeners.add(() => {
         paintAway()
@@ -1309,7 +1316,7 @@
     window.addEventListener(
       'keydown',
       event => {
-        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged() || bare()) return
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged() || (bare() && !BARE_KEYS.has(event.code))) return
         const target = event.target
         if (target.closest?.('input:not(.cnys-pl__level), textarea, select, [contenteditable="true"], [contenteditable=""]')) return
         // The deck and the room keep the keys they press and move with; the player's letters (K, J, L, M,

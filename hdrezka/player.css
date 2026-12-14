@@ -909,21 +909,24 @@ html.cnys body .cnys-pl__note.is-error {
 }
 
 /* ---------- The bare player: a refused title, no link yet ----------
-   refused.js built the site's player without a file where the region's stub stood. Until the first link
-   plays there is nothing to control: the controls are away, and the middle holds the site's word, as the
-   stub did, with the field for a link of one's own under it. */
+   refused.js built the site's player without a file where the region's stub stood. It looks a player from
+   the first moment: the black picture, the bar with what works without a file (volume, settings, full
+   screen) and the play button dimmed. The middle holds the site's word, as the stub did, with the field for
+   a link of one's own under it, in the big button's place. */
 
-html.cnys body .cnys-pl.is-bare {
-  background: var(--c-surface-1);
-}
-
-html.cnys body .cnys-pl.is-bare .cnys-pl__scrim,
-html.cnys body .cnys-pl.is-bare .cnys-pl__bar,
 html.cnys body .cnys-pl.is-bare .cnys-pl__big,
 html.cnys body .cnys-pl.is-bare .cnys-pl__resume,
-html.cnys body .cnys-pl.is-bare .cnys-pl__spin,
-html.cnys body .cnys-pl.is-bare .cnys-pl__top {
+html.cnys body .cnys-pl.is-bare .cnys-pl__spin {
   display: none;
+}
+
+html.cnys body .cnys-pl__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+html.cnys body .cnys-pl__btn:disabled:hover {
+  background: none;
 }
 
 html.cnys body .cnys-pl__bare {
