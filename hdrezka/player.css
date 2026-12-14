@@ -247,11 +247,78 @@ html.cnys body .cnys-pl__big svg {
   width: 42%;
   height: 42%;
   filter: var(--icon-neon-large);
+  transition: filter var(--glow-time) var(--ease);
 }
 
 html.cnys body .cnys-pl__big:hover {
   scale: 1.06;
   background: var(--c-accent-fill-hover) !important;
+}
+
+/* Under the pointer the button lights the picture round it, as a neon sign lights the wall it hangs
+   on: the logo's glow, blurred, spills past its edge onto the frame, and the glow inside and out turns
+   a sixth of a circle, as the room's aurora does under the pointer; the triangle's halo burns
+   brighter. Off the pointer the light draws back into the button. The spill is a ring: the glow
+   (base.css lays it inside the button as ::before) widened by --spill-reach on every side, its blot
+   drawn --spill-zoom times larger so its brightest part falls past the edge rather than its faded
+   rim, blurred, its middle cut away where the button stands, fading outwards as light does. The source
+   gets the glow's colour back by color-dodge; the button is a layer of its own and cannot blend with
+   the frame, so --spill-saturate gives it back. */
+html.cnys body .cnys-pl__big {
+  --spill-reach: 45%;
+  --spill-zoom: 200%;
+  --spill-blur: 16px;
+  --spill-saturate: 2.2;
+  --spill-strength: 0.9;
+}
+
+html.cnys body .cnys-pl__big::before {
+  transition: rotate var(--glow-time) var(--ease);
+}
+
+html.cnys body .cnys-pl__big::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--spill-reach));
+  z-index: -1;
+  border-radius: var(--r-full);
+  background: var(--c-accent-glow);
+  background-size: var(--spill-zoom);
+  filter: blur(var(--spill-blur)) saturate(var(--spill-saturate));
+  /* From the button's edge (its radius over the ring's) the light falls off to nothing at the ring's rim. */
+  -webkit-mask: radial-gradient(closest-side, transparent 50%, black 56%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 50%, black 56%, transparent 100%);
+  opacity: 0;
+  scale: 0.8;
+  pointer-events: none;
+  transition:
+    opacity var(--glow-time) var(--ease),
+    scale var(--glow-time) var(--ease),
+    rotate var(--glow-time) var(--ease);
+}
+
+html.cnys body .cnys-pl__big:is(:hover, :focus-visible)::after {
+  opacity: var(--spill-strength);
+  scale: 1;
+  rotate: var(--glow-turn);
+}
+
+html.cnys body .cnys-pl__big:is(:hover, :focus-visible)::before {
+  rotate: var(--glow-turn);
+}
+
+html.cnys body .cnys-pl__big:is(:hover, :focus-visible) svg {
+  filter: var(--icon-neon-large-lit);
+}
+
+/* With less motion the light comes on where it stands: no turn, no growth. */
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body .cnys-pl__big::before,
+  html.cnys body .cnys-pl__big::after {
+    rotate: none !important;
+    scale: none;
+    transition-duration: 1ms;
+  }
 }
 
 html.cnys body .cnys-pl__big:active {

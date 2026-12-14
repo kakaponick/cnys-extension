@@ -134,6 +134,8 @@
   /* An icon as thick as the tube (the big play button's triangle): the source's halo at its own scale,
      a blur of 9.5 on a tube 43 wide. */
   --icon-neon-large: drop-shadow(0 -3px 9px var(--c-logo-halo-top)) drop-shadow(0 3px 9px var(--c-logo-halo-bottom));
+  /* The same halo burning brighter, under the pointer. */
+  --icon-neon-large-lit: drop-shadow(0 -3px 14px var(--c-logo-halo-top)) drop-shadow(0 3px 14px var(--c-logo-halo-bottom));
   --c-accent-line: var(--c-light);
   --shadow-neon: 0 -1px 4px var(--c-logo-halo-top), 0 1px 8px var(--c-logo-halo-bottom);
   /* The accent laid thin over a dark surface: the plate under an accent icon. */
@@ -232,6 +234,10 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --fast: 120ms;
   --slow: 220ms;
+  /* The logo's glow under the pointer: how long it takes to spill and turn, and how far it turns (as
+     far as the room's aurora turns under the pointer). */
+  --glow-time: 1s;
+  --glow-turn: 60deg;
 
   /* Layers */
   --z-header: 100;
