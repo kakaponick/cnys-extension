@@ -69,6 +69,71 @@
   const seekStep = () => pref(SEEK_KEY, SEEK_STEPS, SEEK_DEFAULT)
   const hideDelay = () => pref(HIDE_KEY, HIDE_DELAYS, HIDE_DEFAULT)
 
+  // The stream's link: a row of the settings asks the site for the playlist (.m3u8) of what plays now (the
+  // voice-over, season, episode and quality chosen) and puts it on the clipboard, for another player. The
+  // CDN signs the link for about a day and serves it to any page. STREAM_COPY_ON = false drops the row.
+  const STREAM_COPY_ON = true
+  const STREAM_ENDPOINT = '/ajax/get_cdn_series/'
+  // What the site's own switches send. The title's numbers stand in its inline call: initCDNSeriesEvents(id,
+  // voice, season, episode…) or initCDNMoviesEvents(id, voice, camrip, ads, director…); the voice-over and the
+  // episode chosen since are the active items.
+  const streamRequest = () => {
+    const code = [...document.scripts].map(s => s.textContent).find(t => t.includes('initCDN')) || ''
+    const init = code.match(/initCDN(Series|Movies)Events\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+))?/)
+    if (!init) return null
+    const [, kind, id, voice, a, b, c] = init
+    const chosen = document.querySelector('.b-translator__item.active')?.dataset || {}
+    const body = new URLSearchParams({ id, translator_id: chosen.translator_id || voice, favs: document.querySelector('#ctrl_favs')?.value || '' })
+    if (kind === 'Series') {
+      const episode = document.querySelector('.b-simple_episode__item.active')?.dataset || {}
+      body.set('season', episode.season_id || a)
+      body.set('episode', episode.episode_id || b)
+      body.set('action', 'get_stream')
+    } else {
+      body.set('is_camrip', chosen.camrip ?? a)
+      body.set('is_ads', chosen.ads ?? b)
+      body.set('is_director', chosen.director ?? c ?? '0')
+      body.set('action', 'get_movie')
+    }
+    return body
+  }
+  // The answer's url lists the mirrors of each quality: "[360p]https://a/….m3u8 or https://b/….m3u8,[480p]…".
+  const streamLinks = text => {
+    const out = {}
+    for (const [, quality, mirrors] of String(text || '').matchAll(/\[([^\]]+)\]([^,[]+)/g)) {
+      const link = mirrors
+        .split(' or ')
+        .map(s => s.trim())
+        .find(s => /^https:\/\/\S+\.m3u8$/.test(s))
+      if (link) out[quality] = link
+    }
+    return out
+  }
+  // The quality the player plays, else the best one the site gave.
+  const streamLink = async () => {
+    const body = streamRequest()
+    if (!body) throw new Error('no title')
+    const response = await fetch(`${STREAM_ENDPOINT}?t=${Date.now()}`, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    const links = streamLinks((await response.json())?.url)
+    const qualities = Object.keys(links)
+    if (!qualities.length) throw new Error('no link')
+    return links[api('quality')] || links[qualities[qualities.length - 1]]
+  }
+  const copyText = async text => {
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    } catch {}
+    // The old way, for a page the clipboard API refuses (the document lost the focus meanwhile).
+    const field = Object.assign(document.createElement('textarea'), { value: text })
+    field.style.cssText = 'position:fixed;opacity:0'
+    document.body.append(field)
+    field.select()
+    const done = document.execCommand('copy')
+    field.remove()
+    if (!done) throw new Error('clipboard')
+  }
+
   const svg = (body, size = 24) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
   const ICONS = {
@@ -85,6 +150,7 @@
     back: svg('<path d="M15 5.5 8.5 12l6.5 6.5"/>', 20),
     more: svg('<path d="M9.5 5.5 16 12l-6.5 6.5"/>', 18),
     check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18),
+    link: svg('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>', 18),
     rewind: svg('<path d="M11 6.5 4.5 12l6.5 5.5v-11ZM20 6.5 13.5 12l6.5 5.5v-11Z" fill="currentColor" stroke="none"/>'),
     forward: svg('<path d="M13 6.5 19.5 12 13 17.5v-11ZM4 6.5 10.5 12 4 17.5v-11Z" fill="currentColor" stroke="none"/>'),
   }
@@ -430,6 +496,20 @@
       // As long as its animation (player.css): a calm fade is longer.
       flashTimer = setTimeout(() => ui.flash.classList.remove('is-shown'), calm.matches ? 900 : 700)
     }
+    // The settings' «Копировать ссылку на поток»: one request at a time, a sign for the outcome.
+    let copying = false
+    const copyStream = async () => {
+      if (copying) return
+      copying = true
+      try {
+        await copyText(await streamLink())
+        flash(ICONS.link, 'Скопировано', 'Ссылка на поток скопирована')
+      } catch {
+        flash(ICONS.link, 'Ошибка', 'Не удалось скопировать ссылку на поток')
+      } finally {
+        copying = false
+      }
+    }
 
     // ---------- Actions ----------
     const toggle = () => {
@@ -715,9 +795,11 @@
           ? `[data-open="${held.open}"]`
           : held.toggle
             ? `[data-toggle="${held.toggle}"]`
-            : held.key
-              ? `[data-key="${held.key}"][data-value="${held.value}"]`
-              : '[data-back]')
+            : held.act
+              ? `[data-act="${held.act}"]`
+              : held.key
+                ? `[data-key="${held.key}"][data-value="${held.value}"]`
+                : '[data-back]')
       paintMenu()
       if (again) (ui.menu.querySelector(again) || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     }
@@ -725,9 +807,12 @@
       const list = sections()
       const page = list.find(section => section.key === menuPage)
       if (!page) {
-        // The light's switch heads the list, as on YouTube; the lists of values follow.
+        // The light's switch heads the list, as on YouTube; the lists of values follow, the stream's link last.
         const light = AMBIENT_ON
           ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Режим подсветки</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
+          : ''
+        const link = STREAM_COPY_ON
+          ? `<button class="cnys-pl__item" type="button" role="menuitem" data-act="stream"><span>Копировать ссылку на поток</span>${ICONS.link}</button>`
           : ''
         ui.menu.innerHTML =
           light +
@@ -736,7 +821,8 @@
               section =>
                 `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${section.value}</span>${ICONS.more}</button>`,
             )
-            .join('')
+            .join('') +
+          link
       } else {
         ui.menu.innerHTML =
           `<button class="cnys-pl__item cnys-pl__head" type="button" role="menuitem" data-back>${ICONS.back}<span>${page.name}</span></button>` +
@@ -774,6 +860,13 @@
       if (item.dataset.toggle === 'ambient') {
         setAmbient(!ambientLit())
         item.setAttribute('aria-checked', String(ambientLit()))
+        return
+      }
+      // The menu closes at once; the sign in the middle tells how the copy went a moment later.
+      if (item.dataset.act === 'stream') {
+        closeMenu()
+        if (event.detail === 0) ui.gear.focus({ preventScroll: true })
+        copyStream()
         return
       }
       if (item.dataset.open) menuPage = item.dataset.open
