@@ -55,7 +55,7 @@ html.cnys .cnys-room__pill:active {
 }
 
 html.cnys .cnys-room__pill:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 
@@ -70,7 +70,7 @@ html.cnys .cnys-room__logo {
 }
 
 html.cnys .cnys-room__status {
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
   text-align: left;
 }
 
@@ -122,7 +122,8 @@ html.cnys .cnys-room__count {
   padding: 0 6px;
   box-sizing: border-box;
   border-radius: var(--r-full);
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   color: var(--c-on-accent);
   font: 700 13px/1 var(--font);
   font-variant-numeric: tabular-nums;
@@ -148,7 +149,7 @@ html.cnys .cnys-room__aura {
   height: 100px;
   margin: -50px 0 0 -50px;
   opacity: 0;
-  filter: blur(16px);
+  filter: blur(12px);
   pointer-events: none;
   /* Turns only while it is seen: a blurred layer turning under an opacity of 0 cost a composite every
      frame for nothing, on every page with a player. */
@@ -160,12 +161,13 @@ html.cnys .cnys-room:not([data-state="off"]) .cnys-room__aura {
   animation-play-state: running;
 }
 
-/* The logo's own colours, its pink and its blue, around the accent. */
+/* The logo's glow, as in its source: the angular gradient, clipped to a blot, blurred by 12 % of its
+   size, turning. */
 html.cnys .cnys-room__blob {
   display: block;
   width: 100px;
   height: 100px;
-  background: conic-gradient(from 180deg at 50% 50%, var(--c-brand-pink) 0deg, var(--c-accent) 47deg, var(--c-brand-blue) 195deg, var(--c-brand-pink) 360deg);
+  background: var(--c-logo-glow);
   clip-path: url(#cnys-blob);
   transition: transform 1s ease-out;
 }
@@ -185,7 +187,7 @@ html.cnys .cnys-room[data-state="live"] .cnys-room__aura {
 
 html.cnys .cnys-room:is([data-state="lost"], [data-state="failed"]) .cnys-room__aura {
   opacity: 0.3;
-  filter: blur(16px) grayscale(1);
+  filter: blur(12px) grayscale(1);
 }
 
 /* Someone came: one ring of light leaves the pill. */
@@ -328,19 +330,20 @@ html.cnys .cnys-room__seat.is-me img {
   object-fit: cover;
 }
 
-/* Another viewer: a ring of the logo's colours round a dark seat with a figure. */
+/* Another viewer: a ring of the logo's glow round a dark seat with a figure, turned a third further
+   for each next viewer. */
 html.cnys .cnys-room__seat.is-other {
   padding: var(--seat-ring);
-  background: conic-gradient(from 200deg, var(--c-brand-pink), var(--c-brand-blue), var(--c-brand-pink));
+  background: var(--c-logo-glow);
   color: var(--c-text-1);
 }
 
 html.cnys .cnys-room__seat.is-other[data-hue="1"] {
-  background: conic-gradient(from 40deg, var(--c-brand-blue), var(--c-accent), var(--c-brand-blue));
+  background: conic-gradient(from 210deg, var(--c-logo-glow-green) 0deg, var(--c-logo-glow-pink) 226.875deg, var(--c-logo-glow-cyan) 360deg);
 }
 
 html.cnys .cnys-room__seat.is-other[data-hue="2"] {
-  background: conic-gradient(from 120deg, var(--c-accent), var(--c-brand-pink), var(--c-accent));
+  background: conic-gradient(from 330deg, var(--c-logo-glow-green) 0deg, var(--c-logo-glow-pink) 226.875deg, var(--c-logo-glow-cyan) 360deg);
 }
 
 html.cnys .cnys-room__seat.is-other > span {
@@ -381,7 +384,7 @@ html.cnys .cnys-room__copy {
   border: 0;
   border-radius: var(--r-full);
   background: none;
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
   font: var(--row-font, var(--t-ui));
   text-align: left;
   white-space: nowrap;
@@ -391,8 +394,8 @@ html.cnys .cnys-room__copy {
 }
 
 html.cnys .cnys-room__copy:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
+  background: var(--c-media-tint-1);
+  color: var(--c-media-text-1);
 }
 
 html.cnys .cnys-room__copy:focus-visible {
@@ -423,7 +426,7 @@ html.cnys .cnys-room__invite-state {
 
 /* Second to «Повторить»: the link is ready all the same, quiet. */
 html.cnys .cnys-room__copy.is-second .cnys-room__seat.is-free {
-  border-color: rgb(255 255 255 / 0.35);
+  border-color: color-mix(in srgb, var(--c-light) 35%, transparent);
   color: var(--c-text-2);
 }
 
@@ -498,7 +501,7 @@ html.cnys .cnys-room__leave {
   border: 0;
   border-radius: var(--r-s);
   background: none;
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
   font: var(--row-font, var(--t-ui));
   text-align: left;
   cursor: pointer;
@@ -507,8 +510,8 @@ html.cnys .cnys-room__leave {
 }
 
 html.cnys .cnys-room__retry:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
+  background: var(--c-media-tint-1);
+  color: var(--c-media-text-1);
 }
 
 html.cnys .cnys-room__leave {
@@ -516,7 +519,7 @@ html.cnys .cnys-room__leave {
 }
 
 html.cnys .cnys-room__leave:hover {
-  background: color-mix(in srgb, var(--c-rate-low) 12%, transparent);
+  background: var(--c-rate-low-soft);
   color: var(--c-rate-low);
 }
 
@@ -576,12 +579,12 @@ html.cnys body #oframecdnplayer .cnys-room__pill {
   backdrop-filter: none;
   box-shadow: none;
   font: var(--row-font);
-  color: #fff;
+  color: var(--c-media-text-1);
 }
 
 html.cnys body #oframecdnplayer .cnys-room__pill:hover,
 html.cnys body #oframecdnplayer .cnys-room.is-open .cnys-room__pill {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--c-media-tint-2);
 }
 
 html.cnys body #oframecdnplayer .cnys-room__status,
@@ -603,7 +606,7 @@ html.cnys body #oframecdnplayer .cnys-room__pill .cnys-room__dot {
 /* Alone in the room: a quiet light, still. The accent is for the others' number; a ring calling and a
    glow beside the crisp icons of the bar drew the eye for the whole film. */
 html.cnys body #oframecdnplayer .cnys-room[data-state="waiting"] {
-  --room-light: rgb(255 255 255 / 0.7);
+  --room-light: color-mix(in srgb, var(--c-light) 70%, transparent);
 }
 
 html.cnys body #oframecdnplayer .cnys-room[data-state="waiting"] .cnys-room__pill .cnys-room__dot {
@@ -658,7 +661,7 @@ html.cnys .cnys-room-toast {
   background: color-mix(in srgb, var(--c-bg) 82%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  box-shadow: 0 8px 24px -8px var(--c-shadow-soft);
   color: var(--c-text-1);
   font: 500 15px/20px var(--font, "Onest", system-ui, sans-serif);
   pointer-events: none;

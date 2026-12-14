@@ -31,7 +31,7 @@ html.cnys body #top-nav.b-topnav_wrapper {
   padding: 0;
   border-radius: var(--r-full);
   background: none !important;
-  box-shadow: 0 0 0 1px var(--c-line), 0 12px 32px -12px rgb(0 0 0 / 0.7) !important;
+  box-shadow: 0 0 0 1px var(--c-line), 0 12px 32px -12px var(--c-shadow) !important;
   transition: translate var(--slow) var(--ease), box-shadow var(--slow) var(--ease);
 }
 
@@ -527,7 +527,8 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn {
   border: 0;
   border-radius: var(--r-m) !important;
   /* The main button of a form: the accent, as everywhere else. */
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-ui) !important;
   font-weight: 650 !important;
@@ -536,7 +537,7 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn {
 }
 
 html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
-  background: var(--c-accent-hover) !important;
+  background: var(--c-accent-fill-hover) !important;
 }
 
 /* Narrow windows: the rail lies down above the genres, as a row. */
@@ -577,7 +578,7 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
 html.cnys body #search {
   --cnys-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
   /* The icon inside the open field, in --c-text-3: part of the field, so it moves with it. */
-  --cnys-search-icon-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+  --cnys-search-icon-field: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
   /* The window: its top and width, shared by the field and the results. */
   --cnys-search-top: max(12vh, calc(var(--header-room) + var(--s-6)));
   --cnys-search-w: min(640px, calc(100vw - 2 * var(--s-4)));
@@ -681,7 +682,7 @@ html.cnys.cnys-search-open body #wrapper #search .b-search__field {
   background: var(--c-surface-2) var(--cnys-search-icon-field) 20px center / 20px 20px no-repeat !important;
   color: var(--c-text-1) !important;
   font: var(--t-body);
-  box-shadow: 0 0 0 1px var(--c-line), 0 24px 56px -12px rgb(0 0 0 / 0.75);
+  box-shadow: var(--shadow-float);
   translate: -50% 0;
   cursor: text;
   animation: cnys-search-in 200ms var(--ease) both;
@@ -860,7 +861,7 @@ html.cnys body .b-search__live_all {
 }
 
 html.cnys body .b-search__live_all:hover {
-  background: rgb(255 255 255 / 0.14) !important;
+  background: var(--c-tint-3) !important;
 }
 
 /* Account */
@@ -1274,14 +1275,15 @@ html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew {
   height: 32px;
   padding: 0 12px;
   border-radius: var(--r-m);
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-meta) !important;
   font-weight: 600 !important;
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew:hover {
-  background: var(--c-accent-hover) !important;
+  background: var(--c-accent-fill-hover) !important;
 }
 
 /* The mode switch of the site holds one mode («Основной») for now: a choice of one is not shown.

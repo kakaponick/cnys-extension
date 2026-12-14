@@ -51,7 +51,7 @@ html.cnys body textarea.b-field {
    under the heavy selector above, which beats .b-field:focus. */
 html.cnys body.b-theme__template__night select.b-select {
   padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5 12 16l6.5-6.5'/%3E%3C/svg%3E") !important;
   background-position: right 12px center !important;
   background-size: 16px !important;
   background-repeat: no-repeat !important;
@@ -83,13 +83,14 @@ html.cnys body .btn:hover {
 }
 
 html.cnys body .btn.btn-action {
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
   font-weight: 650;
 }
 
 html.cnys body .btn.btn-action:hover {
-  background: var(--c-accent-hover) !important;
+  background: var(--c-accent-fill-hover) !important;
 }
 
 html.cnys body .btn.btn-mini {
@@ -141,8 +142,8 @@ html.cnys body .b-tabs__main {
 
 @supports (animation-timeline: scroll()) {
   html.cnys body .b-tabs__main {
-    mask-image: linear-gradient(to right, transparent, #000 var(--cnys-tabs-fade-l),
-      #000 calc(100% - var(--cnys-tabs-fade-r)), transparent);
+    mask-image: linear-gradient(to right, transparent, black var(--cnys-tabs-fade-l),
+      black calc(100% - var(--cnys-tabs-fade-r)), transparent);
     animation: cnys-tabs-fade linear both;
     animation-timeline: scroll(self inline);
   }
@@ -413,7 +414,8 @@ html.cnys body .b-user__settings .hd-label-row label::after {
 /* Checked, the site turns this part into a tick drawn with two borders. */
 html.cnys body .b-user__settings .hd-label-row input:checked + label::before {
   border: 0;
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   transform: none;
 }
 
@@ -807,7 +809,7 @@ html.cnys-history .cnys-hist__bar.is-stuck::after {
 }
 
 html.cnys-history .cnys-hist__search {
-  --glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f97' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") 12px center / 18px no-repeat;
+  --glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='1.75' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") 12px center / 18px no-repeat;
   flex: 1 1 200px;
   box-sizing: border-box;
   min-width: 180px;
@@ -1059,7 +1061,7 @@ html.cnys-history .cnys-hist__cell {
 
 html.cnys-history .cnys-hist__cell:hover,
 html.cnys-history .cnys-hist__cell:focus-visible {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--c-tint-2);
 }
 
 html.cnys-history .cnys-hist__cell:disabled {
@@ -1135,7 +1137,7 @@ html.cnys-history .cnys-hist__play {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(13 14 16 / 0.45);
+  background: color-mix(in srgb, var(--c-bg) 45%, transparent);
   color: var(--c-text-1);
   opacity: 0;
   transition: opacity var(--fast) var(--ease);
@@ -1157,7 +1159,8 @@ html.cnys-history .cnys-hist__badge {
   left: var(--s-2);
   padding: 3px 8px;
   border-radius: var(--r-s);
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   font: var(--t-micro);
   font-weight: 650;
   color: var(--c-on-accent);
@@ -1187,7 +1190,7 @@ html.cnys-history .cnys-hist__progress {
   inset: auto var(--s-2) var(--s-2);
   height: var(--hist-meter-h);
   border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.25);
+  background: var(--c-media-track);
   overflow: hidden;
 }
 
@@ -1456,13 +1459,14 @@ html.cnys-history body .cnys-hist__next:hover .cnys-hist__go {
 html.cnys-history .cnys-hist__next.is-fresh .cnys-hist__go {
   padding: 2px var(--s-2);
   border-radius: var(--r-s);
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   color: var(--c-on-accent);
   transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys-history body .cnys-hist__next.is-fresh:hover .cnys-hist__go {
-  background: var(--c-accent-hover);
+  background: var(--c-accent-fill-hover);
   text-decoration: none;
 }
 
@@ -1610,7 +1614,7 @@ html.cnys-history .cnys-hist__ask .cnys-hist__yes {
 }
 
 html.cnys-history .cnys-hist__ask .cnys-hist__yes:hover {
-  background: color-mix(in srgb, var(--c-rate-low), white 18%);
+  background: var(--c-rate-low-hover);
 }
 
 /* What an action did, for a screen reader only. */
@@ -2177,7 +2181,8 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   padding: 0 18px;
   border: 0;
   border-radius: var(--r-m) !important;
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-ui);
   font-weight: 650;
@@ -2187,7 +2192,7 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover {
-  background: var(--c-accent-hover) !important;
+  background: var(--c-accent-fill-hover) !important;
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-payment_hist {

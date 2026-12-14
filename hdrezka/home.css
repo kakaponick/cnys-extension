@@ -133,7 +133,7 @@ html.cnys .cnys-resume__play {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(13 14 16 / 0.55);
+  background: color-mix(in srgb, var(--c-bg) 55%, transparent);
   color: var(--c-text-1);
   opacity: 0;
   transition: opacity var(--fast) var(--ease);
@@ -177,7 +177,8 @@ html.cnys .cnys-resume__fresh {
   margin-top: auto;
   padding: 3px 8px;
   border-radius: var(--r-s);
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   color: var(--c-on-accent);
   font: var(--t-micro);
   font-weight: 650;
@@ -210,7 +211,7 @@ html.cnys .cnys-resume__progress {
   height: 4px;
   margin-top: 2px;
   border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.1);
+  background: var(--c-tint-3);
   overflow: hidden;
 }
 
@@ -265,7 +266,7 @@ html.cnys .cnys-hero__inner::after {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, rgb(13 14 16 / 0.88) 0%, rgb(13 14 16 / 0.55) 55%, rgb(13 14 16 / 0.2) 100%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-bg) 88%, transparent) 0%, color-mix(in srgb, var(--c-bg) 55%, transparent) 55%, color-mix(in srgb, var(--c-bg) 20%, transparent) 100%);
 }
 
 html.cnys .cnys-hero__text {
@@ -312,7 +313,7 @@ html.cnys .cnys-hero__poster {
   aspect-ratio: 2 / 3;
   border-radius: var(--r-m);
   overflow: hidden;
-  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.8);
+  box-shadow: 0 24px 48px -16px var(--c-shadow);
 }
 
 html.cnys .cnys-hero__poster img {
@@ -544,8 +545,8 @@ html.cnys body .b-content__inline_sidebar {
   scrollbar-width: thin;
   scrollbar-color: var(--c-surface-3) transparent;
   /* The list fades out at the bottom edge: it reads as «there is more», not as a cut. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
   float: none;
 }
 

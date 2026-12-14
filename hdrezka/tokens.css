@@ -56,29 +56,126 @@
 }
 
 :root {
-  /* Colour */
-  --c-bg: #0d0e10;
-  --c-surface-1: #16181b;
-  --c-surface-2: #1f2226;
-  --c-surface-3: #2a2e33;
+  /* Colour. Every colour of the reskin is declared here and nowhere else; the other stylesheets take
+     a token, or mix one with transparent for a one-off alpha. The colours are the logo's, from its
+     source (Logo 512.svg), which has three layers: a grey ground, a tube, a glow behind the tube. */
+
+  /* The ground: a square running #444 at the lower left to #111 at the upper right. Its dark end is
+     the page. */
+  --c-logo-ground-light: #444;
+  --c-logo-ground-dark: #111;
+  --c-logo-ground: linear-gradient(to top right, var(--c-logo-ground-light), var(--c-logo-ground-dark));
+  /* The tube, the stroke of the mark: top to bottom. */
+  --c-logo-tube-top: #7b8ad8;
+  --c-logo-tube-bottom: #ce83c9;
+  --c-logo-tube: linear-gradient(to bottom, var(--c-logo-tube-top), var(--c-logo-tube-bottom));
+  /* The glow behind the tube: an angular gradient, blurred by 60 of the mark's 512 (12 % of its size).
+     It is light, never paint: what glows or rings (the room's aurora, the others' rings), not a fill. */
+  --c-logo-glow-green: #2bff88;
+  --c-logo-glow-pink: #fa8bff;
+  --c-logo-glow-cyan: #2bd2ff;
+  --c-logo-glow: conic-gradient(
+    from 90deg,
+    var(--c-logo-glow-green) 0deg,
+    var(--c-logo-glow-pink) 226.875deg,
+    var(--c-logo-glow-cyan) 360deg
+  );
+  /* The glow as it lies under the tube. The source blurs it by 60 over a blot ten times the tube's
+     width, so under any piece of the tube it shows at about a third of its strength and its seam
+     (where the cyan meets the green) melts: the same gradient at 35 %, the seam eased over 20deg on
+     each side. It is a layer of the accent fill, where no blur reaches. The hover shows it at 50 %. */
+  --c-logo-glow-seam: color-mix(in srgb, var(--c-logo-glow-cyan), var(--c-logo-glow-green));
+  --c-logo-glow-under: conic-gradient(
+    from 90deg,
+    color-mix(in srgb, var(--c-logo-glow-seam) 35%, transparent) 0deg,
+    color-mix(in srgb, var(--c-logo-glow-green) 35%, transparent) 20deg,
+    color-mix(in srgb, var(--c-logo-glow-pink) 35%, transparent) 226.875deg,
+    color-mix(in srgb, var(--c-logo-glow-cyan) 35%, transparent) 340deg,
+    color-mix(in srgb, var(--c-logo-glow-seam) 35%, transparent) 360deg
+  );
+  --c-logo-glow-under-hover: conic-gradient(
+    from 90deg,
+    color-mix(in srgb, var(--c-logo-glow-seam) 50%, transparent) 0deg,
+    color-mix(in srgb, var(--c-logo-glow-green) 50%, transparent) 20deg,
+    color-mix(in srgb, var(--c-logo-glow-pink) 50%, transparent) 226.875deg,
+    color-mix(in srgb, var(--c-logo-glow-cyan) 50%, transparent) 340deg,
+    color-mix(in srgb, var(--c-logo-glow-seam) 50%, transparent) 360deg
+  );
+  /* The tube's halo: the source lays a copy of the tube blurred by 9.5 (a box-shadow's 19px) behind it.
+     For the main action only. */
+  --shadow-tube:
+    0 0 19px color-mix(in srgb, var(--c-logo-tube-top) 45%, transparent),
+    0 0 19px color-mix(in srgb, var(--c-logo-tube-bottom) 30%, transparent);
+
+  /* Neutrals: pure grey, inside the ground's range; only the logo's tube and glow have a hue. The page
+     is the ground's dark end; the rest keep the lightness of the bluish greys they replaced, so the
+     contrasts stay where they were. */
+  --c-bg: var(--c-logo-ground-dark);
+  --c-surface-1: #181818;
+  --c-surface-2: #222;
+  --c-surface-3: #2e2e2e;
   --c-line: rgb(255 255 255 / 0.08);
   /* White laid over a dark surface: a resting fill, a hover, a pressed or open state. */
   --c-tint-1: rgb(255 255 255 / 0.06);
   --c-tint-2: rgb(255 255 255 / 0.08);
   --c-tint-3: rgb(255 255 255 / 0.12);
-  --c-text-1: #ecedee;
-  --c-text-2: #a9adb3;
-  --c-text-3: #8a8f97;
-  --c-accent: #c6f24e;
-  --c-accent-hover: #d5f77a;
-  --c-on-accent: #10140a;
-  --c-rate-high: #7bd35a;
+  --c-text-1: #ededed;
+  --c-text-2: #adadad;
+  /* Also written out as %238f8f8f in three data: icons (the search glass, a list's arrow) of shell.css
+     and account.css: a variable does not reach inside url(). */
+  --c-text-3: #8f8f8f;
+  --c-focus: var(--c-text-1);
+
+  /* The accent is the logo, drawn as its source draws it: the main action, the chosen episode, a live
+     room. A fill (a button, a badge, the played part of the rail, a switch that is on) is the source's
+     three layers: the ground, the glow laid on it in color-dodge, the tube laid on that in
+     color-dodge, so the tube lights up as in the mark. Every rule that takes the fill takes its blend
+     too (--c-accent-fill-blend). The hover lets more of the glow through. Where one colour is needed
+     (text, a light, a selection, the caret) it is the glow's pink. Dark text where a label sits on the
+     fill: 5.2 or more. */
+  --c-accent: var(--c-logo-glow-pink);
+  --c-accent-fill: var(--c-logo-tube), var(--c-logo-glow-under), var(--c-logo-ground);
+  --c-accent-fill-hover: var(--c-logo-tube), var(--c-logo-glow-under-hover), var(--c-logo-ground);
+  --c-accent-fill-blend: color-dodge, color-dodge, normal;
+  --c-on-accent: var(--c-logo-ground-dark);
+  /* The accent laid thin over a dark surface: the plate under an accent icon. */
+  --c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
+
+  /* Ratings and states. Green is the glow's; amber and red are no part of the logo, and say a warning
+     and a fault wherever they show. */
+  --c-rate-high: var(--c-logo-glow-green);
   --c-rate-mid: #e5c04a;
   --c-rate-low: #f0705a;
-  --c-scrim: rgb(13 14 16 / 0.72);
-  /* The logo's neon (images/logo48.png): the room's aurora only. */
-  --c-brand-pink: #fa8bff;
-  --c-brand-blue: #2bd2ff;
+  --c-rate-low-soft: color-mix(in srgb, var(--c-rate-low) 12%, transparent);
+  --c-rate-low-hover: color-mix(in srgb, var(--c-rate-low), var(--c-light) 18%);
+
+  /* The page laid over a picture, under text on it. */
+  --c-scrim: color-mix(in srgb, var(--c-bg) 72%, transparent);
+
+  /* Over the picture (the player, its menus and cards, the marks on a poster) light is white and shade
+     is black, so they read over any frame; the alpha says how much of the frame shows through. */
+  --c-light: #fff;
+  --c-shade: #000;
+  --c-media-text-1: var(--c-light);
+  --c-media-text-2: color-mix(in srgb, var(--c-light) 92%, transparent);
+  --c-media-text-3: color-mix(in srgb, var(--c-light) 72%, transparent);
+  --c-media-text-4: color-mix(in srgb, var(--c-light) 60%, transparent);
+  --c-media-text-off: color-mix(in srgb, var(--c-light) 28%, transparent);
+  /* White laid over the picture: a row under the pointer, a control under the pointer or open, a
+     button of a card under the pointer. */
+  --c-media-tint-1: color-mix(in srgb, var(--c-light) 10%, transparent);
+  --c-media-tint-2: color-mix(in srgb, var(--c-light) 14%, transparent);
+  --c-media-tint-3: color-mix(in srgb, var(--c-light) 20%, transparent);
+  /* A meter's rail, and what is loaded or pointed at on it. */
+  --c-media-track: color-mix(in srgb, var(--c-light) 25%, transparent);
+  --c-media-track-2: color-mix(in srgb, var(--c-light) 32%, transparent);
+  /* Black laid over the picture: a plate under a control, a veil over the frame, a panel on it. */
+  --c-media-shade-1: color-mix(in srgb, var(--c-shade) 34%, transparent);
+  --c-media-shade-2: color-mix(in srgb, var(--c-shade) 52%, transparent);
+  --c-media-shade-3: color-mix(in srgb, var(--c-shade) 76%, transparent);
+  /* The shadow under something lifted: a small control, a surface. */
+  --c-shadow-soft: color-mix(in srgb, var(--c-shade) 55%, transparent);
+  --c-shadow: color-mix(in srgb, var(--c-shade) 75%, transparent);
 
   /* Type */
   --font: "Onest", "Onest Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -127,9 +224,9 @@
   --r-full: 999px;
 
   /* Floating layers (header menus, live search, popovers): one frosted sheet. */
-  --c-float: rgb(22 24 27 / 0.8);
+  --c-float: color-mix(in srgb, var(--c-surface-1) 80%, transparent);
   --float-blur: blur(28px) saturate(1.6);
-  --shadow-float: 0 0 0 1px var(--c-line), 0 24px 56px -12px rgb(0 0 0 / 0.75);
+  --shadow-float: 0 0 0 1px var(--c-line), 0 24px 56px -12px var(--c-shadow);
   /* From the lower edge of the control that opens a sheet to the sheet: the same for every sheet. */
   --float-gap: var(--s-2);
 
@@ -150,15 +247,15 @@ html.cnys body,
 html.cnys body.b-theme__template__night {
   --bg: var(--c-bg);
   --light-bg: var(--c-surface-2);
-  --transparent-bg: rgb(22 24 27 / 0.92);
+  --transparent-bg: color-mix(in srgb, var(--c-surface-1) 92%, transparent);
   --color-bg: var(--c-surface-1);
   --text-color: var(--c-text-2);
   --text-color-light: var(--c-text-1);
   --btn: var(--c-surface-2);
   --btn-hover: var(--c-surface-3);
   --border: var(--c-line);
-  --player-color: rgb(255 255 255 / 0.8);
-  --player-bg: rgb(22 24 27 / 0.86);
+  --player-color: color-mix(in srgb, var(--c-light) 80%, transparent);
+  --player-bg: color-mix(in srgb, var(--c-surface-1) 86%, transparent);
 }
 
 html.cnys-wide {

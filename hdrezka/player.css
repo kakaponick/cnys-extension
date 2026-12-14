@@ -36,7 +36,7 @@ html.cnys body #oframecdnplayer > .cnys-pl {
   z-index: 20;
   box-sizing: border-box !important;
   display: block;
-  color: #fff;
+  color: var(--c-media-text-1);
   font: var(--t-ui);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -68,7 +68,7 @@ html.cnys body .cnys-pl :where(button:not(.cnys-room *)) {
 
 html.cnys body .cnys-pl button:focus-visible,
 html.cnys body .cnys-pl [role="slider"]:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-light);
   outline-offset: 2px;
 }
 
@@ -96,8 +96,8 @@ html.cnys body .cnys-pl__scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.42) 14%, rgb(0 0 0 / 0) 32%),
-    linear-gradient(to bottom, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0) 18%) top / 100% 100% no-repeat;
+    linear-gradient(to top, color-mix(in srgb, var(--c-shade) 78%, transparent), color-mix(in srgb, var(--c-shade) 42%, transparent) 14%, transparent 32%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--c-shade) 55%, transparent), transparent 18%) top / 100% 100% no-repeat;
   background-size: 100% 100%, 100% 0;
   pointer-events: none;
   transition: opacity 320ms var(--ease);
@@ -145,7 +145,7 @@ html.cnys body .cnys-pl__title {
 
 html.cnys body .cnys-pl__episode {
   font: 500 clamp(14px, 1.1cqw, 18px) / 1.3 var(--font);
-  color: rgb(255 255 255 / 0.72);
+  color: var(--c-media-text-3);
 }
 
 html.cnys body .cnys-pl__episode:empty {
@@ -171,7 +171,7 @@ html.cnys body .cnys-pl__away {
   -webkit-backdrop-filter: var(--float-blur);
   backdrop-filter: var(--float-blur);
   box-shadow: var(--shadow-float);
-  color: rgb(255 255 255 / 0.72);
+  color: var(--c-media-text-3);
   font: var(--row-font);
   white-space: nowrap;
   transition: opacity 320ms var(--ease);
@@ -198,7 +198,7 @@ html.cnys body .cnys-pl__away-back {
   padding: 0 var(--s-4);
   border-radius: var(--r-full);
   background: var(--c-tint-3);
-  color: #fff;
+  color: var(--c-media-text-1);
   font: inherit;
   font-weight: 600;
   transition: background-color var(--fast) var(--ease);
@@ -212,11 +212,11 @@ html.cnys body .cnys-pl__away-back::after {
 }
 
 html.cnys body .cnys-pl__away-back:hover {
-  background: rgb(255 255 255 / 0.2);
+  background: var(--c-media-tint-3);
 }
 
 html.cnys body .cnys-pl__away-back:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-light);
   outline-offset: 2px;
 }
 
@@ -234,9 +234,10 @@ html.cnys body .cnys-pl__big {
      the hover's scale does not stretch the offset. */
   translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
-  box-shadow: 0 12px 40px -8px rgb(0 0 0 / 0.6);
+  box-shadow: var(--shadow-tube), 0 12px 40px -8px var(--c-shadow-soft);
   transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 
@@ -249,7 +250,7 @@ html.cnys body .cnys-pl__big svg {
 
 html.cnys body .cnys-pl__big:hover {
   scale: 1.06;
-  background: var(--c-accent-hover) !important;
+  background: var(--c-accent-fill-hover) !important;
 }
 
 html.cnys body .cnys-pl__big:active {
@@ -287,7 +288,7 @@ html.cnys body .cnys-pl__resume {
   translate: calc(-50% + var(--follow-x, 0px)) var(--follow-y, 0px);
   padding: 6px 14px;
   border-radius: var(--r-full);
-  background: rgb(0 0 0 / 0.62);
+  background: color-mix(in srgb, var(--c-shade) 62%, transparent);
   backdrop-filter: blur(12px);
   font: var(--row-font);
   font-variant-numeric: tabular-nums;
@@ -326,21 +327,21 @@ html.cnys body .cnys-pl__skip {
   translate: calc(-50% + var(--follow-x, 0px)) var(--follow-y, 0px);
   padding: 6px 14px;
   border-radius: var(--r-full);
-  background: rgb(0 0 0 / 0.36);
+  background: var(--c-media-shade-1);
   backdrop-filter: blur(12px);
-  color: rgb(255 255 255 / 0.78);
+  color: var(--c-media-text-3);
   font: var(--row-font);
   white-space: nowrap;
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
 html.cnys body .cnys-pl__skip:hover {
-  background: rgb(0 0 0 / 0.62);
-  color: #fff;
+  background: color-mix(in srgb, var(--c-shade) 62%, transparent);
+  color: var(--c-media-text-1);
 }
 
 html.cnys body .cnys-pl__skip:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-light);
   outline-offset: 2px;
 }
 
@@ -351,13 +352,13 @@ html.cnys body .cnys-pl__spin {
   width: clamp(40px, 4.4cqw, 64px);
   aspect-ratio: 1;
   translate: -50% -50%;
-  border: 3px solid rgb(255 255 255 / 0.18);
-  border-top-color: #fff;
+  border: 3px solid var(--c-media-track);
+  border-top-color: var(--c-light);
   border-radius: var(--r-full);
   /* A dark disc under the ring: a thin white ring alone is lost on a bright frame. */
-  background: rgb(0 0 0 / 0.36);
+  background: var(--c-media-shade-1);
   background-clip: padding-box;
-  box-shadow: 0 0 0 clamp(6px, 0.7cqw, 10px) rgb(0 0 0 / 0.36);
+  box-shadow: 0 0 0 clamp(6px, 0.7cqw, 10px) var(--c-media-shade-1);
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms var(--ease);
@@ -386,7 +387,7 @@ html.cnys body #oframecdnplayer > .cnys-pl {
 }
 
 html.cnys.cnys-switching body #oframecdnplayer > .cnys-pl {
-  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.5);
+  box-shadow: inset 0 0 0 100vmax var(--c-media-shade-2);
 }
 
 html.cnys.cnys-switching body .cnys-pl .cnys-pl__spin {
@@ -411,17 +412,17 @@ html.cnys.cnys-switching body #oframecdnplayer > .cnys-pl::after {
   max-width: 80%;
   overflow: hidden;
   font: var(--row-font);
-  color: rgb(255 255 255 / 0.86);
+  color: var(--c-media-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+  text-shadow: 0 1px 8px var(--c-shadow-soft);
   pointer-events: none;
 }
 
 /* A file that did not come (player.js puts cnys-switch-failed on the page): the frame stays dimmed, the ring
    gives way to what failed, and «Повторить» where the file can be asked for again. */
 html.cnys.cnys-switch-failed body #oframecdnplayer > .cnys-pl {
-  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.6);
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-shade) 60%, transparent);
 }
 
 html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__big,
@@ -451,10 +452,10 @@ html.cnys.cnys-switch-failed body .cnys-pl__fail {
 
 html.cnys body .cnys-pl__fail-text {
   margin: 0;
-  color: #fff;
+  color: var(--c-media-text-1);
   font: var(--t-body);
   font-weight: 600;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+  text-shadow: 0 1px 8px var(--c-shadow-soft);
 }
 
 /* Before the first play the big button holds the middle: the sign of a key stands above it. */
@@ -476,7 +477,7 @@ html.cnys body .cnys-pl__flash {
   padding: 0 10px;
   translate: -50% -50%;
   border-radius: var(--r-full);
-  background: rgb(0 0 0 / 0.52);
+  background: var(--c-media-shade-2);
   font: 600 clamp(12px, 1cqw, 15px) / 1 var(--font);
   font-variant-numeric: tabular-nums;
   opacity: 0;
@@ -521,7 +522,7 @@ html.cnys body .cnys-pl__rail {
   height: 4px;
   translate: 0 -50%;
   border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.24);
+  background: var(--c-media-track);
   overflow: hidden;
   transition: height 160ms var(--ease);
 }
@@ -534,12 +535,12 @@ html.cnys body .cnys-pl__rail > i {
 }
 
 html.cnys body .cnys-pl__buffered {
-  background: rgb(255 255 255 / 0.32);
+  background: var(--c-media-track-2);
 }
 
 /* Under the pointer: the stretch up to where a click would land, lighter than what is loaded. */
 html.cnys body .cnys-pl__hovered {
-  background: rgb(255 255 255 / 0.3);
+  background: var(--c-media-track-2);
   opacity: 0;
   transition: opacity 120ms var(--ease);
 }
@@ -549,7 +550,8 @@ html.cnys body .cnys-pl__track:hover .cnys-pl__hovered {
 }
 
 html.cnys body .cnys-pl__played {
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
 }
 
 html.cnys body .cnys-pl__knob {
@@ -560,8 +562,8 @@ html.cnys body .cnys-pl__knob {
   height: 14px;
   translate: -50% -50%;
   border-radius: var(--r-full);
-  background: #fff;
-  box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  background: var(--c-light);
+  box-shadow: 0 1px 6px var(--c-shadow-soft);
   scale: 0;
   pointer-events: none;
   transition: scale 160ms var(--ease);
@@ -603,9 +605,9 @@ html.cnys body .cnys-pl__track:focus-visible .cnys-pl__peek {
 html.cnys body .cnys-pl__still {
   display: block;
   border-radius: var(--r-m);
-  background-color: #000;
+  background-color: var(--c-shade);
   background-repeat: no-repeat;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  box-shadow: 0 0 0 1px var(--c-media-tint-3), 0 16px 40px -12px var(--c-shadow);
 }
 
 html.cnys body .cnys-pl__still[hidden] {
@@ -615,7 +617,7 @@ html.cnys body .cnys-pl__still[hidden] {
 html.cnys body .cnys-pl__tip {
   padding: 5px 8px;
   border-radius: var(--r-s);
-  background: rgb(0 0 0 / 0.78);
+  background: var(--c-media-shade-3);
   font: 600 clamp(13px, 0.9cqw, 16px) / 1 var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -648,7 +650,7 @@ html.cnys body .cnys-pl__btn {
   width: var(--btn);
   height: var(--btn);
   border-radius: var(--r-full);
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
@@ -663,8 +665,8 @@ html.cnys body .cnys-pl__btn svg {
 
 html.cnys body .cnys-pl__btn:hover,
 html.cnys body .cnys-pl__gear[aria-expanded="true"] {
-  background: rgb(255 255 255 / 0.14);
-  color: #fff;
+  background: var(--c-media-tint-2);
+  color: var(--c-media-text-1);
 }
 
 /* The gear turns a little as its menu opens. */
@@ -697,7 +699,7 @@ html.cnys body .cnys-pl__cc::after {
 }
 
 html.cnys body .cnys-pl.has-cc-on .cnys-pl__cc {
-  color: #fff;
+  color: var(--c-media-text-1);
 }
 
 html.cnys body .cnys-pl.has-cc-on .cnys-pl__cc::after {
@@ -733,7 +735,7 @@ html.cnys body .cnys-pl__volume:focus-within .cnys-pl__level {
 html.cnys body .cnys-pl__level::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--r-full);
-  background: linear-gradient(to right, #fff var(--level), rgb(255 255 255 / 0.28) var(--level));
+  background: linear-gradient(to right, var(--c-light) var(--level), var(--c-media-track) var(--level));
 }
 
 html.cnys body .cnys-pl__level::-webkit-slider-thumb {
@@ -741,20 +743,20 @@ html.cnys body .cnys-pl__level::-webkit-slider-thumb {
   height: 12px;
   margin-top: -4px;
   border-radius: var(--r-full);
-  background: #fff;
+  background: var(--c-light);
   appearance: none;
 }
 
 html.cnys body .cnys-pl__level::-moz-range-track {
   height: 4px;
   border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.28);
+  background: var(--c-media-track);
 }
 
 html.cnys body .cnys-pl__level::-moz-range-progress {
   height: 4px;
   border-radius: var(--r-full);
-  background: #fff;
+  background: var(--c-light);
 }
 
 html.cnys body .cnys-pl__level::-moz-range-thumb {
@@ -762,7 +764,7 @@ html.cnys body .cnys-pl__level::-moz-range-thumb {
   height: 12px;
   border: 0;
   border-radius: var(--r-full);
-  background: #fff;
+  background: var(--c-light);
 }
 
 /* The ring of base.css (!important) stays; it takes the slider's pill shape, as the other rings round. */
@@ -776,13 +778,13 @@ html.cnys body .cnys-pl__time {
   font: var(--row-font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.6);
+  text-shadow: 0 0 2px var(--c-shadow-soft);
 }
 
 /* Dimmer than the time played, but readable over a bright frame (4.5 : 1 and more on the scrim). */
 html.cnys body .cnys-pl__sep,
 html.cnys body .cnys-pl__total {
-  color: rgb(255 255 255 / 0.76);
+  color: var(--c-media-text-3);
 }
 
 /* Until the length is known (a series reads it late) there is no time to show and nothing to seek: the
@@ -831,19 +833,19 @@ html.cnys body .cnys-pl__item {
   height: clamp(40px, 3cqw, 52px);
   padding: 0 var(--s-2) 0 var(--s-3);
   border-radius: var(--r-s);
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
   font: var(--row-font);
   text-align: left;
   transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys body .cnys-pl__item:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--c-media-tint-1);
 }
 
 /* Inside the sheet, which clips: the ring is drawn within the row. */
 html.cnys body .cnys-pl .cnys-pl__menu .cnys-pl__item:focus-visible {
-  outline: 2px solid #fff !important;
+  outline: 2px solid var(--c-light) !important;
   outline-offset: -2px;
 }
 
@@ -856,13 +858,13 @@ html.cnys body .cnys-pl__item > span:first-child {
 }
 
 html.cnys body .cnys-pl__value {
-  color: rgb(255 255 255 / 0.64);
+  color: var(--c-media-text-4);
   white-space: nowrap;
 }
 
 html.cnys body .cnys-pl__item svg {
   flex: none;
-  color: rgb(255 255 255 / 0.55);
+  color: var(--c-media-text-4);
 }
 
 html.cnys body .cnys-pl__head {
@@ -878,7 +880,7 @@ html.cnys body .cnys-pl__head > span:first-child {
 }
 
 html.cnys body .cnys-pl__option[aria-checked="true"] {
-  color: #fff;
+  color: var(--c-media-text-1);
   font-weight: 600;
 }
 
@@ -893,7 +895,7 @@ html.cnys body .cnys-pl__switch {
   width: 36px;
   height: 20px;
   border-radius: 10px;
-  background: rgb(255 255 255 / 0.24);
+  background: var(--c-media-track);
   transition: background-color var(--fast) var(--ease);
 }
 
@@ -905,14 +907,15 @@ html.cnys body .cnys-pl__switch::after {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--c-light);
   transition:
     translate var(--fast) var(--ease),
     background-color var(--fast) var(--ease);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
@@ -943,20 +946,20 @@ html.cnys body .cnys-pl__qcopy {
   width: var(--btn);
   height: 100%;
   border-radius: var(--r-s);
-  color: rgb(255 255 255 / 0.55);
+  color: var(--c-media-text-4);
   transition:
     color var(--fast) var(--ease),
     background-color var(--fast) var(--ease);
 }
 
 html.cnys body .cnys-pl__qcopy:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
+  background: var(--c-media-tint-1);
+  color: var(--c-media-text-1);
 }
 
 /* Inside the sheet, which clips: the ring is drawn within the button, as the rows' is. */
 html.cnys body .cnys-pl .cnys-pl__menu .cnys-pl__qcopy:focus-visible {
-  outline: 2px solid #fff !important;
+  outline: 2px solid var(--c-light) !important;
   outline-offset: -2px;
 }
 
@@ -976,13 +979,13 @@ html.cnys body .cnys-pl__caption {
   display: block;
   margin: var(--s-2) 0 var(--s-1);
   padding: 0 var(--s-3);
-  color: rgb(255 255 255 / 0.64);
+  color: var(--c-media-text-4);
   font: var(--t-micro);
 }
 
 html.cnys body .cnys-pl__return {
   margin-bottom: var(--s-1);
-  color: #fff;
+  color: var(--c-media-text-1);
 }
 
 html.cnys body .cnys-pl__return svg {
@@ -1033,7 +1036,8 @@ html.cnys body .cnys-pl__go {
   height: var(--btn);
   padding: 0 var(--s-4);
   border-radius: var(--r-m);
-  background: var(--c-accent);
+  background: var(--c-accent-fill);
+  background-blend-mode: var(--c-accent-fill-blend);
   color: var(--c-on-accent);
   font: var(--t-ui);
   font-weight: 600;
@@ -1041,18 +1045,18 @@ html.cnys body .cnys-pl__go {
 }
 
 html.cnys body .cnys-pl__go:hover {
-  background: var(--c-accent-hover);
+  background: var(--c-accent-fill-hover);
 }
 
 html.cnys body .cnys-pl__go:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-light);
   outline-offset: 2px;
 }
 
 html.cnys body .cnys-pl__note {
   margin: var(--s-2) 0 0;
   padding: 0 var(--s-3);
-  color: rgb(255 255 255 / 0.56);
+  color: var(--c-media-text-4);
   font: var(--t-micro);
 }
 
@@ -1068,7 +1072,7 @@ html.cnys body .cnys-pl__note.is-error {
 
 /* The poster (cnys.js) stays behind, dimmed: the words and the field over it are read first. */
 html.cnys body .cnys-pl.is-bare {
-  background: rgb(0 0 0 / 0.72);
+  background: var(--c-media-shade-3);
 }
 
 html.cnys body .cnys-pl.is-bare:not(.is-asked) .cnys-pl__big,
@@ -1163,9 +1167,9 @@ html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] * {
   font-weight: 600 !important;
   line-height: 1.32 !important;
   text-shadow:
-    0 0 2px rgb(0 0 0 / 0.95),
-    0 1px 3px rgb(0 0 0 / 0.9),
-    0 2px 10px rgb(0 0 0 / 0.6) !important;
+    0 0 2px color-mix(in srgb, var(--c-shade) 95%, transparent),
+    0 1px 3px color-mix(in srgb, var(--c-shade) 90%, transparent),
+    0 2px 10px color-mix(in srgb, var(--c-shade) 60%, transparent) !important;
 }
 
 /* ---------- Ambient light (player.js) ----------
@@ -1259,12 +1263,12 @@ html.cnys body #oframecdnplayer .cnys-pick__step {
   border-radius: var(--r-full);
   background: none;
   font: var(--row-font);
-  color: rgb(255 255 255 / 0.92);
+  color: var(--c-media-text-2);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__button {
   padding: 0 10px 0 14px;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  text-shadow: 0 1px 2px var(--c-shadow-soft);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__step {
@@ -1279,23 +1283,23 @@ html.cnys body #oframecdnplayer .cnys-pick__step svg {
 html.cnys body #oframecdnplayer .cnys-pick__button:hover,
 html.cnys body #oframecdnplayer .cnys-pick__step:hover:not(:disabled),
 html.cnys body #oframecdnplayer .cnys-pick.is-open > .cnys-pick__button {
-  background: rgb(255 255 255 / 0.14);
-  color: #fff;
+  background: var(--c-media-tint-2);
+  color: var(--c-media-text-1);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__step:disabled {
   background: none;
-  color: rgb(255 255 255 / 0.28);
+  color: var(--c-media-text-off);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__label,
 html.cnys body #oframecdnplayer .cnys-pick__button > svg {
-  color: rgb(255 255 255 / 0.76);
+  color: var(--c-media-text-3);
 }
 
 html.cnys body #oframecdnplayer .cnys-pick__button:focus-visible,
 html.cnys body #oframecdnplayer .cnys-pick__step:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--c-light);
   outline-offset: 2px;
 }
 
@@ -1357,7 +1361,7 @@ html.cnys body #oframecdnplayer .cnys-pick__sheet .b-simple_episode__item.active
     flex: none;
     width: 18px;
     height: 18px;
-    background: rgb(255 255 255 / 0.76);
+    background: var(--c-media-text-3);
     mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><rect x='9' y='3' width='6' height='11' rx='3'/><path d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/></svg>") center / contain no-repeat;
   }
 

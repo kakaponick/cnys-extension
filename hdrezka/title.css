@@ -67,7 +67,7 @@ html.cnys .cnys-title__poster .b-sidecover {
   border-radius: var(--r-l) !important;
   overflow: hidden;
   background: var(--c-surface-1);
-  box-shadow: 0 32px 64px -24px rgb(0 0 0 / 0.8);
+  box-shadow: 0 32px 64px -24px var(--c-shadow);
 }
 
 html.cnys .cnys-title__poster .b-sidecover a {
@@ -157,7 +157,7 @@ html.cnys .cnys-rate--chip {
 }
 
 html.cnys a.cnys-rate--chip:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--c-tint-2);
 }
 
 html.cnys .cnys-title__actions {
@@ -216,7 +216,7 @@ html.cnys body .cnys-title__fav .b-userset__fav_holder {
   border: 0;
   border-radius: var(--r-l);
   background: var(--c-surface-2) !important;
-  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 48px -12px var(--c-shadow);
   color: var(--c-text-2);
   font: var(--t-meta);
 }
@@ -396,7 +396,7 @@ html.cnys body .b-player > #youtubeplayer > iframe {
   margin: 0 !important;
   border-radius: var(--r-l);
   overflow: hidden;
-  background: #000;
+  background: var(--c-shade);
 }
 
 /* ---------- Deck ---------- */
@@ -753,7 +753,8 @@ html.cnys body .cnys-pick__sheet .b-simple_season__item.active {
 
 /* The episode being watched is the one accent on the stage. */
 html.cnys body .cnys-pick__sheet .b-simple_episode__item.active {
-  background: var(--c-accent) !important;
+  background: var(--c-accent-fill) !important;
+  background-blend-mode: var(--c-accent-fill-blend) !important;
   color: var(--c-on-accent) !important;
 }
 
