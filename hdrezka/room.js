@@ -1285,10 +1285,12 @@
     const state = stateOf()
     const others = state === 'live' ? size - 1 : 0
     const waitsForPress = !!card && !card.hidden && cardKind === 'blocked'
+    // While the film waits for the viewer's press, the line says what the card over the picture says.
+    const pressTitle = waitsForPress ? card.querySelector('.cnys-room-card__title').textContent : ''
     // [title, line, the line's light]: ok (in step), wait (a press needed, the link lost), fail.
     const texts = {
       waiting: [ALONE_TITLE, SHARED_BY_LINK_NOTE, ''],
-      live: ['Вместе', waitsForPress ? PRESS_NEEDED_NOTE : SYNCED_NOTE, waitsForPress ? 'wait' : 'ok'],
+      live: ['Вместе', waitsForPress ? pressTitle : SYNCED_NOTE, waitsForPress ? 'wait' : 'ok'],
       lost: ['Нет связи', LOST_NOTE, 'wait'],
       connecting: ['Подключение…', '', ''],
       failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.', 'fail'],

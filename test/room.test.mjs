@@ -549,6 +549,8 @@ test('a play the browser refuses: the card asks for a press, and the press start
   assert.equal(await guest.playing(), false)
   // In the room already there is nothing to put off: the card offers one press.
   assert.equal(await guest.page.isVisible('.cnys-room-card__later'), false)
+  // The room's sheet does not call the film in step: its line says what the card says.
+  assert.equal(await guest.page.textContent('.cnys-room__text'), await guest.page.textContent('.cnys-room-card__title'))
   // Under the title, where the room's film is, running on.
   await guest.waitFor(() => /^1 сезон, 1 серия · \d+:\d\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
   await guest.page.click('.cnys-room-card__go')
