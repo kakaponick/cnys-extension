@@ -156,13 +156,13 @@
     const episode = toPlayerId(state.episode) || mine.episode
     const target = { translator: translator || mine.translator, season, episode }
     if (translator && !$(`.b-translator__item[data-translator_id="${translator}"]`)) {
-      note(`voice:${translator}`, 'Озвучка комнаты недоступна, сохранена текущая')
+      note(`voice:${translator}`, 'Выбранная в комнате озвучка недоступна')
       target.translator = mine.translator
     }
     // On the same voice-over the list on the page says whether the episode is there; after a switch of
     // voice-over the site builds the list anew, and the switch's own wait finds out.
     if (target.translator === mine.translator && !$(`.b-simple_episode__item[data-season_id="${season}"][data-episode_id="${episode}"]`)) {
-      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Серия комнаты недоступна, сохранена текущая')
+      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Выбранная в комнате серия недоступна')
       target.season = mine.season
       target.episode = mine.episode
     }
@@ -600,7 +600,7 @@
       } else if (Date.now() > pendingChoice.until) {
         settleSwitch()
         sentChoice = now
-        toast('Не удалось включить серию и озвучку комнаты')
+        toast('Не удалось переключить серию и озвучку')
       }
       return
     }
@@ -1289,8 +1289,11 @@
         }
       }
       card.querySelector('.cnys-room-card__later').addEventListener('click', later)
-      card.addEventListener('keydown', event => event.key === 'Escape' && later())
+      card.addEventListener('keydown', event => event.key === 'Escape' && cardKind === 'invite' && later())
     }
+    // Only an invitation can be put off: in the room already, any press lets the browser play, and the
+    // room's next state would start the film all the same.
+    card.querySelector('.cnys-room-card__later').hidden = kind !== 'invite'
     const variant = kind === 'blocked' && !room.playing ? 'paused' : kind
     const again = !card.hidden && card.dataset.variant === variant
     cardKind = kind

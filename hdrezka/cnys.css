@@ -553,6 +553,7 @@ html.cnys .cnys-room-card__room {
   font-variant-numeric: tabular-nums;
 }
 
+html.cnys .cnys-room-card__later[hidden],
 html.cnys .cnys-room-card__room[hidden] {
   display: none;
 }
