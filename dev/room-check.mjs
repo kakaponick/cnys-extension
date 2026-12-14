@@ -76,13 +76,13 @@ const outsider = await viewer(`${url}#cnys`, 99)
 await waitState(outsider, ['waiting', 'live'])
 expect('зритель без приглашения остался в своей комнате один', (await bar(outsider)).state === 'waiting')
 
-// The second viewer comes by the link the bar copies: it ends with #cnys=<code>, and the card over the
-// player asks for the press that joins.
+// The second viewer comes by the link the bar copies: it ends with #cnys=<code>, and the room asks for
+// the press that joins (the player's big button words it; the pill joins as well).
 const code = await first.evaluate(() => sessionStorage.getItem(`cnys-room:${location.pathname}`))
 const second = await viewer(`${url}#cnys=${code}`, 10)
-await second.waitForSelector('.cnys-room-card:not([hidden]) .cnys-room-card__go', { timeout: 60000 })
+await second.waitForSelector('.cnys-room[data-ask="invite"]', { state: 'attached', timeout: 60000 })
 expect('второму зрителю предложено присоединиться', (await bar(second)).state === 'invite')
-await second.click('.cnys-room-card__go')
+await second.click('.cnys-room__pill')
 await waitState(second, ['live'])
 await second.waitForTimeout(2500)
 const joined = await bar(second)
