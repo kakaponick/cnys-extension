@@ -97,6 +97,11 @@ test('a page merely looked at opens no connection to the server', async () => {
 
 aloneTest('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
   const host = await b.viewer(freshPath())
+  // A signed-in account whose picture shell.js has kept: the viewer's seat shows it.
+  await host.page.evaluate(() => {
+    localStorage.setItem('cnys-me', JSON.stringify({ id: '7', avatar: '/fixture/ava.png' }))
+    document.body.insertAdjacentHTML('beforeend', '<input type="hidden" id="member_user_id" value="7">')
+  })
   await host.pill().click()
   await host.waitState('waiting')
   assert.equal(await host.panelOpen(), true)
@@ -105,6 +110,7 @@ aloneTest('opening a room: one press opens it, copies the invitation and shows t
   assert.equal(await host.page.inputValue('.cnys-room__url'), link)
   assert.match(await host.page.textContent('.cnys-room__copy'), /Ссылка скопирована/)
   assert.equal(await host.page.textContent('.cnys-room__title'), 'Только вы')
+  assert.match(await host.page.getAttribute('.cnys-room__seat.is-me img', 'src'), /\/fixture\/ava\.png$/)
   assert.equal(await host.page.evaluate(() => !!document.activeElement?.matches('.cnys-room__copy.is-done')), true)
   assert.equal(await host.page.getAttribute('.cnys-room__pill', 'aria-expanded'), 'true')
   await host.close()

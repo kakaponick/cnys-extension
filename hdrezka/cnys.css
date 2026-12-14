@@ -194,26 +194,28 @@ html.cnys .cnys-room__pill.is-joined {
 }
 
 /* ---------- Sheet: the room's seats ----------
-   At the top what the room is now and one line under it, the way out (an icon) beside them. Under them
-   the seats in a row, as round as the bar's buttons under the sheet: the viewer's in the accent, one for
-   each of the others ringed in the logo's colours, and a free one, dashed, with «+» — the invitation: a
-   press copies the link. While the viewer is alone the free seat has its words beside it. The link's
-   field comes out only when the clipboard refuses (room.js), with the link selected in it; under it, what
-   the friend needs, where an invitation is what comes next. A room that did not open leads with the
-   retry, a full-width button over the seats. */
+   Built as the player's settings menu beside it: the same surface, the same 8 px edge, rows inset 12 px
+   more, and (in the bar) the same place, its right edge at the bar's end and its foot over the track.
+   At the top the room's state and one line with the room's light. Then the seats: the viewer's picture,
+   the others ringed in the logo's colours, and beside them the free seat, «+» in the accent's dashed
+   ring with «Копировать ссылку», one row to press: the one thing in the accent. The line of what the
+   friend needs under it, where an invitation comes next. Last the rows «Повторить» and «Выйти», as the
+   settings' rows. */
 
 html.cnys .cnys-room__panel {
-  --sheet-width: 340px; /* what the friend needs holds in one row */
-  --seat: 44px; /* a seat is a finger's target, as the bar's buttons */
-  --seat-gap: 10px;
-  --seat-ring: 3px; /* the others' ring in the logo's colours */
+  --sheet-width: 340px; /* the seats and «Копировать ссылку» in one row, the friend's line in one */
+  --sheet-inset: var(--s-3); /* rows and text in from the sheet's 8 px edge, as the settings' rows */
+  --seat: 36px;
+  --seat-overlap: 8px; /* the seats of a stack lie over one another by this much */
+  --seat-ring: 2px; /* the others' ring in the logo's colours, the stack's parting ring */
+  --row-height: 44px;
   position: absolute;
   right: 0;
   bottom: calc(100% + var(--s-3));
   z-index: 3;
   box-sizing: border-box;
   width: min(var(--sheet-width), calc(100cqw - 24px), calc(100vw - 24px));
-  padding: var(--s-4);
+  padding: var(--s-2);
   border-radius: var(--r-l);
   background: var(--c-float);
   -webkit-backdrop-filter: var(--float-blur);
@@ -232,66 +234,43 @@ html.cnys .cnys-room__panel.is-shown {
   animation: cnys-room-sheet 220ms var(--ease);
 }
 
-/* The way out stands in the corner: only the title keeps clear of it, the line under it runs the width. */
 html.cnys .cnys-room__head {
-  position: relative;
+  padding: var(--s-2) var(--sheet-inset) 0;
 }
 
 html.cnys .cnys-room__title {
   margin: 0;
-  padding-right: 32px;
   color: var(--c-text-1);
   font: 650 16px/22px var(--font);
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
+/* The line under the title, with the room's light when there is one: in step, waiting, failed. */
 html.cnys .cnys-room__text {
-  margin: 2px 0 0;
+  margin: var(--s-1) 0 0;
   color: var(--c-text-2);
   font: var(--t-meta);
   text-wrap: pretty;
 }
 
-/* In step with the room: the line takes the room's light. */
-html.cnys .cnys-room__panel.is-synced .cnys-room__text {
-  color: var(--c-accent);
-}
-
-/* The way out: an icon beside the title, 32 px to the eye, 44 to a finger; red under the pointer. */
-html.cnys .cnys-room__leave {
-  position: absolute;
-  top: -5px;
-  right: -8px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-full);
-  background: none;
-  color: var(--c-text-2);
-  cursor: pointer;
-  appearance: none;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-html.cnys .cnys-room__leave::after {
+html.cnys .cnys-room__text:not([data-light=""])::before {
   content: "";
-  position: absolute;
-  inset: -6px;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s-2) 1px 0;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  vertical-align: middle;
 }
 
-html.cnys .cnys-room__leave:hover {
-  background: color-mix(in srgb, var(--c-rate-low) 14%, transparent);
-  color: var(--c-rate-low);
+html.cnys .cnys-room__text[data-light="wait"]::before {
+  background: var(--c-rate-mid);
 }
 
-html.cnys .cnys-room__leave:focus-visible {
-  outline: 2px solid var(--c-text-1);
-  outline-offset: 2px;
+html.cnys .cnys-room__text[data-light="fail"]::before {
+  background: var(--c-rate-low);
 }
 
 /* ---------- The seats ---------- */
@@ -299,8 +278,14 @@ html.cnys .cnys-room__leave:focus-visible {
 html.cnys .cnys-room__seats {
   display: flex;
   align-items: center;
-  gap: var(--seat-gap);
-  margin-top: var(--s-4);
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+  padding: 0 var(--s-1) 0 var(--sheet-inset);
+}
+
+html.cnys .cnys-room__stack {
+  display: flex;
+  flex: none;
 }
 
 html.cnys .cnys-room__others {
@@ -308,6 +293,7 @@ html.cnys .cnys-room__others {
 }
 
 html.cnys .cnys-room__seat {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
@@ -315,13 +301,31 @@ html.cnys .cnys-room__seat {
   height: var(--seat);
   box-sizing: border-box;
   border-radius: var(--r-full);
+  overflow: hidden;
   font: 650 12px/1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 
+/* A stack: each seat over the one before it, parted by a ring of the sheet's dark. */
+html.cnys .cnys-room__stack .cnys-room__seat {
+  box-shadow: 0 0 0 var(--seat-ring) var(--c-surface-1);
+}
+
+html.cnys .cnys-room__stack .cnys-room__seat + .cnys-room__seat,
+html.cnys .cnys-room__others .cnys-room__seat {
+  margin-left: calc(-1 * var(--seat-overlap));
+}
+
+/* The viewer: their account's picture, or the figure on a quiet disc. */
 html.cnys .cnys-room__seat.is-me {
-  background: var(--c-accent);
-  color: var(--c-on-accent);
+  background: var(--c-surface-3);
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-room__seat.is-me img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* Another viewer: a ring of the logo's colours round a dark seat with a figure. */
@@ -348,9 +352,14 @@ html.cnys .cnys-room__seat.is-other > span {
   background: var(--c-surface-1);
 }
 
+html.cnys .cnys-room__seat svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* More than the row holds: the rest counted. */
 html.cnys .cnys-room__seat.is-more {
-  background: var(--c-tint-3);
+  background: var(--c-surface-3);
   color: var(--c-text-1);
 }
 
@@ -359,128 +368,71 @@ html.cnys .cnys-room__seat.is-new {
   animation: cnys-room-seat 420ms var(--ease);
 }
 
-/* The free seat is the invitation. Alone, its words stand beside it; with others, the seat alone. */
+/* The free seat with its words: the invitation, one row to press, the one thing in the accent. */
 html.cnys .cnys-room__copy {
-  display: inline-flex;
+  display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--s-3);
   min-width: 0;
+  height: var(--row-height);
   margin: 0;
-  padding: 0 var(--s-2) 0 0;
+  padding: 0 var(--s-3) 0 var(--s-1);
   border: 0;
   border-radius: var(--r-full);
   background: none;
-  color: var(--c-text-1);
-  font: inherit;
+  color: rgb(255 255 255 / 0.92);
+  font: var(--row-font, var(--t-ui));
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   appearance: none;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-html.cnys .cnys-room__seat.is-free {
-  border: 1.5px dashed rgb(255 255 255 / 0.35);
-  color: var(--c-text-1);
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background-color var(--fast) var(--ease), scale var(--fast) var(--ease);
-}
-
-html.cnys .cnys-room__copy:hover .cnys-room__seat.is-free {
-  border-color: var(--c-accent);
-  color: var(--c-accent);
-}
-
-html.cnys .cnys-room__copy:active .cnys-room__seat.is-free {
-  scale: 0.94;
-}
-
-/* Copied: the free seat is taken by a mark, solid in the accent. */
-html.cnys .cnys-room__copy.is-done .cnys-room__seat.is-free {
-  border-style: solid;
-  border-color: var(--c-accent);
-  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
-  color: var(--c-accent);
+html.cnys .cnys-room__copy:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
 }
 
 html.cnys .cnys-room__copy:focus-visible {
   outline: 2px solid var(--c-text-1);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-html.cnys .cnys-room__invite {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+html.cnys .cnys-room__seat.is-free {
+  overflow: visible;
+  border: 1.5px dashed var(--c-accent);
+  color: var(--c-accent);
+  transition: scale var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 
-html.cnys .cnys-room__invite b {
-  font: 600 14px/18px var(--font);
+html.cnys .cnys-room__copy:active .cnys-room__seat.is-free {
+  scale: 0.92;
+}
+
+/* Copied: a mark takes the free seat for a moment, the words say so. */
+html.cnys .cnys-room__copy.is-done .cnys-room__seat.is-free {
+  border-style: solid;
 }
 
 html.cnys .cnys-room__invite-state {
-  color: var(--c-text-2);
-  font: var(--t-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-html.cnys .cnys-room__copy.is-done .cnys-room__invite-state {
-  color: var(--c-accent);
-}
-
-html.cnys .cnys-room__panel.has-others .cnys-room__invite {
-  display: none;
-}
-
-/* Second to a retry: the link is ready all the same, quieter. */
+/* Second to «Повторить»: the link is ready all the same, quiet. */
 html.cnys .cnys-room__copy.is-second .cnys-room__seat.is-free {
-  border-color: rgb(255 255 255 / 0.2);
-}
-
-/* A room that did not open: the retry over the seats, across the sheet. */
-html.cnys .cnys-room__retry,
-html.cnys .cnys-room-card__go {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-2);
-  flex: none;
-  height: 44px;
-  margin: 0;
-  padding: 0 var(--s-4);
-  border: 0;
-  border-radius: var(--r-m);
-  background: var(--c-accent);
-  color: var(--c-on-accent);
-  font: 600 14px/1 var(--font);
-  cursor: pointer;
-  appearance: none;
-  transition: background-color var(--fast) var(--ease), scale var(--fast) var(--ease);
-}
-
-html.cnys .cnys-room__retry {
-  width: 100%;
-  margin-top: var(--s-4);
-}
-
-html.cnys .cnys-room__retry:hover,
-html.cnys .cnys-room-card__go:hover {
-  background: var(--c-accent-hover);
-}
-
-html.cnys .cnys-room__retry:active,
-html.cnys .cnys-room-card__go:active {
-  scale: 0.98;
-}
-
-html.cnys .cnys-room__retry:focus-visible,
-html.cnys .cnys-room-card__go:focus-visible {
-  outline: 2px solid var(--c-text-1);
-  outline-offset: 2px;
+  border-color: rgb(255 255 255 / 0.35);
+  color: var(--c-text-2);
 }
 
 /* The link's field: out only when the clipboard refused, the link selected in it. */
 html.cnys .cnys-room__url {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  margin: var(--s-3) 0 0;
+  display: block;
+  width: calc(100% - 2 * var(--sheet-inset));
+  height: var(--row-height);
+  margin: var(--s-2) var(--sheet-inset) 0;
   padding: 0 var(--s-3);
   box-sizing: border-box;
   border: 0;
@@ -503,9 +455,7 @@ html.cnys .cnys-room__url::selection {
 }
 
 html.cnys .cnys-room__need {
-  margin: var(--s-4) 0 0;
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--c-line);
+  margin: var(--s-2) var(--sheet-inset) 0;
   color: var(--c-text-3);
   font: var(--t-micro);
   text-wrap: pretty;
@@ -527,6 +477,91 @@ html.cnys .cnys-room__need a:focus-visible {
   outline: 2px solid var(--c-text-1);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* ---------- The rows: «Повторить», «Выйти» ---------- */
+
+html.cnys .cnys-room__rows {
+  display: grid;
+  margin-top: var(--s-2);
+}
+
+html.cnys .cnys-room__retry,
+html.cnys .cnys-room__leave {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  height: var(--row-height);
+  margin: 0;
+  padding: 0 var(--s-2) 0 var(--sheet-inset);
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: rgb(255 255 255 / 0.92);
+  font: var(--row-font, var(--t-ui));
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys .cnys-room__retry:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+html.cnys .cnys-room__leave {
+  color: var(--c-text-2);
+}
+
+html.cnys .cnys-room__leave:hover {
+  background: color-mix(in srgb, var(--c-rate-low) 12%, transparent);
+  color: var(--c-rate-low);
+}
+
+html.cnys .cnys-room__retry svg,
+html.cnys .cnys-room__leave svg {
+  flex: none;
+}
+
+html.cnys .cnys-room__retry:focus-visible,
+html.cnys .cnys-room__leave:focus-visible {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: -2px;
+}
+
+/* The card's main button over the picture. */
+html.cnys .cnys-room-card__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  flex: none;
+  height: 44px;
+  margin: 0;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  font: 600 14px/1 var(--font);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color var(--fast) var(--ease), scale var(--fast) var(--ease);
+}
+
+html.cnys .cnys-room-card__go:hover {
+  background: var(--c-accent-hover);
+}
+
+html.cnys .cnys-room-card__go:active {
+  scale: 0.98;
+}
+
+html.cnys .cnys-room-card__go:focus-visible {
+  outline: 2px solid var(--c-text-1);
+  outline-offset: 2px;
 }
 
 /* «Не сейчас» on the card over the picture: a quiet text button, 44 px to a finger. */
@@ -590,7 +625,8 @@ html.cnys body:has(.b-player > #cdnplayer-container) > .cnys-room {
 
 html.cnys body #oframecdnplayer .cnys-room {
   --room-mark-ring: 2px; /* the dark ring that parts the plate or the light from the logo under it */
-  position: relative;
+  /* Not a box of its own: the sheet takes its place from the bar, as the settings menu does. */
+  position: static;
   right: auto;
   bottom: auto;
   z-index: auto;
@@ -628,6 +664,17 @@ html.cnys body #oframecdnplayer .cnys-room__pill .cnys-room__dot {
   width: 8px;
   height: 8px;
   outline: var(--room-mark-ring) solid var(--c-bg);
+  box-shadow: none;
+}
+
+/* Alone in the room: a quiet light, still. The accent is for the others' number; a ring calling and a
+   glow beside the crisp icons of the bar drew the eye for the whole film. */
+html.cnys body #oframecdnplayer .cnys-room[data-state="waiting"] {
+  --room-light: rgb(255 255 255 / 0.7);
+}
+
+html.cnys body #oframecdnplayer .cnys-room[data-state="waiting"] .cnys-room__pill .cnys-room__dot {
+  animation: none;
 }
 
 /* How many others watch: the plate takes the light's place. */
@@ -647,11 +694,14 @@ html.cnys body #oframecdnplayer .cnys-room__count {
   font: 700 11px/1 var(--font);
 }
 
-/* The sheet stands above the bar, its right edge on the button's. */
+/* The sheet stands where the settings menu stands (player.css, .cnys-pl__menu): its right edge at the
+   bar's end, its foot over the track. */
 html.cnys body #oframecdnplayer .cnys-room__panel {
-  bottom: calc(100% + 14px);
+  right: var(--pad-x);
+  bottom: calc(var(--pad-b) + var(--btn) + 36px);
   width: min(var(--sheet-width), calc(100cqw - 2 * var(--pad-x, 16px)));
-  max-height: calc(100cqh - var(--btn, 52px) - 48px);
+  max-height: calc(100cqh - var(--btn, 52px) - 64px);
+  transform-origin: 100% 100%;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

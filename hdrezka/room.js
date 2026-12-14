@@ -41,7 +41,8 @@
   const withOthersTitle = others => `Вы и ${othersWords(others)}`
   const SYNCED_NOTE = 'Просмотр синхронизирован' // the film in step with the room (a toast adds the second)
   const LOST_NOTE = 'После переподключения просмотр синхронизируется.'
-  const SEATS_SHOWN = 3 // the others' seats on the sheet; more are counted on the last one («+5»)
+  const SEATS_SHOWN = 2 // the others' seats on the sheet; more are counted on the last one («+5»)
+  const ME_KEY = 'cnys-me' // shell.js keeps the signed-in account's name and picture here (the site's localStorage)
   const SEAT_HUES = 3 // the rings the others' seats take in turn (cnys.css, data-hue)
   // The extension's mark on the pill and on the card over the picture: beside this file, as content.js
   // injects it (a web-accessible resource, listed in the manifest).
@@ -1134,6 +1135,7 @@
     plus: icon('<path d="M12 5v14M5 12h14"/>', 18),
     seated: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18),
     person: icon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.9-3.4 3.6-5.2 7-5.2s6.1 1.8 7 5.2"/>', 18),
+    retry: icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>', 18),
     play: icon('<path d="M7 4.75v14.5a.75.75 0 0 0 1.14.64l11.6-7.25a.75.75 0 0 0 0-1.28L8.14 4.11A.75.75 0 0 0 7 4.75Z" fill="currentColor" stroke="none"/>', 18),
   }
 
@@ -1161,23 +1163,25 @@
     </button>
     <div class="cnys-room__panel" id="cnys-room-panel" role="dialog" aria-labelledby="cnys-room-title" aria-describedby="cnys-room-text" hidden>
       <div class="cnys-room__head">
-        <div class="cnys-room__heading">
-          <h2 class="cnys-room__title" id="cnys-room-title"></h2>
-          <p class="cnys-room__text" id="cnys-room-text"></p>
-        </div>
-        <button class="cnys-room__leave" type="button">${ICONS.leave}</button>
+        <h2 class="cnys-room__title" id="cnys-room-title"></h2>
+        <p class="cnys-room__text" id="cnys-room-text"></p>
       </div>
-      <button class="cnys-room__retry" type="button" hidden>Повторить</button>
       <div class="cnys-room__seats">
-        <span class="cnys-room__seat is-me" aria-hidden="true">Вы</span>
-        <span class="cnys-room__others" aria-hidden="true"></span>
+        <span class="cnys-room__stack" role="img">
+          <span class="cnys-room__seat is-me">${ICONS.person}</span>
+          <span class="cnys-room__others"></span>
+        </span>
         <button class="cnys-room__copy" type="button">
           <span class="cnys-room__seat is-free" aria-hidden="true"></span>
-          <span class="cnys-room__invite"><b>Пригласить</b><span class="cnys-room__invite-state"></span></span>
+          <span class="cnys-room__invite-state"></span>
         </button>
       </div>
       <input class="cnys-room__url" type="text" readonly spellcheck="false" aria-label="Ссылка-приглашение" hidden>
       <p class="cnys-room__need">Участникам нужно <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
+      <div class="cnys-room__rows">
+        <button class="cnys-room__retry" type="button" hidden>${ICONS.retry}<span>Повторить</span></button>
+        <button class="cnys-room__leave" type="button">${ICONS.leave}<span>Выйти</span></button>
+      </div>
     </div>
     <span class="cnys-room__live" role="status" aria-live="polite"></span>
   `
@@ -1194,6 +1198,8 @@
   const freeSeat = roomBar.querySelector('.cnys-room__seat.is-free')
   const inviteState = roomBar.querySelector('.cnys-room__invite-state')
   const otherSeats = roomBar.querySelector('.cnys-room__others')
+  const seatStack = roomBar.querySelector('.cnys-room__stack')
+  const mySeat = roomBar.querySelector('.cnys-room__seat.is-me')
   const needLine = roomBar.querySelector('.cnys-room__need')
   const retryButton = roomBar.querySelector('.cnys-room__retry')
   const leaveButton = roomBar.querySelector('.cnys-room__leave')
@@ -1268,51 +1274,51 @@
     renderPanel()
   }
 
-  // The sheet is the room's seats. At the top what the room is now (the title) and one line under it: what
-  // the link shares while the viewer is alone, whether the film goes in step once others watch, why it
-  // waits when it waits. Under them the seats: the viewer's, one for each of the others (SEATS_SHOWN at
-  // most, the rest counted on the last), and a free one, «+», which is the invitation: a press copies
-  // the link. While the viewer is alone the free seat says so in words beside it. The way out is the icon
-  // beside the title; a room that did not open leads with «Повторить».
+  // The sheet stands where the player's settings stand and is built as they are: rows a finger can take.
+  // At the top what the room is now (the title, the pill's word or the state) and one line under it with
+  // the room's light: what the link shares while the viewer is alone, whether the film goes in step once
+  // others watch, what failed. Then the seats: the viewer's (their account's picture), one for each of
+  // the others (SEATS_SHOWN at most, the rest counted on the last), and beside them a free one, «+», with
+  // «Копировать ссылку»: the invitation, one press. What the others need stands under it where an
+  // invitation is what comes next. Last the rows: «Повторить» when the room did not open, «Выйти».
   function renderPanel() {
     const state = stateOf()
     const others = state === 'live' ? size - 1 : 0
     const waitsForPress = !!card && !card.hidden && cardKind === 'blocked'
+    // [title, line, the line's light]: ok (in step), wait (a press needed, the link lost), fail.
     const texts = {
-      waiting: [ALONE_TITLE, SHARED_BY_LINK_NOTE],
-      live: [withOthersTitle(others), waitsForPress ? PRESS_NEEDED_NOTE : SYNCED_NOTE],
-      lost: ['Нет связи', LOST_NOTE],
-      connecting: ['Подключение…', ''],
-      failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.'],
-      off: ['Смотреть вместе', SHARED_BY_LINK_NOTE],
-      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.'],
+      waiting: [ALONE_TITLE, SHARED_BY_LINK_NOTE, ''],
+      live: ['Вместе', waitsForPress ? PRESS_NEEDED_NOTE : SYNCED_NOTE, waitsForPress ? 'wait' : 'ok'],
+      lost: ['Нет связи', LOST_NOTE, 'wait'],
+      connecting: ['Подключение…', '', ''],
+      failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.', 'fail'],
+      off: ['Смотреть вместе', SHARED_BY_LINK_NOTE, ''],
+      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', ''],
     }
-    const [title, text] = texts[state]
+    const [title, text, light] = texts[state]
     panelTitle.textContent = title
     panelText.textContent = text
     panelText.hidden = !text
+    panelText.dataset.light = light
     panel.dataset.state = state
-    panel.classList.toggle('has-others', others > 0)
-    panel.classList.toggle('is-synced', state === 'live' && !waitsForPress)
     renderSeats(others)
+    seatStack.setAttribute('aria-label', others ? withOthersTitle(others) : ALONE_TITLE)
+    renderMySeat()
     if (roomCode && !linkInput.value.endsWith(roomCode)) linkInput.value = inviteUrl()
     const copyWords = copied ? 'Ссылка скопирована' : 'Копировать ссылку'
     if (inviteState.textContent !== copyWords) {
       inviteState.textContent = copyWords
       freeSeat.innerHTML = copied ? ICONS.seated : ICONS.plus
     }
-    copyButton.setAttribute('aria-label', copyWords)
-    copyButton.title = copyWords
     copyButton.classList.toggle('is-done', copied)
-    // A room that did not open: the retry leads, the link (ready all the same) steps back.
+    // A room that did not open: the retry is the row to take; the seats (the link ready all the same)
+    // step back.
     retryButton.hidden = state !== 'failed'
     copyButton.classList.toggle('is-second', state === 'failed')
     // What the others need, where an invitation is what comes next.
     needLine.hidden = !['waiting', 'connecting', 'failed'].includes(state)
     leaveButton.hidden = !(inRoom || wantRoom || joining || failed)
-    const leaveWords = inRoom ? 'Выйти' : 'Отменить'
-    leaveButton.setAttribute('aria-label', leaveWords)
-    leaveButton.title = leaveWords
+    leaveButton.lastElementChild.textContent = inRoom ? 'Выйти' : 'Отменить'
   }
 
   // The others' seats, redrawn only when their number changes; a seat that comes is the one that pops in.
@@ -1325,9 +1331,29 @@
     for (let i = 0; i < persons; i++) html += `<span class="cnys-room__seat is-other" data-hue="${i % SEAT_HUES}"><span>${ICONS.person}</span></span>`
     if (extra) html += `<span class="cnys-room__seat is-more">+${extra}</span>`
     otherSeats.innerHTML = html
-    const came = others > seatsDrawn && seatsDrawn > 0
+    const came = others > seatsDrawn
     seatsDrawn = others
     if (came) otherSeats.lastElementChild?.classList.add('is-new')
+  }
+
+  // The viewer's seat: their account's picture, as the header's menu shows it (shell.js keeps it in the
+  // site's localStorage under ME_KEY, for the account signed in). None, or another account's: the figure.
+  let mySeatPicture = ''
+  function renderMySeat() {
+    let picture = ''
+    try {
+      const me = JSON.parse(localStorage.getItem(ME_KEY) || 'null')
+      if (me?.avatar && me.id && me.id === $('#member_user_id')?.value) picture = me.avatar
+    } catch {}
+    if (picture === mySeatPicture) return
+    mySeatPicture = picture
+    const img = document.createElement('img')
+    img.src = picture
+    img.alt = ''
+    img.decoding = 'async'
+    mySeat.replaceChildren(...(picture ? [img] : []))
+    if (!picture) mySeat.innerHTML = ICONS.person
+    mySeat.classList.toggle('has-picture', !!picture)
   }
 
   // ---------- The sheet ----------
