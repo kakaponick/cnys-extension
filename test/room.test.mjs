@@ -325,11 +325,12 @@ test('an episode switched by one is switched for the other, both ways', async ()
   await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
   await guest.waitFor(() => window.__fake.choice().episode === '3')
   await guest.waitToast('3 серия')
-  // An episode picked goes as soon as the site marks it, not after CHOICE_SETTLE_MS (1.2 s) and the next
-  // poll (the page's own clock).
+  // An episode picked goes from its click, before the site marks it chosen (200 ms later in the fake, as on
+  // the site), not after CHOICE_SETTLE_MS and the next poll (the page's own clock).
   const [picked] = (await host.sent()).filter(m => m.d?.action === 'switch')
   const pressAt = await host.page.evaluate(() => window.__pressAt)
-  assert.ok(picked.at - pressAt < 1200, `sent ${picked.at - pressAt} ms after the press`)
+  assert.ok(picked.at - pressAt < 150, `sent ${picked.at - pressAt} ms after the press`)
+  assert.deepEqual([picked.d.season, picked.d.episode], ['1', '3'])
 
   await guest.page.click('.b-simple_season__item[data-tab_id="2"]')
   await guest.page.click('.b-simple_episode__item[data-season_id="2"][data-episode_id="2"]')
@@ -354,11 +355,19 @@ test('a voice-over switched by one is switched for the other, the season and epi
   const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
   await accept(guest)
   await guest.waitToast('Вместе · ')
+  await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-translator__item[data-translator_id="111"]')
   await guest.waitFor(() => window.__fake.choice().translator === '111')
   await guest.waitToast('Озвучка «LostFilm»')
   await sleep(1500)
   assert.deepEqual(await guest.page.evaluate(() => window.__fake.choice()), { translator: '111', season: '1', episode: '4' })
+  // The voice-over goes from its click, with the season and episode on screen, not once the site has passed
+  // through its first episode and CHOICE_SETTLE_MS (1.2 s) has gone by; and only once.
+  const picks = (await host.sent()).filter(m => m.d?.action === 'switch')
+  const pressAt = await host.page.evaluate(() => window.__pressAt)
+  assert.equal(picks.length, 1)
+  assert.ok(picks[0].at - pressAt < 150, `sent ${picks[0].at - pressAt} ms after the press`)
+  assert.deepEqual([picks[0].d.translator, picks[0].d.season, picks[0].d.episode], ['111', '1', '4'])
   const switches = (await guest.sent()).filter(m => m.d?.action === 'switch').length
   assert.equal(switches, 0, 'the follower told the room of a switch it was told to make')
   // The room's season and episode, put on the page for the switch, do not stay on the voice-over.

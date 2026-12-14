@@ -5,7 +5,7 @@
 //   - a seek before the first play is ignored (there is no file to seek in yet);
 //   - with ?block=1 the browser's autoplay rule holds in its strict form: no play before a press of the
 //     viewer on this page (Chromium itself may carry a press across a reload; a test needs the strict case);
-//   - a click on an episode marks it active and loads its file from 0; a click on a voice-over rebuilds
+//   - a click on an episode marks it active 200 ms later and loads its file from 0; a click on a voice-over rebuilds
 //     the lists, and the season and episode come back from data-cnys_season / data-cnys_episode as
 //     content.js brings them back on the site (from the room's data, else the ones on screen);
 //   - ?voices=56,111 lists the voice-overs this viewer has (a Premium one may be missing).
@@ -28,6 +28,7 @@
   const STEP_MS = 100
   const EVENT_DELAY_MS = 30
   const FILE_LOAD_MS = 300
+  const MARK_MS = 200 // a clicked episode is marked chosen this late (the site's request, measured 0.2 s)
 
   const state = {
     playing: false,
@@ -190,11 +191,14 @@
       return
     }
     const item = event.target.closest('.b-simple_episode__item')
+    // The site marks the episode chosen once its request answers, then loads the file.
     if (item && !item.classList.contains('active')) {
-      document.querySelectorAll('.b-simple_episode__item').forEach(node => node.classList.toggle('active', node === item))
-      season = item.dataset.season_id
-      episode = item.dataset.episode_id
-      setTimeout(loadFile, FILE_LOAD_MS)
+      setTimeout(() => {
+        document.querySelectorAll('.b-simple_episode__item').forEach(node => node.classList.toggle('active', node === item))
+        season = item.dataset.season_id
+        episode = item.dataset.episode_id
+        setTimeout(loadFile, FILE_LOAD_MS - MARK_MS)
+      }, MARK_MS)
     }
   })
 

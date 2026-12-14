@@ -50,10 +50,6 @@
   const OWN_CLICK_MS = 1000 // a click on a voice-over or an episode this soon after a press is the viewer's
   const CHOICE_SETTLE_MS = 1200 // a choice of one's own goes to the room once it stands this long
   const CHOICE_POLL_MS = 400
-  // An episode the viewer picks is marked chosen once the site's request answers (about 0.2 s): looked for
-  // this often, for at most this long, then left to the regular way.
-  const PICK_POLL_MS = 50
-  const PICK_WAIT_MS = 3000
   const SEEK_SEND_MS = 150 // a drag on the track sends at most this often
   // Playerjs seeks by itself as a new file loads (to 0, or to the position it saved): such a seek this
   // soon after the voice-over or episode changed is the file's, not the viewer's.
@@ -397,14 +393,16 @@
     return true
   }
 
-  function snapshot(action, time = playerTime(), playing = isPlaying()) {
+  // pick: the voice-over, season and episode to tell, when they are not yet the ones on screen (a click).
+  function snapshot(action, time = playerTime(), playing = isPlaying(), pick = choice()) {
     const link = streamLink()
-    return { time: Math.max(0, Number(time) || 0), playing, ...choice(), ...(link && { link }), action }
+    return { time: Math.max(0, Number(time) || 0), playing, ...pick, ...(link && { link }), action }
   }
   // to: the socket the state is for (the leader's sync for the one who asked); else the whole room.
-  function sendState(action, time, playing, to) {
+  function sendState(action, time, playing, to, pick) {
     if (!inRoom || !socket.connected) return
-    socket.emit('state', to ? { ...snapshot(action, time, playing), to } : snapshot(action, time, playing))
+    const state = snapshot(action, time, playing, pick)
+    socket.emit('state', to ? { ...state, to } : state)
   }
 
   // ---------- What the viewer does ----------
@@ -567,9 +565,10 @@
     sendState('link', 0, false)
   })
 
-  // A voice-over or an episode chosen here goes to the room once it stands: the site passes through other
+  // A voice-over or an episode chosen here without a click of the viewer's (the site's own change), or one that
+  // ended elsewhere than its click said, goes to the room once it stands: the site passes through other
   // choices on the way (a new voice-over starts at its first episode before content.js brings the season
-  // and episode back), and only the last one is news.
+  // and episode back), and only the last one is news. A click goes at once (below).
   setInterval(() => {
     shareLink()
     const now = choice()
@@ -604,6 +603,9 @@
       sentChoice = now
       return
     }
+    // A click's pick went already, and the site has not moved yet (its request is on the way): what stands on the
+    // page is the old choice, no news.
+    if (choiceSince < pickedAt && Date.now() - pickedAt < SWITCH_WAIT_MS) return
     if (sameChoice(now, sentChoice) || Date.now() - choiceSince < CHOICE_SETTLE_MS || switching()) return
     sentChoice = now
     graceUntil = Date.now() + ACTION_GRACE_MS
@@ -628,29 +630,29 @@
     },
     true,
   )
-  // An episode of the same voice-over picked here is final as soon as the site marks it: it goes to the room
-  // then, not once its file has loaded here (2 s and more), so the others load theirs meanwhile. A
-  // voice-over passes through other episodes on its way and keeps the regular way (the interval above).
-  let pickTimer = 0
-  function sendPick(until) {
-    pickTimer = 0
-    if (!FOLLOW_SWITCH_ON || !inRoom || !socket.connected || joining || pendingChoice) return
-    const now = choice()
-    if (now.translator !== sentChoice.translator) return
-    if (sameChoice(now, sentChoice)) {
-      if (Date.now() < until) pickTimer = setTimeout(sendPick, PICK_POLL_MS, until)
-      return
-    }
-    sentChoice = now
-    graceUntil = Date.now() + ACTION_GRACE_MS
-    sendState('switch')
+  // A pick of the viewer's own goes to the room from its click, before the site has even asked for the file,
+  // so the others load theirs meanwhile: the episode is the one clicked; a voice-over keeps the season and
+  // episode on screen (content.js brings them back once the site has rebuilt the lists). Should the site end
+  // elsewhere (the new voice-over lacks the episode), the interval above sends where it stood.
+  let pickedAt = 0 // when a click's pick last went to the room
+  const pickOf = item => {
+    const mine = choice()
+    return item.matches('.b-translator__item')
+      ? { translator: item.dataset.translator_id || '', season: mine.season, episode: mine.episode }
+      : { translator: mine.translator, season: item.dataset.season_id || '', episode: item.dataset.episode_id || '' }
   }
   document.addEventListener(
     'click',
     event => {
-      if (!ownClick() || !event.target.closest?.('.b-simple_episode__item')) return
-      clearTimeout(pickTimer)
-      pickTimer = setTimeout(sendPick, 0, Date.now() + PICK_WAIT_MS)
+      const item = event.target.closest?.('.b-translator__item, .b-simple_episode__item')
+      if (!item || !ownClick() || item.classList.contains('active') || item.classList.contains('disabled')) return
+      if (!FOLLOW_SWITCH_ON || !inRoom || !socket.connected || joining || pendingChoice) return
+      const pick = pickOf(item)
+      if (!pick.translator || sameChoice(pick, sentChoice)) return
+      pickedAt = Date.now()
+      sentChoice = pick
+      graceUntil = Date.now() + ACTION_GRACE_MS
+      sendState('switch', undefined, undefined, undefined, pick)
     },
     true,
   )
