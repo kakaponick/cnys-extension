@@ -181,6 +181,7 @@ html.cnys .cnys-title__invite {
   gap: var(--s-2);
   margin: var(--s-5) 0 0;
   font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-1);
 }
 

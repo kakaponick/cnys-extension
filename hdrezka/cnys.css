@@ -541,6 +541,37 @@ html.cnys .cnys-room-card__title {
   text-wrap: balance;
 }
 
+/* The invitation's room before the press (room.js, PEEK_ON): how many, which episode, what second. */
+html.cnys .cnys-room-card__room {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  color: var(--c-text-1);
+  font: var(--t-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+html.cnys .cnys-room-card__room[hidden] {
+  display: none;
+}
+
+html.cnys .cnys-room-card__room::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  box-shadow: 0 0 8px var(--c-accent);
+}
+
+html.cnys .cnys-room-card__room[data-empty]::before {
+  background: var(--c-text-3);
+  box-shadow: none;
+}
+
 html.cnys .cnys-room-card__text {
   margin: var(--s-2) 0 var(--s-5);
   color: var(--c-text-2);

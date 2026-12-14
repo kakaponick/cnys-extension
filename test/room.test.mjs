@@ -117,12 +117,17 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   // The first screen (title.js) offers «Присоединиться» by this mark, and stops once the guest is in.
   const mark = v => v.page.evaluate(() => document.documentElement.dataset.cnysRoom)
   assert.equal(await mark(guest), 'invite')
+  // Before the press the card, and the first screen by its mark, say who is in the room and where its film
+  // is: the host's seek and play, heard while only peeking, move the line along.
+  await guest.waitFor(() => /^1 участник · 1 сезон, 1 серия · 12:[34]\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
+  assert.match(await guest.page.evaluate(() => document.documentElement.dataset.cnysRoomPeek), /^1 участник · 1 сезон, 1 серия · 12:[34]\d$/)
   // Not in the room before the press: the host is still alone.
   await sleep(500)
   assert.equal(await host.state(), 'waiting')
 
   await accept(guest)
   assert.equal(await mark(guest), 'live')
+  assert.equal(await guest.page.evaluate(() => document.documentElement.dataset.cnysRoomPeek), undefined)
   await host.waitState('live')
   assert.equal(await host.count(), '2')
   await host.waitToast('Новый участник')
@@ -567,15 +572,16 @@ test('declining an invitation keeps the page as it was, with no connection open,
   await closeAll(host, guest)
 })
 
-test('an invitation accepted after its sender left: the guest is told the room is empty, not left guessing', async () => {
+test('an invitation whose sender left: the card says the room is empty before the press, and the room says so after it', async () => {
   const { host, guest } = await pair()
+  await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent.startsWith('1 участник'))
   await openSheet(host)
   await host.page.click('.cnys-room__leave')
   await host.waitState('off')
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent === 'Комната пуста')
   await guest.page.click('.cnys-room-card__go')
   await guest.waitState('waiting')
-  await guest.waitToast('других участников в ней пока нет')
+  await guest.waitToast('Других участников в комнате нет')
   await closeAll(host, guest)
 })
 

@@ -22,6 +22,7 @@
   const FOLLOW_SWITCH_ON = true // a voice-over or an episode switched by one is switched for everyone
   const DRIFT_SYNC_ON = true // the leader's regular state pulls the others back in step
   const AUTO_COPY_ON = true // opening a room copies its invitation
+  const PEEK_ON = true // an invitation shows its room (how many, which episode, what second) before the press
   // The stream's link of what plays goes to the room, and a viewer whose site refuses the title in its region
   // (refused.js) plays it: watching together where the site gives that viewer no file.
   const LINK_SHARE_ON = true
@@ -93,6 +94,10 @@
   // The pill's state, kept on <html> as data-cnys-room for the first screen (title.js, the other world):
   // an invitation is offered there too, above the fold, where the viewer lands.
   const STATE_MARK = 'cnysRoom'
+  // The invitation's room in one line («2 участника · 1 сезон, 2 серия · 12:30»), kept as
+  // data-cnys-room-peek for the first screen, and shown on the card.
+  const PEEK_MARK = 'cnysRoomPeek'
+  const PEEK_CLOCK_MS = 1000 // the line's time runs on while the room plays
 
   // ---------- The player ----------
   const api = (...args) => {
@@ -306,6 +311,11 @@
   let invited = !!hashRoom?.[1] && !(hashRoom[1] === store.get(ROOM_CODE_KEY) && store.get(ROOM_ON_KEY))
   // The invitation was accepted: a room found empty then (the one who sent it has left) is said.
   let acceptedInvite = false
+  // The invitation's room as heard before joining it (PEEK_ON): its size (-1 until the server says), and its
+  // film as the room's last state said, { time, playing, season, episode, at }.
+  let peekSize = -1
+  let peekFilm = null
+  let peekClock = 0
   // In a room, as far as this viewer is concerned: kept across a lost connection, and across a reload.
   let inRoom = false
   const returning = !invited && !!store.get(ROOM_ON_KEY)
@@ -664,7 +674,8 @@
   const cardShown = () => !!card && !card.hidden
 
   async function onState(state) {
-    if (!inRoom || !state) return
+    if (!state) return
+    if (!inRoom) return takePeek(state)
     const action = state.action
     const time = toSeekTime(state.time)
     if (time === null) return
@@ -771,6 +782,7 @@
   socket.on('connect', () => {
     failed = false
     if (inRoom || wantRoom) join()
+    else if (PEEK_ON && invited) socket.emit('peek', roomCode)
     if (lostAt && Date.now() - lostAt > RECONNECT_NOTE_MS) toast('Связь восстановлена')
     lostAt = 0
     render()
@@ -783,6 +795,13 @@
   socket.on('connect_error', () => {
     if (wantRoom && !inRoom) failed = true
     render()
+  })
+  // The room of an invitation not yet accepted: its size, now and as it changes. An empty room has no film.
+  socket.on('peek', room => {
+    if (!invited || !room) return
+    peekSize = Math.max(0, Number(room.size) || 0)
+    if (!peekSize) peekFilm = null
+    renderPeek()
   })
 
   socket.on('room', room => {
@@ -807,7 +826,7 @@
       } else if (first && returning && !panelOpen()) {
         toast('Снова в комнате, других участников нет')
       } else if (first && acceptedInvite) {
-        toast('Вы в комнате, но других участников в ней пока нет. Просмотр станет общим, когда они вернутся')
+        toast('Других участников в комнате нет')
       }
       if (openOnJoin) {
         openOnJoin = false
@@ -1060,6 +1079,7 @@
     }
     const viewers = state === 'live' ? `, ${size} ${plural(size, 'участник', 'участника', 'участников')}` : ''
     pill.setAttribute('aria-label', word + viewers)
+    renderPeek()
     pill.setAttribute('aria-description', tip)
     renderPanel()
   }
@@ -1170,6 +1190,7 @@
         <div class="cnys-room-card__sheet" role="dialog" aria-labelledby="cnys-room-card-title" aria-describedby="cnys-room-card-text">
           <span class="cnys-room-card__icon">${ICONS.togetherLarge}</span>
           <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
+          <p class="cnys-room-card__room" hidden></p>
           <p class="cnys-room-card__text" id="cnys-room-card-text"></p>
           <div class="cnys-room-card__actions">
             <button class="cnys-room-card__go" type="button"></button>
@@ -1184,7 +1205,13 @@
       const later = () => {
         hideCard()
         // An invitation put off keeps no connection open; «Присоединиться» on the pill opens one again.
-        if (!inRoom && !wantRoom) socket.disconnect()
+        // Without it the room's line would stand still: it goes.
+        if (!inRoom && !wantRoom) {
+          socket.disconnect()
+          peekSize = -1
+          peekFilm = null
+          renderPeek()
+        }
       }
       card.querySelector('.cnys-room-card__later').addEventListener('click', later)
       card.addEventListener('keydown', event => event.key === 'Escape' && later())
@@ -1204,6 +1231,7 @@
     card.querySelector('.cnys-room-card__go').innerHTML = `${ICONS.play}<span>${go}</span>`
     card.dataset.kind = kind
     card.dataset.variant = variant
+    renderPeek()
     if (card.parentNode !== host) host.append(card)
     // The same card again only changes its words: no second entrance, no focus taken twice.
     if (again) return
@@ -1211,6 +1239,43 @@
     replay(card, 'is-shown')
     card.querySelector('.cnys-room-card__go').focus({ preventScroll: true })
   }
+  // ---------- The invitation's room, before the press ----------
+  // A state of the room heard while only peeking into it: where its film is.
+  function takePeek(state) {
+    const time = toSeekTime(state.time)
+    if (!PEEK_ON || !invited || time === null) return
+    peekFilm = { time, playing: state.playing === true, season: toPlayerId(state.season), episode: toPlayerId(state.episode), at: Date.now() }
+    renderPeek()
+  }
+  function peekLine() {
+    if (!PEEK_ON || !invited || peekSize < 0) return ''
+    if (!peekSize) return 'Комната пуста'
+    const parts = [`${peekSize} ${plural(peekSize, 'участник', 'участника', 'участников')}`]
+    if (peekFilm) {
+      if (peekFilm.season && peekFilm.episode) parts.push(`${peekFilm.season} сезон, ${peekFilm.episode} серия`)
+      const time = peekFilm.time + (peekFilm.playing ? (Date.now() - peekFilm.at) / 1000 : 0)
+      parts.push(peekFilm.playing ? clock(time) : `${clock(time)}, пауза`)
+    }
+    return parts.join(' · ')
+  }
+  // On <html> for the first screen, and on the invitation's card; the time runs on while the room plays.
+  function renderPeek() {
+    const line = peekLine()
+    const root = document.documentElement
+    if (line) {
+      if (root.dataset[PEEK_MARK] !== line) root.dataset[PEEK_MARK] = line
+    } else delete root.dataset[PEEK_MARK]
+    const cardLine = card?.querySelector('.cnys-room-card__room')
+    if (cardLine) {
+      const shown = cardKind === 'invite' && !!line
+      cardLine.hidden = !shown
+      cardLine.toggleAttribute('data-empty', !peekSize)
+      if (shown && cardLine.textContent !== line) cardLine.textContent = line
+    }
+    clearTimeout(peekClock)
+    if (line && peekFilm?.playing) peekClock = setTimeout(renderPeek, PEEK_CLOCK_MS)
+  }
+
   function hideCard(kind) {
     if (!card || card.hidden || (kind && cardKind !== kind)) return
     const hadFocus = card.contains(document.activeElement)
