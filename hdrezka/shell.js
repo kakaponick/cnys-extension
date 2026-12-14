@@ -123,7 +123,10 @@ function setupHeadroom() {
   const bar = $('#top-nav')
   if (!bar) return
   const step = 8
-  let last = window.scrollY
+  // Where the page stood at the last decision. First read with the next frame, which lays the page out
+  // anyway: read here, while the page is being put together, it forced a layout of its own.
+  let last = 0
+  requestAnimationFrame(() => (last = window.scrollY))
   let queued = false
 
   const set = away => root.classList.toggle('cnys-head-away', away)
@@ -294,9 +297,15 @@ function identity(menu, avatar) {
     const plan = [h('span', { text: 'Premium' }), h('span', { class: 'cnys-me__left', text: `осталось ${left}` })]
     head.classList.add('is-premium')
     if (soon) head.classList.add('is-ending')
-    // The mark is the one the site draws on the avatar in the bar.
-    const mark = avatar ? getComputedStyle(avatar, '::after').backgroundImage : 'none'
-    if (mark !== 'none') head.style.setProperty('--prem-mark', mark)
+    // The mark is the one the site draws on the avatar in the bar. It is read with the next frame, which
+    // lays the page out anyway (the menu is shut until then): read here, while the page is being put
+    // together, it forced a style pass and a layout of its own.
+    if (avatar) {
+      requestAnimationFrame(() => {
+        const mark = getComputedStyle(avatar, '::after').backgroundImage
+        if (mark !== 'none') head.style.setProperty('--prem-mark', mark)
+      })
+    }
 
     if (renew && !soon) {
       renew.className = 'cnys-me__plan'

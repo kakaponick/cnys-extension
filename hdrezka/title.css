@@ -2,8 +2,11 @@
 
 /* title.js builds the first screen while the page is being parsed. If the browser paints before that,
    the title block stays unseen instead of showing the site's layout for a moment and then jumping.
-   cnys-loading ends with the parse, so a page where the build did not happen is shown as it is. */
-html.cnys-loading:not(.cnys-title-ready) body .b-post:has(.b-post__infotable) {
+   cnys-loading ends with the parse, so a page where the build did not happen is shown as it is.
+   The page is told by its address (early.js, cnys-title-url), not by .b-post:has(.b-post__infotable): a
+   :has() anchored on a block this large made every node any script put into it restyle hundreds of
+   others, ~10 ms each time, and the site's scripts do it dozens of times as the page loads. */
+html.cnys-loading.cnys-title-url:not(.cnys-title-ready) body .b-post {
   visibility: hidden;
 }
 
@@ -409,12 +412,15 @@ html.cnys .cnys-deck {
 
 /* With the room button in the window's corner (a page without the player's holder; with one, the button
    lives in the player's bar) the deck is its band: as tall as the tile, ending where the tile ends, and
-   clear of the tile and its link on the right. Keep in step with the sizes in cnys.css. */
-html.cnys body:not(:has(.b-player > #cdnplayer-container)):has(> .cnys-room) .b-player {
+   clear of the tile and its link on the right. Keep in step with the sizes in cnys.css.
+   The state is a class title.js sets (cnys-room-corner), not body:has(…): a :has() anchored on the body
+   made every node any script put anywhere into the page restyle hundreds of others, ~10 ms each time,
+   two dozen times as the site's jQuery loads. */
+html.cnys.cnys-room-corner body .b-player {
   padding-bottom: var(--s-5);
 }
 
-html.cnys body:not(:has(.b-player > #cdnplayer-container)):has(> .cnys-room) .cnys-deck {
+html.cnys.cnys-room-corner body .cnys-deck {
   min-height: 60px;
   padding-right: max(0px, calc(224px - var(--gutter)));
 }

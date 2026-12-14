@@ -12,6 +12,8 @@ const FIRST_SCREEN_KEY = 'cnys-first-screen'
 // are in before the page is parsed, and the shelf comes with the rows in one frame instead of the next.
 const HISTORY_PAGE = /^\/continue\//
 const HISTORY_RECORDS = HISTORY_PAGE.test(location.pathname) ? History.all() : null
+// The address of a title page: «…/12345-slug.html» (read here and by morph.js).
+const TITLE_URL = /\/\d+-[^/]+\.html$/
 
 function keepNight(body) {
   body.classList.add(NIGHT)
@@ -28,6 +30,9 @@ if (!STANDALONE.test(location.pathname)) {
   // The catalogue takes the whole window; a title or a text page (their addresses end in .html) keeps
   // a column that is comfortable to read. Decided by the address, so the width is right at first paint.
   if (!/\.html$/.test(location.pathname)) document.documentElement.classList.add('cnys-wide')
+  // A title's address («…/12345-slug.html»): title.css keeps its first screen out of sight until title.js
+  // has built it.
+  else if (TITLE_URL.test(location.pathname)) document.documentElement.classList.add('cnys-title-url')
   // The watch history keeps its heading out of sight until account.js has put it in its place and words.
   if (HISTORY_PAGE.test(location.pathname)) document.documentElement.classList.add('cnys-history-page')
   const loaded = () => document.documentElement.classList.remove('cnys-loading')

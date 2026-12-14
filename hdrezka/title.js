@@ -5,6 +5,10 @@ const TITLE = {
   poster: () => $('.b-sidecover img')?.getAttribute('src') || '',
 }
 
+// The extension's record of this title, asked for as the page starts: it is in before the first screen
+// is built, so the resume label stands in the first frame and the buttons after it do not move.
+const TITLE_RECORD = TITLE_URL.test(location.pathname) ? History.get(pagePath()) : null
+
 // The watch stage: #player, one window tall, with the choice rows and the video (title.css).
 const stageNode = () => $('#player.b-player')
 
@@ -194,7 +198,7 @@ function buildFirstScreen() {
   }
 
   // Resume label from the extension's own record.
-  History.get(pagePath()).then(record => {
+  ;(TITLE_RECORD || History.get(pagePath())).then(record => {
     if (!record) return
     const label = record.season
       ? `Продолжить: ${record.season} сезон, ${record.episode} серия`
@@ -242,7 +246,10 @@ function switchTo(option, { play = false } = {}) {
   const name = id
     ? `Озвучка: ${option.getAttribute('title') || text(option)}`
     : `${option.dataset.episode_id} серия`
-  root.style.setProperty('--cnys-switching', JSON.stringify(name))
+  // The coming choice is set on the stage, which holds the player whatever the site rebuilds inside it:
+  // a variable changed on <html> restyles every node of the page (20 ms here, 2 on the stage).
+  const stage = stageNode() || root
+  stage.style.setProperty('--cnys-switching', JSON.stringify(name))
   root.classList.add('cnys-switching')
 
   clearInterval(switchWait)
@@ -254,7 +261,7 @@ function switchTo(option, { play = false } = {}) {
     if (!ready && !late) return
     clearInterval(wait)
     root.classList.remove('cnys-switching')
-    root.style.removeProperty('--cnys-switching')
+    stage.style.removeProperty('--cnys-switching')
     if (play && active) window.postMessage({ cnys: 'play' }, location.origin)
   }, 150))
 }
@@ -268,8 +275,10 @@ function setupDeck() {
   const episodes = $('#simple-episodes-tabs', stage)
 
   const picks = []
-  let openedAt = 0
+  // Where the page stood when a sheet opened; null while every sheet is shut.
+  let openedAt = null
   const close = () => {
+    openedAt = null
     for (const pick of picks) {
       pick.node.classList.remove('is-open')
       pick.button.setAttribute('aria-expanded', 'false')
@@ -361,10 +370,19 @@ function setupDeck() {
   stage.append(deck)
   root.classList.add('cnys-deck-ready')
 
+  // The room button in the window's corner: a stage without the player's holder, the button still in the
+  // body (room.js puts it into the player's bar when there is one). The deck makes room for it (title.css).
+  // The body's own children are watched: room.js puts the button there and takes it away.
+  const corner = () =>
+    root.classList.toggle('cnys-room-corner', !$('.b-player > #cdnplayer-container') && !!$('body > .cnys-room'))
+  new MutationObserver(corner).observe(document.body, { childList: true })
+  corner()
+
   // The deck lives in the player's bar (player.js leaves a slot for it), with the other controls of what
   // is playing, and goes with the player into full screen. Until the player is there, or if it is
   // rebuilt, the deck stands under the video, so the choice is never lost.
   const place = () => {
+    corner()
     const slot = $('#oframecdnplayer .cnys-pl__deck')
     if (slot) {
       if (deck.parentNode !== slot) slot.append(deck)
@@ -477,8 +495,9 @@ function setupDeck() {
     if (!event.target.closest?.('.cnys-pick')) close()
   })
   // The page left the stage: the sheet goes. A few pixels are not leaving — the player nudges the page
-  // while it reloads.
-  window.addEventListener('scroll', () => Math.abs(window.scrollY - openedAt) > 40 && close(), { passive: true })
+  // while it reloads. With no sheet open the scroll is not read: read at every scroll event, it laid the
+  // page out again and again.
+  window.addEventListener('scroll', () => openedAt != null && Math.abs(window.scrollY - openedAt) > 40 && close(), { passive: true })
 }
 
 // The site's rows come back if the deck fails: nothing of the choice may be lost.
@@ -712,17 +731,19 @@ function setupStage() {
     { passive: false },
   )
 
-  let lastY = window.scrollY
+  let lastY = 0
   let direction = 0
   let queued = false
+  // Once a frame, where the frame lays the page out anyway: read in the scroll event itself, the place
+  // laid the page out a second time.
   const mark = () => {
     queued = false
-    root.classList.toggle('cnys-stage-on', Math.abs(window.scrollY - stageTop()) <= 1)
-  }
-  const onScroll = () => {
     const y = window.scrollY
     if (y !== lastY) direction = y > lastY ? 1 : -1
     lastY = y
+    root.classList.toggle('cnys-stage-on', Math.abs(y - stageTop()) <= 1)
+  }
+  const onScroll = () => {
     if (queued) return
     queued = true
     requestAnimationFrame(mark)
@@ -738,7 +759,12 @@ function setupStage() {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', settle, { passive: true })
   window.addEventListener('resize', onScroll, { passive: true })
-  mark()
+  // The first reads wait for the next frame, which lays the page out anyway: made here, while the site's
+  // scripts are still changing the page, they laid it out once more.
+  requestAnimationFrame(() => {
+    lastY = window.scrollY
+    mark()
+  })
 }
 
 // Entry point, kept at the end: the steps read the constants above.

@@ -230,6 +230,15 @@
     // A screen reader on the track would read the time out every second while the film plays: it hears
     // where the film is when it stands, when it is dragged or sought (force), or when the track is not
     // the focus.
+    // It runs with every frame while the film plays: the words and the attributes change once a second, and
+    // are written only then. Rewritten every frame, each laid the bar out anew and told the accessibility
+    // tree of a change that was not one.
+    const write = (node, value) => {
+      if (node.textContent !== value) node.textContent = value
+    }
+    const attr = (name, value) => {
+      if (ui.track.getAttribute(name) !== value) ui.track.setAttribute(name, value)
+    }
     const paintTime = (time, force = false) => {
       const total = duration()
       const part = total ? Math.min(1, Math.max(0, time / total)) : 0
@@ -237,12 +246,12 @@
       if (ui.track.inert !== !(total > 0)) ui.track.inert = !(total > 0)
       ui.played.style.transform = `scaleX(${part})`
       ui.knob.style.left = `${part * 100}%`
-      ui.now.textContent = clock(time)
-      ui.total.textContent = clock(total)
-      ui.track.setAttribute('aria-valuemax', String(Math.round(total)))
+      write(ui.now, clock(time))
+      write(ui.total, clock(total))
+      attr('aria-valuemax', String(Math.round(total)))
       if (force || dragging || !playing() || document.activeElement !== ui.track) {
-        ui.track.setAttribute('aria-valuenow', String(Math.round(time)))
-        ui.track.setAttribute('aria-valuetext', `${spoken(time)} из ${spoken(total)}`)
+        attr('aria-valuenow', String(Math.round(time)))
+        attr('aria-valuetext', `${spoken(time)} из ${spoken(total)}`)
       }
     }
     const paintBuffer = () => {
@@ -487,7 +496,10 @@
       const playerVideo = () => document.querySelector('#oframecdnplayer video')
       const before = playerVideo()?.currentSrc || ''
       next.click()
-      root.style.setProperty('--cnys-switching', JSON.stringify(`${next.dataset.episode_id} серия`))
+      // The coming episode is set on the stage, as title.js sets it: a variable changed on <html> restyles
+      // every node of the page (20–30 ms, against 2–9 on the stage).
+      const stage = document.querySelector('#player') || root
+      stage.style.setProperty('--cnys-switching', JSON.stringify(`${next.dataset.episode_id} серия`))
       root.classList.add('cnys-switching')
       const since = Date.now()
       const wait = setInterval(() => {
@@ -497,7 +509,7 @@
         if (!ready && Date.now() - since < 8000) return
         clearInterval(wait)
         root.classList.remove('cnys-switching')
-        root.style.removeProperty('--cnys-switching')
+        stage.style.removeProperty('--cnys-switching')
         if (active) api('play')
       }, 150)
     }
@@ -1041,7 +1053,10 @@
     const posterStarted = Date.now()
     const findPoster = () => {
       const poster = frame.querySelector(POSTER)
-      const url = poster && getComputedStyle(poster).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
+      // Playerjs styles its boxes inline, the picture too: read there, it costs nothing, while the computed
+      // style made the page restyle and lay out as it was being built (~30 ms each time). No picture yet
+      // is one more look in a moment.
+      const url = poster?.style.backgroundImage.match(/url\("?(.*?)"?\)/)?.[1]
       if (!url) {
         if (Date.now() - posterStarted < POSTER_WAIT && !canvas.classList.contains('has-frame')) setTimeout(findPoster, 250)
         return

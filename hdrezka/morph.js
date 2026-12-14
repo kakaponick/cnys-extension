@@ -18,7 +18,7 @@ const CARD = '.b-content__inline_item'
 function titlePath(url) {
   try {
     const target = new URL(url, location.href)
-    return target.origin === location.origin && /\/\d+-[^/]+\.html$/.test(target.pathname) ? target.pathname : null
+    return target.origin === location.origin && TITLE_URL.test(target.pathname) ? target.pathname : null
   } catch {
     return null
   }
