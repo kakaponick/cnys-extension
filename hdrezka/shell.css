@@ -528,7 +528,7 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn {
   border-radius: var(--r-m) !important;
   /* The main button of a form: the accent, as everywhere else. */
   background: var(--c-accent-fill) !important;
-  background-blend-mode: var(--c-accent-fill-blend) !important;
+  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-ui) !important;
   font-weight: 650 !important;
@@ -1276,7 +1276,7 @@ html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew {
   padding: 0 12px;
   border-radius: var(--r-m);
   background: var(--c-accent-fill) !important;
-  background-blend-mode: var(--c-accent-fill-blend) !important;
+  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-meta) !important;
   font-weight: 600 !important;

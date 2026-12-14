@@ -235,9 +235,9 @@ html.cnys body .cnys-pl__big {
   translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
   background: var(--c-accent-fill) !important;
-  background-blend-mode: var(--c-accent-fill-blend) !important;
+  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
-  box-shadow: var(--shadow-tube), 0 12px 40px -8px var(--c-shadow-soft);
+  box-shadow: 0 12px 40px -8px var(--c-shadow-soft);
   transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 
@@ -246,6 +246,7 @@ html.cnys body .cnys-pl__big {
 html.cnys body .cnys-pl__big svg {
   width: 42%;
   height: 42%;
+  filter: var(--icon-neon);
 }
 
 html.cnys body .cnys-pl__big:hover {
@@ -550,8 +551,8 @@ html.cnys body .cnys-pl__track:hover .cnys-pl__hovered {
 }
 
 html.cnys body .cnys-pl__played {
-  background: var(--c-accent-fill);
-  background-blend-mode: var(--c-accent-fill-blend);
+  background: var(--c-accent-line);
+  box-shadow: var(--shadow-neon);
 }
 
 html.cnys body .cnys-pl__knob {
@@ -915,7 +916,7 @@ html.cnys body .cnys-pl__switch::after {
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
   background: var(--c-accent-fill);
-  background-blend-mode: var(--c-accent-fill-blend);
+  text-shadow: var(--text-neon);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
@@ -1037,7 +1038,7 @@ html.cnys body .cnys-pl__go {
   padding: 0 var(--s-4);
   border-radius: var(--r-m);
   background: var(--c-accent-fill);
-  background-blend-mode: var(--c-accent-fill-blend);
+  text-shadow: var(--text-neon);
   color: var(--c-on-accent);
   font: var(--t-ui);
   font-weight: 600;

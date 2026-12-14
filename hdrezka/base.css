@@ -421,12 +421,16 @@ html.cnys .cnys-btn svg {
   flex: none;
 }
 
+/* On the accent the icon is the logo's tube, as the label is: white in the tube's halo. */
+html.cnys .cnys-btn--primary svg {
+  filter: var(--icon-neon);
+}
+
 html.cnys .cnys-btn--primary {
   background: var(--c-accent-fill);
-  background-blend-mode: var(--c-accent-fill-blend);
+  text-shadow: var(--text-neon);
   color: var(--c-on-accent) !important;
   font-weight: 650;
-  box-shadow: var(--shadow-tube);
 }
 
 html.cnys .cnys-btn--primary:hover {

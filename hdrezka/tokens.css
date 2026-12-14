@@ -58,19 +58,19 @@
 :root {
   /* Colour. Every colour of the reskin is declared here and nowhere else; the other stylesheets take
      a token, or mix one with transparent for a one-off alpha. The colours are the logo's, from its
-     source (Logo 512.svg), which has three layers: a grey ground, a tube, a glow behind the tube. */
+     source (Logo 512.svg): a grey ground; on it, in color-dodge, a blot of glow; over them, a neon
+     tube with its halo. */
 
   /* The ground: a square running #444 at the lower left to #111 at the upper right. Its dark end is
      the page. */
   --c-logo-ground-light: #444;
   --c-logo-ground-dark: #111;
   --c-logo-ground: linear-gradient(to top right, var(--c-logo-ground-light), var(--c-logo-ground-dark));
-  /* The tube, the stroke of the mark: top to bottom. */
+  /* The tube, the stroke of the mark: #7b8ad8 at the top to #ce83c9 at the bottom, laid in color-dodge,
+     so it burns white at its core; a copy blurred by 9.5 (about a fifth of its width) is its halo. */
   --c-logo-tube-top: #7b8ad8;
   --c-logo-tube-bottom: #ce83c9;
-  --c-logo-tube: linear-gradient(to bottom, var(--c-logo-tube-top), var(--c-logo-tube-bottom));
-  /* The glow behind the tube: an angular gradient, blurred by 60 of the mark's 512 (12 % of its size).
-     It is light, never paint: what glows or rings (the room's aurora, the others' rings), not a fill. */
+  /* The glow: an angular gradient, clipped to a blot, blurred by 60 of the mark's 512, in color-dodge. */
   --c-logo-glow-green: #2bff88;
   --c-logo-glow-pink: #fa8bff;
   --c-logo-glow-cyan: #2bd2ff;
@@ -80,32 +80,6 @@
     var(--c-logo-glow-pink) 226.875deg,
     var(--c-logo-glow-cyan) 360deg
   );
-  /* The glow as it lies under the tube. The source blurs it by 60 over a blot ten times the tube's
-     width, so under any piece of the tube it shows at about a third of its strength and its seam
-     (where the cyan meets the green) melts: the same gradient at 35 %, the seam eased over 20deg on
-     each side. It is a layer of the accent fill, where no blur reaches. The hover shows it at 50 %. */
-  --c-logo-glow-seam: color-mix(in srgb, var(--c-logo-glow-cyan), var(--c-logo-glow-green));
-  --c-logo-glow-under: conic-gradient(
-    from 90deg,
-    color-mix(in srgb, var(--c-logo-glow-seam) 35%, transparent) 0deg,
-    color-mix(in srgb, var(--c-logo-glow-green) 35%, transparent) 20deg,
-    color-mix(in srgb, var(--c-logo-glow-pink) 35%, transparent) 226.875deg,
-    color-mix(in srgb, var(--c-logo-glow-cyan) 35%, transparent) 340deg,
-    color-mix(in srgb, var(--c-logo-glow-seam) 35%, transparent) 360deg
-  );
-  --c-logo-glow-under-hover: conic-gradient(
-    from 90deg,
-    color-mix(in srgb, var(--c-logo-glow-seam) 50%, transparent) 0deg,
-    color-mix(in srgb, var(--c-logo-glow-green) 50%, transparent) 20deg,
-    color-mix(in srgb, var(--c-logo-glow-pink) 50%, transparent) 226.875deg,
-    color-mix(in srgb, var(--c-logo-glow-cyan) 50%, transparent) 340deg,
-    color-mix(in srgb, var(--c-logo-glow-seam) 50%, transparent) 360deg
-  );
-  /* The tube's halo: the source lays a copy of the tube blurred by 9.5 (a box-shadow's 19px) behind it.
-     For the main action only. */
-  --shadow-tube:
-    0 0 19px color-mix(in srgb, var(--c-logo-tube-top) 45%, transparent),
-    0 0 19px color-mix(in srgb, var(--c-logo-tube-bottom) 30%, transparent);
 
   /* Neutrals: pure grey, inside the ground's range; only the logo's tube and glow have a hue. The page
      is the ground's dark end; the rest keep the lightness of the bluish greys they replaced, so the
@@ -126,19 +100,28 @@
   --c-text-3: #8f8f8f;
   --c-focus: var(--c-text-1);
 
-  /* The accent is the logo, drawn as its source draws it: the main action, the chosen episode, a live
-     room. A fill (a button, a badge, the played part of the rail, a switch that is on) is the source's
-     three layers: the ground, the glow laid on it in color-dodge, the tube laid on that in
-     color-dodge, so the tube lights up as in the mark. Every rule that takes the fill takes its blend
-     too (--c-accent-fill-blend). The hover lets more of the glow through. Where one colour is needed
-     (text, a light, a selection, the caret) it is the glow's pink. What sits on the fill (a label, an
-     icon, a check, a switch's knob) is white, as the tube's core: the owner's choice, though on the
-     fill's nearly white middle it reads faintly. */
+  /* The accent is the logo: the main action, the chosen episode, a live room. An accent element is a
+     small mark. Its surface (--c-accent-fill) is the logo's ground with its glow: accent.svg holds the
+     source's layers as they are (the ground's gradient, the glow's conic gradient under its matrix,
+     clipped to its blot, blurred by 60, in color-dodge), the tube left out; the ground's gradient
+     stands under it while it loads. What it holds (a label, an icon, a number, a check, a switch's
+     knob) is the tube: white, as the tube's burning core, in the tube's halo (--text-neon,
+     --icon-neon). A line with nothing on it (the played part of the rail) is the tube itself: white in
+     its halo (--shadow-neon). The hover lays the surfaces' hover tint over the surface. Where one
+     colour is needed (a light, a selection, the caret, accent text) it is the glow's pink. */
   --c-accent: var(--c-logo-glow-pink);
-  --c-accent-fill: var(--c-logo-tube), var(--c-logo-glow-under), var(--c-logo-ground);
-  --c-accent-fill-hover: var(--c-logo-tube), var(--c-logo-glow-under-hover), var(--c-logo-ground);
-  --c-accent-fill-blend: color-dodge, color-dodge, normal;
+  --c-accent-fill: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat,
+    var(--c-logo-ground);
+  --c-accent-fill-hover: linear-gradient(var(--c-tint-2), var(--c-tint-2)),
+    url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat, var(--c-logo-ground);
   --c-on-accent: var(--c-light);
+  --text-neon:
+    0 0 2px var(--c-logo-tube-top),
+    0 0 6px var(--c-logo-tube-top),
+    0 0 12px var(--c-logo-tube-bottom);
+  --icon-neon: drop-shadow(0 0 2px var(--c-logo-tube-top)) drop-shadow(0 0 6px var(--c-logo-tube-bottom));
+  --c-accent-line: var(--c-light);
+  --shadow-neon: 0 0 4px var(--c-logo-tube-top), 0 0 10px var(--c-logo-tube-bottom);
   /* The accent laid thin over a dark surface: the plate under an accent icon. */
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 
