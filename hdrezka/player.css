@@ -806,9 +806,57 @@ html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
   background: var(--c-on-accent);
 }
 
-/* ---------- The stream's link: a page of the settings ----------
-   A row that copies the link of what plays (its value names the quality; a press says how it went), then a
-   caption over a field with its button to watch a link of one's own. Under the field a hint, or what is wrong. */
+/* ---------- «Качество» with the stream's link ----------
+   Each quality is a row to choose it, and at its right edge a button that copies its link: the row's tick
+   stands just left of that button. Under the list a caption over a field with its button to watch a link of
+   one's own, and under the field a hint, or what is wrong. */
+
+html.cnys body .cnys-pl__qrow {
+  position: relative;
+}
+
+/* The row leaves the copy button its square. */
+html.cnys body .cnys-pl__qrow > .cnys-pl__option {
+  padding-right: calc(var(--btn) + var(--s-1));
+}
+
+html.cnys body .cnys-pl__qcopy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--btn);
+  height: 100%;
+  border-radius: var(--r-s);
+  color: rgb(255 255 255 / 0.55);
+  transition:
+    color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__qcopy:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+/* Inside the sheet, which clips: the ring is drawn within the button, as the rows' is. */
+html.cnys body .cnys-pl .cnys-pl__menu .cnys-pl__qcopy:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: -2px;
+}
+
+html.cnys body .cnys-pl__qcopy.is-done {
+  color: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__qcopy.is-failed {
+  color: var(--c-rate-low);
+}
+
+html.cnys body .cnys-pl__qcopy.is-busy {
+  cursor: progress;
+}
 
 html.cnys body .cnys-pl__caption {
   display: block;
@@ -825,19 +873,6 @@ html.cnys body .cnys-pl__return {
 
 html.cnys body .cnys-pl__return svg {
   color: var(--c-accent);
-}
-
-html.cnys body .cnys-pl__copy.is-done .cnys-pl__value,
-html.cnys body .cnys-pl__copy.is-done svg {
-  color: var(--c-accent);
-}
-
-html.cnys body .cnys-pl__copy.is-busy {
-  cursor: progress;
-}
-
-html.cnys body .cnys-pl__copy.is-failed .cnys-pl__value {
-  color: var(--c-rate-low);
 }
 
 html.cnys body .cnys-pl__paste {

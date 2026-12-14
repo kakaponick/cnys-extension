@@ -88,7 +88,7 @@
   const ROOM_TOGETHER = 'live' // the room's state with others in it
   const ROOM_LINK_EVENT = 'cnys-room-link' // to room.js: a link pasted on a refused title, for the others
   const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
-  const STREAM_PAGE = 'stream' // the settings' page of the stream's link
+  const QUALITY_PAGE = 'quality' // the settings' page of qualities, their links and the field for one's own
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
   const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
@@ -336,6 +336,8 @@
     more: svg('<path d="M9.5 5.5 16 12l-6.5 6.5"/>', 18),
     check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18),
     undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 18),
+    // Copied: a clipboard with a tick — the bare tick is the chosen quality's mark in the same list.
+    copied: svg('<rect x="8.5" y="3" width="7" height="3.5" rx="1"/><path d="M8.5 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1.5"/><path d="m9 13.5 2.2 2.2 4.3-4.4"/>', 18),
     link: svg('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>', 18),
     rewind: svg('<path d="M11 6.5 4.5 12l6.5 5.5v-11ZM20 6.5 13.5 12l6.5 5.5v-11Z" fill="currentColor" stroke="none"/>'),
     forward: svg('<path d="M13 6.5 19.5 12 13 17.5v-11ZM4 6.5 10.5 12 4 17.5v-11Z" fill="currentColor" stroke="none"/>'),
@@ -947,8 +949,12 @@
     const sections = () => {
       const out = []
       const qualities = qualityList()
-      if (qualities.length > 1)
-        out.push({ key: 'quality', name: 'Качество', value: api('quality'), options: qualities.map((q, i) => ({ label: q, value: i, on: q === api('quality') })).reverse() })
+      // With the stream's link the page is there always: it holds the copy buttons, a pasted link and the
+      // field for one's own. Its rows are drawn by paintQualities; options serve only the plain list.
+      if (STREAM_ON)
+        out.push({ key: QUALITY_PAGE, name: 'Качество', value: foreign ? 'Своя ссылка' : api('quality') || '', options: [] })
+      else if (qualities.length > 1)
+        out.push({ key: QUALITY_PAGE, name: 'Качество', value: api('quality'), options: qualities.map((q, i) => ({ label: q, value: i, on: q === api('quality') })).reverse() })
       const speeds = speedList()
       if (speeds.length > 1)
         out.push({ key: 'speed', name: 'Скорость', value: speedLabel(api('speed')), options: speeds.map((s, i) => ({ label: speedLabel(s), value: i, on: Number(s) === Number(api('speed')) })) })
@@ -981,9 +987,11 @@
       }, 150)
     }
     let menuPage = ''
+    // «Качество» with the links: a page of its own (paintQuality), not a plain list of values.
+    const linkPage = () => STREAM_ON && menuPage === QUALITY_PAGE
     const renderMenu = () => {
-      // The stream's page holds a field: a redraw would take the text being typed. Its rows redraw alone.
-      if (menuPage === STREAM_PAGE) return
+      // The quality page holds a field: a redraw would take the text being typed. Its rows redraw alone.
+      if (linkPage()) return paintQualities()
       // A redraw (the player answering a choice a moment later) keeps the focus on the same row: lost to
       // the page, it would let ↓ turn the volume down with the menu still open.
       const held = ui.menu.contains(document.activeElement) ? document.activeElement.dataset : null
@@ -1000,19 +1008,20 @@
       if (again) (ui.menu.querySelector(again) || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     }
 
-    // ---------- The stream's link ----------
-    // A page of the settings: one row copies the link of what plays now (the episode in the quality the
-    // player plays — another quality is chosen in «Качество», not listed twice — or the pasted link itself);
-    // a field takes a link to watch; while a pasted link plays, the way back. The page is drawn once as it
-    // opens; after that the way back and the copy row redraw alone, so the field keeps its text and focus.
+    // ---------- Quality and the stream's link ----------
+    // One page of the settings, «Качество»: each quality is a row to choose it and, at its right edge, a button
+    // that copies its link (.m3u8) for another player. While a pasted link plays it stands as the one chosen
+    // row, «Своя ссылка», with its own copy button, and the way back heads the page. Under the list a field
+    // takes a link to watch. The page is drawn once as it opens; after that the way back and the rows redraw
+    // alone, so the field keeps its text and the focus.
     const backWords = () => (isSeries() ? 'Вернуться к серии' : 'Вернуться к фильму')
     // A field for a link: the page's own, or the bare player's. Its hint (or complaint) is the node it names.
     const noteOf = field => document.getElementById(field.getAttribute('aria-describedby'))
-    const paintStream = () => {
+    const paintQuality = () => {
       ui.menu.innerHTML = `
-        <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Ссылка на поток</span></button>
+        <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Качество</span></button>
         <div class="cnys-pl__return-slot"></div>
-        ${refused && !foreign ? '' : `<button class="cnys-pl__item cnys-pl__copy" type="button" data-act="copy"><span>Копировать ссылку</span><span class="cnys-pl__value"></span>${ICONS.link}</button>`}
+        <div class="cnys-pl__qualities"></div>
         <label class="cnys-pl__caption" for="${PASTE_FIELD}">Смотреть свою ссылку</label>
         <form class="cnys-pl__paste" novalidate>
           <input class="cnys-pl__field" id="${PASTE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="${PASTE_NOTE}">
@@ -1020,10 +1029,31 @@
         </form>
         <p class="cnys-pl__note" id="${PASTE_NOTE}">${PASTE_HINT}</p>`
       paintReturn()
-      paintCopy()
-      // Asked now, so the press copies at once (and well inside the clipboard's moment after a click). A
+      paintQualities()
+      // Asked now, so a copy button copies at once (and well inside the clipboard's moment after a click). A
       // refused title has no file of the site's to ask for.
       if (!foreign && !refused) streamAnswer().catch(() => {})
+    }
+    // The rows: the player's qualities, best first, or the pasted link alone. A copy button in its «done»
+    // moment is left as it is; a focus on a row that goes moves to the first row.
+    const paintQualities = () => {
+      const box = ui.menu.querySelector('.cnys-pl__qualities')
+      if (!box || box.querySelector('.cnys-pl__qcopy.is-done, .cnys-pl__qcopy.is-failed, .cnys-pl__qcopy.is-busy')) return
+      const held = box.contains(document.activeElement) ? document.activeElement.dataset : null
+      const copy = (quality, name) =>
+        `<button class="cnys-pl__qcopy" type="button" data-copy="${escape(quality)}" aria-label="Копировать ссылку: ${escape(name)}" title="Копировать ссылку">${ICONS.link}</button>`
+      const row = (quality, name, on, chooses) =>
+        `<div class="cnys-pl__qrow"><button class="cnys-pl__item cnys-pl__option" type="button" role="menuitemradio" aria-checked="${on}"${chooses}><span>${escape(name)}</span>${on ? ICONS.check : ''}</button>${copy(quality, name)}</div>`
+      box.innerHTML = foreign
+        ? row('', 'Своя ссылка', true, '')
+        : qualityList()
+            .map((quality, i) => ({ quality, i }))
+            .reverse()
+            .map(({ quality, i }) => row(quality, quality, quality === api('quality'), ` data-key="quality" data-value="${i}"`))
+            .join('')
+      if (!held) return
+      const again = held.copy !== undefined ? box.querySelector(`[data-copy="${held.copy}"]`) : box.querySelector(`[data-value="${held.value}"]`)
+      ;(again || box.querySelector('button') || ui.menu.querySelector('[data-back]'))?.focus({ preventScroll: true })
     }
     // The way back, there while a pasted link plays. A focus on it when it goes moves to the page's head.
     const paintReturn = () => {
@@ -1035,21 +1065,19 @@
         : ''
       if (held) (slot.querySelector('button') || ui.menu.querySelector('[data-back]'))?.focus({ preventScroll: true })
     }
-    // The row's value names what it copies: the quality that plays, or «своя» for a pasted link.
-    const copyWhat = () => (foreign ? 'своя' : String(api('quality') || ''))
-    const paintCopy = () => {
-      const row = ui.menu.querySelector('.cnys-pl__copy')
-      if (!row || row.classList.contains('is-done') || row.classList.contains('is-failed') || row.classList.contains('is-busy')) return
-      const what = copyWhat()
-      row.querySelector('.cnys-pl__value').textContent = what
-      row.setAttribute('aria-label', foreign ? 'Копировать вставленную ссылку' : `Копировать ссылку${what ? `, ${what}` : ''}`)
-    }
     // The episode's link in the quality the player plays, else the best the site gave.
     const linkNow = async () => {
       if (foreign) return foreign.link
       const list = streamLinks((await streamAnswer()).url)
       if (!list.length) throw new Error('no link')
       return (list.find(entry => entry.quality === api('quality')) || list[list.length - 1]).link
+    }
+    // The link of one quality of the episode, or of the pasted link (''): none other stands in for it.
+    const linkOf = async quality => {
+      if (!quality) return foreign?.link || Promise.reject(new Error('no link'))
+      const entry = streamLinks((await streamAnswer()).url).find(each => each.quality === quality)
+      if (!entry) throw new Error('no link')
+      return entry.link
     }
     // room.js asks what plays, to hand it to a viewer whose site gives no file: the link, at once if known
     // for this choice, else '' and asked for (the room asks again a moment later).
@@ -1067,28 +1095,31 @@
       }
       return ''
     }
-    // The row says how the copy went for a moment, then names what it copies again; the menu stays.
-    const copyRow = async row => {
-      if (row.classList.contains('is-busy')) return
-      const value = row.querySelector('.cnys-pl__value')
-      row.classList.add('is-busy')
+    // A copy button turns into a lime clipboard with a tick (a red link when the copy failed) for a moment,
+    // and says so in words; the menu stays, and the quality chosen does not change.
+    const copyQuality = async button => {
+      if (button.classList.contains('is-busy')) return
+      const quality = button.dataset.copy
+      const name = quality || 'своя ссылка'
+      button.classList.add('is-busy')
       let done = true
       try {
-        await copyText(await linkNow(), ui.menu)
+        await copyText(await linkOf(quality), ui.menu)
       } catch {
         done = false
       }
-      row.classList.remove('is-busy')
-      // The old way's textarea took the focus for a moment: it comes back to the row.
-      if (menuOpen && row.isConnected && !ui.menu.contains(document.activeElement)) row.focus({ preventScroll: true })
-      row.classList.toggle('is-done', done)
-      row.classList.toggle('is-failed', !done)
-      value.textContent = done ? 'Скопировано' : 'Не скопировалось'
-      say(done ? 'Ссылка скопирована' : 'Ссылку не удалось скопировать')
-      clearTimeout(row.cnysTimer)
-      row.cnysTimer = setTimeout(() => {
-        row.classList.remove('is-done', 'is-failed')
-        paintCopy()
+      button.classList.remove('is-busy')
+      // The old way's textarea took the focus for a moment: it comes back to the button.
+      if (menuOpen && button.isConnected && !ui.menu.contains(document.activeElement)) button.focus({ preventScroll: true })
+      button.classList.toggle('is-done', done)
+      button.classList.toggle('is-failed', !done)
+      button.innerHTML = done ? ICONS.copied : ICONS.link
+      say(done ? `Ссылка скопирована: ${name}` : `Ссылку не удалось скопировать: ${name}`)
+      clearTimeout(button.cnysTimer)
+      button.cnysTimer = setTimeout(() => {
+        button.classList.remove('is-done', 'is-failed')
+        button.innerHTML = ICONS.link
+        paintQualities()
       }, COPIED_SHOWN)
     }
     // A link to watch, from the field or pasted onto the player. Wrong words or a room under way say why
@@ -1151,9 +1182,9 @@
         paintAway()
         paintBare()
         if (!menuOpen) return
-        if (menuPage === STREAM_PAGE) {
+        if (linkPage()) {
           paintReturn()
-          paintCopy()
+          paintQualities()
         } else if (!menuPage) renderMenu()
       })
     paintAway()
@@ -1164,30 +1195,26 @@
     })
 
     const paintMenu = () => {
-      // The stream's page is a small form, not a menu of choices.
-      const stream = menuPage === STREAM_PAGE
-      ui.menu.setAttribute('role', stream ? 'dialog' : 'menu')
-      ui.menu.setAttribute('aria-label', stream ? 'Ссылка на поток' : 'Настройки')
-      if (stream) return paintStream()
+      // The quality page holds copy buttons beside its choices and a field: a small dialog, not a menu.
+      const links = linkPage()
+      ui.menu.setAttribute('role', links ? 'dialog' : 'menu')
+      ui.menu.setAttribute('aria-label', links ? 'Качество' : 'Настройки')
+      if (links) return paintQuality()
       const list = sections()
       const page = list.find(section => section.key === menuPage)
       if (!page) {
-        // The light's switch heads the list, as on YouTube; the lists of values follow, the stream's link last.
+        // The light's switch heads the list, as on YouTube; the lists of values follow.
         const light = AMBIENT_ON
           ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Режим подсветки</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
-          : ''
-        const link = STREAM_ON
-          ? `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${STREAM_PAGE}"><span>Ссылка на поток</span><span class="cnys-pl__value">${foreign ? 'своя' : ''}</span>${ICONS.more}</button>`
           : ''
         ui.menu.innerHTML =
           light +
           list
             .map(
               section =>
-                `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${section.value}</span>${ICONS.more}</button>`,
+                `<button class="cnys-pl__item" type="button" role="menuitem" data-open="${section.key}"><span>${section.name}</span><span class="cnys-pl__value">${escape(section.value)}</span>${ICONS.more}</button>`,
             )
-            .join('') +
-          link
+            .join('')
       } else {
         ui.menu.innerHTML =
           `<button class="cnys-pl__item cnys-pl__head" type="button" role="menuitem" data-back>${ICONS.back}<span>${page.name}</span></button>` +
@@ -1227,10 +1254,12 @@
         item.setAttribute('aria-checked', String(ambientLit()))
         return
       }
-      // The stream's page: its rows act and stay; the field's button is the form's to submit.
-      if (item.dataset.act === 'copy') return copyRow(item)
+      // The quality page: a copy button copies and stays; the pasted link's row is already the chosen one;
+      // the field's button is the form's to submit.
+      if (item.dataset.copy !== undefined) return copyQuality(item)
       if (item.dataset.act === 'return') return goBack(event.detail === 0)
       if (item.type === 'submit') return
+      if (item.matches('.cnys-pl__option') && !item.dataset.key) return
       if (item.dataset.open) menuPage = item.dataset.open
       else if (item.dataset.back !== undefined) menuPage = ''
       else if (item.dataset.key) {
@@ -1296,10 +1325,20 @@
         event.preventDefault()
         return row.click()
       }
+      // A quality's copy button stands beside its row: → goes over to it, ← comes back; ↑ ↓ go by rows.
+      const copy = row?.matches('.cnys-pl__qcopy') ? row : null
+      if (event.key === 'ArrowRight' && row?.nextElementSibling?.matches('.cnys-pl__qcopy')) {
+        event.preventDefault()
+        return row.nextElementSibling.focus()
+      }
+      if (event.key === 'ArrowLeft' && copy) {
+        event.preventDefault()
+        return copy.previousElementSibling?.focus()
+      }
       if ((event.key === 'ArrowLeft' || event.key === 'Backspace') && menuBack()) return event.preventDefault()
-      const items = [...ui.menu.querySelectorAll(`button, #${PASTE_FIELD}`)]
+      const items = [...ui.menu.querySelectorAll(`button:not(.cnys-pl__qcopy), #${PASTE_FIELD}`)]
       if (!items.length) return
-      const at = items.indexOf(event.target.closest(`button, #${PASTE_FIELD}`))
+      const at = items.indexOf(copy ? copy.previousElementSibling : event.target.closest(`button, #${PASTE_FIELD}`))
       const last = items.length - 1
       const to = {
         ArrowDown: at < 0 || at === last ? 0 : at + 1,
