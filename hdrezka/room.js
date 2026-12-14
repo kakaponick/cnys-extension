@@ -35,12 +35,17 @@
   // Playerjs says «seek» only once the frame at the new time has loaded: 0.2 to 2 s, more on a slow network.
   // The room's seek is told from the viewer's own by its time, so its echo is waited for this long.
   const SEEK_ECHO_MS = 10000
+  const SEEK_MATCH_S = 1.5 // two reports of a seek this close in time are the same seek
   const PLAY_CHECK_MS = 1200 // a play that has not started by then was refused by the browser
   const START_WAIT_MS = 5000 // for the first frame of a video that never played
   const SWITCH_WAIT_MS = 10000 // for a voice-over or an episode the room switched to
   const OWN_CLICK_MS = 1000 // a click on a voice-over or an episode this soon after a press is the viewer's
   const CHOICE_SETTLE_MS = 1200 // a choice of one's own goes to the room once it stands this long
   const CHOICE_POLL_MS = 400
+  // An episode the viewer picks is marked chosen once the site's request answers (about 0.2 s): looked for
+  // this often, for at most this long, then left to the regular way.
+  const PICK_POLL_MS = 50
+  const PICK_WAIT_MS = 3000
   const SEEK_SEND_MS = 150 // a drag on the track sends at most this often
   // Playerjs seeks by itself as a new file loads (to 0, or to the position it saved): such a seek this
   // soon after the voice-over or episode changed is the file's, not the viewer's.
@@ -367,7 +372,7 @@
     const now = Date.now()
     for (let i = expected.length - 1; i >= 0; i--) if (expected[i].until < now) expected.splice(i, 1)
     const found = expected.findIndex(
-      item => item.event === event && (event !== 'seek' || item.time === null || time == null || Math.abs(item.time - time) < 1.5),
+      item => item.event === event && (event !== 'seek' || item.time === null || time == null || Math.abs(item.time - time) < SEEK_MATCH_S),
     )
     if (found < 0) return false
     expected.splice(found, 1)
@@ -385,8 +390,37 @@
   }
 
   // ---------- What the viewer does ----------
+  // A seek goes to the room the moment the video starts it («seeking»), not when Playerjs reports it once
+  // the frame there has loaded (up to 2 s later): the others load their frame meanwhile, and Playerjs's
+  // report of the same seek is no news then. A drag sends its first seek at once, then at most every
+  // SEEK_SEND_MS, the last one always.
+  const seeksSeen = [] // { time, until }: seeks met at the video whose report from Playerjs is still to come
   let seekTimer = 0
-  let seekTime = null
+  let seekQueued = null
+  function flushSeek() {
+    if (seekQueued === null) {
+      seekTimer = 0
+      return
+    }
+    sendState('seek', seekQueued)
+    seekQueued = null
+    seekTimer = setTimeout(flushSeek, SEEK_SEND_MS)
+  }
+  function ownSeek(time) {
+    if (isEcho('seek', time)) return
+    if (pendingChoice || switching() || Date.now() - fileChangedAt < FILE_SEEK_MS || !sameChoice(choice(), lastChoice)) return
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    seekQueued = time ?? playerTime()
+    if (!seekTimer) flushSeek()
+  }
+  function seenAtVideo(time) {
+    const now = Date.now()
+    for (let i = seeksSeen.length - 1; i >= 0; i--) if (seeksSeen[i].until < now) seeksSeen.splice(i, 1)
+    const found = seeksSeen.findIndex(item => time == null || Math.abs(item.time - time) < SEEK_MATCH_S)
+    if (found < 0) return false
+    seeksSeen.splice(found, 1)
+    return true
+  }
   function onPlayerEvent(event, data) {
     if (!inRoom || !socket.connected) return
     if (event === 'play' || event === 'pause') {
@@ -397,26 +431,26 @@
       return sendState(event, playerTime(), event === 'play')
     }
     if (event === 'seek') {
+      // Met already at the video: sent then, or the room's own seek coming back.
       const time = toSeekTime(data)
-      if (isEcho('seek', time)) return
-      if (pendingChoice || switching() || Date.now() - fileChangedAt < FILE_SEEK_MS || !sameChoice(choice(), lastChoice)) return
-      graceUntil = Date.now() + ACTION_GRACE_MS
-      seekTime = time ?? playerTime()
-      if (seekTimer) return
-      seekTimer = setTimeout(() => {
-        seekTimer = 0
-        sendState('seek', seekTime)
-      }, SEEK_SEND_MS)
+      if (!seenAtVideo(time)) ownSeek(time)
     }
   }
-  // A seek begins at the video, a second or two before Playerjs reports it (onPlayerEvent): the leader's
-  // tick heard meanwhile would take the player back to where it stood, and the seek, reported with the
-  // tick's time, would pass for the room's echo and reach nobody. Heard on the way down: media events do
-  // not bubble, and a refused title's video comes later.
+  // A seek begins at the video, a second or two before Playerjs reports it (onPlayerEvent): it goes to the
+  // room from here, and the leader's tick heard meanwhile does not take the player back to where it stood.
+  // Heard on the way down: media events do not bubble, and a refused title's video comes later. A link
+  // pasted on a playable title is not the room's (player.js keeps Playerjs's events from the page then).
   document.addEventListener(
     'seeking',
     event => {
-      if (event.target.closest?.(PLAYER_FRAME)) graceUntil = Math.max(graceUntil, Date.now() + ACTION_GRACE_MS)
+      const video = event.target
+      if (!video.closest?.(PLAYER_FRAME)) return
+      graceUntil = Math.max(graceUntil, Date.now() + ACTION_GRACE_MS)
+      if (!inRoom || !socket.connected || (window.cnysForeign?.() && !refusedPage)) return
+      const time = toSeekTime(video.currentTime)
+      if (time === null) return
+      seeksSeen.push({ time, until: Date.now() + SEEK_ECHO_MS })
+      ownSeek(time)
     },
     true,
   )
@@ -496,19 +530,47 @@
     sendState('switch')
   }, CHOICE_POLL_MS)
   // The viewer's own pick, made while the room's switch is still under way, wins over it: the room's
-  // switch is let go, and the pick goes to the room as it would have. The room's own clicks and the ones
-  // content.js makes come with no press of the viewer just before them.
+  // switch is let go, and the pick goes to the room as it would have. The room's own clicks are marked
+  // (clickAsRoom); the ones content.js makes come with no press of the viewer just before them.
   let lastPress = 0
+  let roomClick = false
+  const ownClick = () => !roomClick && Date.now() - lastPress <= OWN_CLICK_MS
   for (const type of ['pointerdown', 'keydown']) {
     window.addEventListener(type, event => event.isTrusted && (lastPress = Date.now()), true)
   }
   document.addEventListener(
     'click',
     event => {
-      if (!pendingChoice || Date.now() - lastPress > OWN_CLICK_MS) return
+      if (!pendingChoice || !ownClick()) return
       if (!event.target.closest?.('.b-translator__item, .b-simple_episode__item')) return
       settleSwitch()
       resyncAfterSwitch = false
+    },
+    true,
+  )
+  // An episode of the same voice-over picked here is final as soon as the site marks it: it goes to the room
+  // then, not once its file has loaded here (2 s and more), so the others load theirs meanwhile. A
+  // voice-over passes through other episodes on its way and keeps the regular way (the interval above).
+  let pickTimer = 0
+  function sendPick(until) {
+    pickTimer = 0
+    if (!FOLLOW_SWITCH_ON || !inRoom || !socket.connected || joining || pendingChoice) return
+    const now = choice()
+    if (now.translator !== sentChoice.translator) return
+    if (sameChoice(now, sentChoice)) {
+      if (Date.now() < until) pickTimer = setTimeout(sendPick, PICK_POLL_MS, until)
+      return
+    }
+    sentChoice = now
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    sendState('switch')
+  }
+  document.addEventListener(
+    'click',
+    event => {
+      if (!ownClick() || !event.target.closest?.('.b-simple_episode__item')) return
+      clearTimeout(pickTimer)
+      pickTimer = setTimeout(sendPick, 0, Date.now() + PICK_WAIT_MS)
     },
     true,
   )
@@ -562,7 +624,7 @@
         // content.js brings this season and episode back once the site has rebuilt the lists.
         if (target.season) voice.dataset.cnys_season = target.season
         if (target.episode) voice.dataset.cnys_episode = target.episode
-        voice.click()
+        clickAsRoom(voice)
         return true
       }
     }
@@ -571,12 +633,23 @@
       pendingChoice.until = 0
       return true
     }
-    $(`.b-simple_season__item[data-tab_id="${target.season}"]:not(.active)`)?.click()
+    clickAsRoom($(`.b-simple_season__item[data-tab_id="${target.season}"]:not(.active)`))
     await until(() => !episode.classList.contains('disabled'), START_WAIT_MS)
     // The viewer picked something else meanwhile: their pick stands.
     if (pendingChoice?.target !== target) return true
-    episode.click()
+    clickAsRoom(episode)
     return true
+  }
+  // The room's own click, told apart from the viewer's pick (the click listeners above) by more than the
+  // time since a press: a switch heard a moment after the viewer pressed something is still the room's.
+  function clickAsRoom(node) {
+    if (!node) return
+    roomClick = true
+    try {
+      node.click()
+    } finally {
+      roomClick = false
+    }
   }
 
   // Half the heartbeat's round trip, in seconds: how far a playing film has gone while its state travelled.

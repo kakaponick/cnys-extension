@@ -204,17 +204,24 @@ test('a seek whose frame loads slowly is not undone by the leader\'s tick, and r
   await closeAll(host, guest)
 })
 
-test('the room\'s seek reported late by the player does not go back to the room', async () => {
-  const { host, guest } = await pair({ guestQuery: '?seekLoad=2500' })
+test('a seek goes to the room before the frame here has loaded, and its late report goes back to nobody', async () => {
+  const { host, guest } = await pair({ hostQuery: '?started=1&seekLoad=3000', guestQuery: '?seekLoad=2500' })
   await accept(guest)
   await guest.waitToast('Вы смотрите вместе')
   await host.clearSent()
   await guest.clearSent()
-  await host.api('seek', 1500)
+  const seekAt = await host.page.evaluate(() => {
+    const at = Date.now()
+    window.CDNPlayer.api('seek', 1500)
+    return at
+  })
   await guest.waitToast('Видео перемотано на 25:00')
   await sleep(4000)
   assert.equal(await seeksSent(guest), 0)
-  assert.equal(await seeksSent(host), 1)
+  const seeks = (await host.sent()).filter(m => m.d?.action === 'seek')
+  assert.equal(seeks.length, 1)
+  // Sent well within the 3 s the host's own frame takes (the page's own clock: load does not skew it).
+  assert.ok(seeks[0].at - seekAt < 1500, `sent ${seeks[0].at - seekAt} ms after the seek`)
   assert.equal(await host.time(), 1500)
   await closeAll(host, guest)
 })
@@ -248,9 +255,15 @@ test('an episode switched by one is switched for the other, both ways', async ()
   await accept(guest)
   await guest.waitToast('Вы смотрите вместе')
 
+  await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
   await guest.waitFor(() => window.__fake.choice().episode === '3')
   await guest.waitToast('Включена 3-я серия')
+  // An episode picked goes as soon as the site marks it, not after CHOICE_SETTLE_MS (1.2 s) and the next
+  // poll (the page's own clock).
+  const [picked] = (await host.sent()).filter(m => m.d?.action === 'switch')
+  const pressAt = await host.page.evaluate(() => window.__pressAt)
+  assert.ok(picked.at - pressAt < 1200, `sent ${picked.at - pressAt} ms after the press`)
 
   await guest.page.click('.b-simple_season__item[data-tab_id="2"]')
   await guest.page.click('.b-simple_episode__item[data-season_id="2"][data-episode_id="2"]')
