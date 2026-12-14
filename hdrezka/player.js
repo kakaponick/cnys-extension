@@ -1221,11 +1221,11 @@
     // where the link came from: under the field, or in the middle of the player.
     const watchLink = (text, field) => {
       const wrong = !text
-        ? 'Нет ссылки'
+        ? 'Ссылка не указана'
         : !isStreamLink(text)
-          ? 'Нужен плейлист .m3u8'
+          ? 'Требуется ссылка на плейлист .m3u8'
           : roomBusy() && !refused
-            ? 'В комнате ссылка недоступна'
+            ? 'Поток по ссылке недоступен в комнате'
             : ''
       if (wrong) {
         if (field) {
@@ -1247,7 +1247,7 @@
       if (refused && roomTogether()) {
         loadForeign(text)
         document.dispatchEvent(new Event(ROOM_LINK_EVENT))
-        return flash(ICONS.link, 'По ссылке', 'Поток у всех в комнате')
+        return flash(ICONS.link, 'По ссылке', 'Поток открыт у всех участников комнаты')
       }
       startForeign(text)
       flash(ICONS.link, 'По ссылке', 'Открыт поток по ссылке')

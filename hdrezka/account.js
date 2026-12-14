@@ -673,7 +673,7 @@ function buildHistory(list) {
         item.row.classList.remove('is-busy')
         item.watched = !item.watched
         showSeen(item)
-        say(item.watched ? `«${item.title}»: просмотрено, без уведомлений` : `«${item.title}»: уведомления включены`)
+        say(item.watched ? `«${item.title}» отмечено просмотренным, уведомления отключены` : `«${item.title}» возвращено в непросмотренные, уведомления включены`)
         paintShelf()
         apply()
       })

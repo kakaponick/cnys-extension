@@ -124,8 +124,8 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   await accept(guest)
   await host.waitState('live')
   assert.equal(await host.count(), '2')
-  await host.waitToast('Новый участник')
-  await guest.waitToast('Вместе · ')
+  await host.waitToast('Участник вошёл в комнату')
+  await guest.waitToast('Просмотр синхронизирован · ')
   assert.equal(new URL(guest.page.url()).hash, '')
   await guest.waitFor(() => window.__fake.state.playing && window.__fake.state.time > 754)
   assert.ok(near(await guest.time(), await host.time(), 1.5))
@@ -162,7 +162,7 @@ test('a pause meets the frame: the paused players stand at the same second', asy
 test('play, pause and seek reach the other viewer, both ways, and come back to nobody', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.clearSent()
   await guest.clearSent()
 
@@ -200,7 +200,7 @@ test('the room\'s play on a player already playing does not swallow the next pre
 test('a drag on the track sends a few seeks, and the other viewer ends where the drag ended', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.clearSent()
   await host.page.evaluate(async () => {
     for (let t = 100; t <= 600; t += 10) {
@@ -236,7 +236,7 @@ test('a seek whose frame loads slowly is not undone by the leader\'s tick, and r
 test('a seek goes to the room before the frame here has loaded, and its late report goes back to nobody', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&seekLoad=3000', guestQuery: '?seekLoad=2500' })
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.clearSent()
   await guest.clearSent()
   const seekAt = await host.page.evaluate(() => {
@@ -319,7 +319,7 @@ test('drift: a follower whose film runs fast or slow is pulled back by the leade
 test('an episode switched by one is switched for the other, both ways', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
 
   await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
@@ -354,7 +354,7 @@ test('an episode switched by one is switched for the other, both ways', async ()
 test('a voice-over switched by one is switched for the other, the season and episode kept', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-translator__item[data-translator_id="111"]')
   await guest.waitFor(() => window.__fake.choice().translator === '111')
@@ -389,13 +389,13 @@ test('a newcomer on another episode is taken to the room\'s episode and time', a
 test('a voice-over the other viewer does not have: said once, the viewer stays on their own, nothing bounces', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&voices=56,111,999' })
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.page.click('.b-translator__item[data-translator_id="999"]')
-  await guest.waitToast('Озвучки комнаты у вас нет')
+  await guest.waitToast('Озвучка комнаты недоступна')
   await host.api('play')
   // Ticks come and go: no second word, no switch either way.
   await sleep(11000)
-  const said = (await guest.toasts()).filter(line => line.includes('Озвучки комнаты у вас нет'))
+  const said = (await guest.toasts()).filter(line => line.includes('Озвучка комнаты недоступна'))
   assert.equal(said.length, 1)
   assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '56')
   assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '999')
@@ -427,7 +427,7 @@ test('leaving: the sheet\'s button leaves, the other hears it, and nothing reach
   await guest.page.click('.cnys-room__leave')
   await guest.waitState('off')
   await host.waitState('waiting')
-  await host.waitToast('Участник вышел')
+  await host.waitToast('Участник вышел из комнаты')
   await host.api('seek', 1234)
   await sleep(800)
   assert.ok((await guest.time()) < 1234)
@@ -453,7 +453,7 @@ test('a lost connection: the pill says so, the room is entered again, and the pl
   await accept(guest)
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)
-  await host.waitToast('Новый участник')
+  await host.waitToast('Участник вошёл в комнату')
   await host.clearToasts()
   // The guest's network goes for a few seconds; the host seeks meanwhile.
   guest.net.block(true)
@@ -467,24 +467,24 @@ test('a lost connection: the pill says so, the room is entered again, and the pl
   await guest.waitState('live', 20000)
   await guest.waitFor(() => window.__fake.state.time > 899, null, 8000)
   assert.ok(near(await guest.time(), await host.time(), 1.5))
-  await guest.waitToast('Связь восстановлена')
+  await guest.waitToast('Подключение к комнате восстановлено')
   // For the host the guest was away and came back: neither is said.
   await sleep(1000)
   const said = await host.toasts()
-  assert.equal(said.some(t => t.includes('Участник вышел') || t.includes('Новый участник')), false, said.join(' | '))
+  assert.equal(said.some(t => t.includes('Участник вышел из комнаты') || t.includes('Участник вошёл в комнату')), false, said.join(' | '))
   await closeAll(host, guest)
 })
 
 test('a viewer whose page closed is reported as gone once the wait for a return is over', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await host.waitToast('Новый участник')
+  await host.waitToast('Участник вошёл в комнату')
   await host.clearToasts()
   await guest.close()
   await host.waitState('waiting')
   await sleep(2000)
   assert.deepEqual(await host.toasts(), [])
-  await host.waitToast('Участник вышел', 12000)
+  await host.waitToast('Участник вышел из комнаты', 12000)
   await host.close()
 })
 
@@ -613,7 +613,7 @@ test('an invitation whose sender left: the card says the room is empty before th
   await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent === 'Комната пуста')
   await guest.page.click('.cnys-room-card__go')
   await guest.waitState('waiting')
-  await guest.waitToast('Других участников в комнате нет')
+  await guest.waitToast('В комнате только вы')
   await closeAll(host, guest)
 })
 
@@ -622,24 +622,24 @@ test('an invitation whose sender left: the card says the room is empty before th
 test('a third viewer joining: the leader answers the newcomer only, the others hear just «joined»', async () => {
   const { host, guest, link } = await pair()
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await guest.clearToasts()
   const url = new URL(link)
   const third = await b.viewer(url.pathname + url.hash)
   await accept(third)
-  await third.waitToast('Вместе · ')
+  await third.waitToast('Просмотр синхронизирован · ')
   await sleep(1500)
-  assert.deepEqual(await guest.toasts(), ['Новый участник'])
+  assert.deepEqual(await guest.toasts(), ['Участник вошёл в комнату'])
   await closeAll(host, guest, third)
 })
 
 test('a follower\'s voice-over the leader lacks is not undone by the leader\'s ticks', async () => {
   const { host, guest } = await pair({ guestQuery: '?voices=56,111,999' })
   await accept(guest)
-  await guest.waitToast('Вместе · ')
+  await guest.waitToast('Просмотр синхронизирован · ')
   await host.api('play')
   await guest.page.click('.b-translator__item[data-translator_id="999"]')
-  await host.waitToast('Озвучки комнаты у вас нет')
+  await host.waitToast('Озвучка комнаты недоступна')
   await sleep(12000)
   assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '999')
   assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '56')
@@ -691,7 +691,7 @@ test('a paused room and a refused start: the card says so and its press brings t
   await guest.page.reload()
   await guest.waitState('live')
   await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.variant === 'paused', null, 12000)
-  assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'Комната на паузе')
+  assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'В комнате пауза')
   assert.match(await guest.page.textContent('.cnys-room-card__go'), /Перейти к 12:57/)
   await guest.page.click('.cnys-room-card__go')
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1.5)

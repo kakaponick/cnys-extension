@@ -27,6 +27,11 @@
   // (refused.js) plays it: watching together where the site gives that viewer no file.
   const LINK_SHARE_ON = true
   const STORE_URL = 'https://chromewebstore.google.com/detail/aoccggejlccnodmfimkkfmpdkpgfonbb'
+  // A line said in more than one place: one state or event, one wording.
+  const RECONNECTED_NOTE = 'Подключение к комнате восстановлено' // the network back, or the page back in its room
+  const ALONE_NOTE = 'В комнате только вы'
+  const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
+  const PRESS_NEEDED_NOTE = 'Браузер запускает видео только после нажатия.'
 
   const TICK_MS = 5000 // the leader's regular state
   const DRIFT_MAX_S = 2 // playing further apart than this: the follower seeks
@@ -150,13 +155,13 @@
     const episode = toPlayerId(state.episode) || mine.episode
     const target = { translator: translator || mine.translator, season, episode }
     if (translator && !$(`.b-translator__item[data-translator_id="${translator}"]`)) {
-      note(`voice:${translator}`, 'Озвучки комнаты у вас нет, оставлена ваша')
+      note(`voice:${translator}`, 'Озвучка комнаты недоступна, сохранена текущая')
       target.translator = mine.translator
     }
     // On the same voice-over the list on the page says whether the episode is there; after a switch of
     // voice-over the site builds the list anew, and the switch's own wait finds out.
     if (target.translator === mine.translator && !$(`.b-simple_episode__item[data-season_id="${season}"][data-episode_id="${episode}"]`)) {
-      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Серии комнаты нет в вашем списке, оставлена ваша')
+      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Серия комнаты недоступна, сохранена текущая')
       target.season = mine.season
       target.episode = mine.episode
     }
@@ -594,7 +599,7 @@
       } else if (Date.now() > pendingChoice.until) {
         settleSwitch()
         sentChoice = now
-        toast('Серия и озвучка комнаты не включились')
+        toast('Не удалось включить серию и озвучку комнаты')
       }
       return
     }
@@ -830,9 +835,9 @@
       const played = setPlaying(state.playing) || started
 
       // The leader's tick corrects in silence; what a person did is said. A new link is said always.
-      if (fresh && !isSync) return toast(`Поток комнаты · ${clock(time)}`)
+      if (fresh && !isSync) return toast(`Открыт поток комнаты · ${clock(time)}`)
       if (tick) return
-      if (isSync) return toast(`Вместе · ${clock(time)}`)
+      if (isSync) return toast(`Просмотр синхронизирован · ${clock(time)}`)
       if (action === 'seek' && moved) return toast(`Перемотка на ${clock(time)}`)
       if (played) toast(state.playing ? 'Воспроизведение' : 'Пауза')
     } finally {
@@ -853,7 +858,7 @@
     failed = false
     if (inRoom || wantRoom) join()
     else if (PEEK_ON && invited) socket.emit('peek', roomCode)
-    if (lostAt && Date.now() - lostAt > RECONNECT_NOTE_MS) toast('Связь восстановлена')
+    if (lostAt && Date.now() - lostAt > RECONNECT_NOTE_MS) toast(RECONNECTED_NOTE)
     lostAt = 0
     render()
   })
@@ -894,9 +899,9 @@
         clearTimeout(syncTimer)
         syncTimer = setTimeout(() => socket.emit('want'), SYNC_RETRY_MS)
       } else if (first && returning && !panelOpen()) {
-        toast('Снова в комнате, других участников нет')
+        toast(RECONNECTED_NOTE)
       } else if (first && acceptedInvite) {
-        toast('Других участников в комнате нет')
+        toast(ALONE_NOTE)
       }
       if (openOnJoin) {
         openOnJoin = false
@@ -910,11 +915,11 @@
         if (leaving.has(id)) {
           clearTimeout(leaving.get(id))
           leaving.delete(id)
-        } else toast('Новый участник')
+        } else toast('Участник вошёл в комнату')
       }
       for (const id of known) {
         if (id === viewerId || present.has(id) || leaving.has(id)) continue
-        const gone = () => toast('Участник вышел')
+        const gone = () => toast('Участник вышел из комнаты')
         if (room.change === 'drop' && room.who === id) {
           leaving.set(
             id,
@@ -1126,12 +1131,12 @@
 
   const STATES = {
     off: { word: 'Смотреть вместе', tip: 'Пауза, перемотка, серия и озвучка станут общими' },
-    connecting: { word: 'Подключение', tip: 'Комната открывается' },
-    failed: { word: 'Нет связи', tip: 'Комната не открылась. Повторить' },
+    connecting: { word: 'Подключение', tip: 'Выполняется подключение к комнате' },
+    failed: { word: 'Нет связи', tip: 'Повторить подключение к комнате' },
     invite: { word: 'Присоединиться', tip: 'Приглашение в комнату' },
-    waiting: { word: 'Пригласить', tip: 'В комнате только вы' },
-    live: { word: 'Вместе', tip: 'Пригласить ещё или выйти' },
-    lost: { word: 'Нет связи', tip: 'Связь потеряна, переподключение' },
+    waiting: { word: 'Пригласить', tip: ALONE_NOTE },
+    live: { word: 'Вместе', tip: 'Пригласить участников или выйти из комнаты' },
+    lost: { word: 'Нет связи', tip: 'Связь с комнатой потеряна, выполняется переподключение' },
   }
 
   function render() {
@@ -1156,15 +1161,15 @@
   function renderPanel() {
     const state = stateOf()
     const texts = {
-      waiting: ['Комната открыта', 'По этой ссылке пауза, перемотка, серия и озвучка станут общими.'],
+      waiting: ['Комната открыта', SHARED_BY_LINK_NOTE],
       live: [
         `В комнате ${size} ${plural(size, 'участник', 'участника', 'участников')}`,
         'Пауза, перемотка, серия и озвучка общие для всех.',
       ],
-      lost: ['Нет связи', 'Переподключение, затем плеер догонит комнату.'],
+      lost: ['Нет связи', 'Выполняется переподключение, затем просмотр синхронизируется с комнатой.'],
       connecting: ['Подключение', 'Ожидание ответа сервера.'],
       failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.'],
-      off: ['Смотреть вместе', 'Пауза, перемотка, серия и озвучка станут общими для всех по ссылке.'],
+      off: ['Смотреть вместе', SHARED_BY_LINK_NOTE],
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.'],
     }
     const [title, text] = texts[state]
@@ -1291,8 +1296,8 @@
     cardRoom = room
     const texts = {
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', 'Присоединиться'],
-      blocked: ['Комната смотрит', 'Браузер запускает видео только по нажатию.', 'Смотреть'],
-      paused: ['Комната на паузе', `Браузер переходит к ${clock(room.time)} только по нажатию.`, `Перейти к ${clock(room.time)}`],
+      blocked: ['В комнате идёт просмотр', PRESS_NEEDED_NOTE, 'Смотреть'],
+      paused: ['В комнате пауза', PRESS_NEEDED_NOTE, `Перейти к ${clock(room.time)}`],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title
