@@ -475,6 +475,9 @@ html.cnys :is(
   )::before {
   content: "";
   position: absolute;
+  /* Over all the element holds, its icon too: the icon's halo is a filter, which paints the icon over a
+     ::before that has no z-index, and the glow would miss the halo it is there to light. */
+  z-index: 1;
   inset: 0;
   border-radius: inherit;
   background: var(--c-accent-glow);
