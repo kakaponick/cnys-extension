@@ -350,7 +350,9 @@ function setupDeck() {
   let previous = null
   let next = null
   if (seasons || episodes) {
-    episode = makePick('episode', 'Выбрать сезон и серию')
+    // One season leaves nothing to choose but the episode: the button says so.
+    const manySeasons = !!seasons && $$('.b-simple_season__item', seasons).length > 1
+    episode = makePick('episode', manySeasons ? 'Выбрать сезон и серию' : 'Выбрать серию')
     episode.sheet.append(...[seasons, episodes].filter(Boolean))
     previous = h('button', { class: 'cnys-pick__step', type: 'button', title: 'Предыдущая серия · Ctrl + ←', 'aria-label': 'Предыдущая серия', html: ICON.left })
     next = h('button', { class: 'cnys-pick__step', type: 'button', title: 'Следующая серия · Ctrl + →', 'aria-label': 'Следующая серия', html: ICON.right })
