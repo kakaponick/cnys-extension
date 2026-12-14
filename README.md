@@ -64,7 +64,7 @@ npm test                               # сквозные тесты совме�
 
 ```sh
 npm run publish -- --status   # версия в магазине и версия на проверке
-npm run publish -- --pack     # только собрать .dev/cnys-<версия>.zip
+npm run zip                   # только собрать .dev/cnys-<версия>.zip (то же, что npm run publish -- --pack)
 npm run publish               # собрать, загрузить и отправить на проверку
 ```
 

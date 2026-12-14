@@ -1,7 +1,7 @@
 // Packs the extension and sends it to the Chrome Web Store through the API v2 and a service account.
 // Usage:
 //   npm run publish -- --status   the store's state: the live version and the one under review
-//   npm run publish -- --pack     only build .dev/cnys-<version>.zip
+//   npm run zip                   only build .dev/cnys-<version>.zip (same as npm run publish -- --pack)
 //   npm run publish               build, upload and submit for review (published once Google approves)
 //   npm run publish -- --submit   submit the draft already uploaded (after fixing what the dashboard asked for)
 // Settings: .dev/publish.json (outside git) — { "keyFile": "<path to the service account's JSON key>",

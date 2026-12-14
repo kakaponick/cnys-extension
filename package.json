@@ -8,6 +8,7 @@
     "login": "node dev/login.mjs",
     "probe": "node dev/probe.mjs",
     "room-check": "node dev/room-check.mjs",
+    "zip": "node dev/publish.mjs --pack",
     "publish": "node dev/publish.mjs",
     "test": "node --test --test-timeout=120000 test/*.test.mjs"
   },
