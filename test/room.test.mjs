@@ -87,6 +87,8 @@ test('a page merely looked at opens no connection to the server', async () => {
   const v = await b.viewer(freshPath())
   await sleep(800)
   assert.equal(await v.state(), 'off')
+  // With no room the pill is the logo alone: a screen reader hears what it does.
+  assert.equal(await v.page.getAttribute('.cnys-room__pill', 'aria-label'), 'Смотреть вместе')
   assert.equal((await v.sent()).length, 0)
   const sockets = await v.page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.startsWith('ws')).length)
   assert.equal(sockets, 0)
@@ -102,7 +104,7 @@ aloneTest('opening a room: one press opens it, copies the invitation and shows t
   assert.match(link, /\/series\/test\/.+\.html#cnys=[0-9a-f]{32}$/)
   assert.equal(await host.page.inputValue('.cnys-room__url'), link)
   assert.match(await host.page.textContent('.cnys-room__copy'), /Скопировано/)
-  assert.equal(await host.page.textContent('.cnys-room__title'), 'Комната открыта')
+  assert.equal(await host.page.textContent('.cnys-room__title'), 'Только вы')
   assert.equal(await host.page.evaluate(() => !!document.activeElement?.matches('.cnys-room__copy.is-done')), true)
   assert.equal(await host.page.getAttribute('.cnys-room__pill', 'aria-expanded'), 'true')
   await host.close()
@@ -123,7 +125,9 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
 
   await accept(guest)
   await host.waitState('live')
-  assert.equal(await host.count(), '2')
+  // The button counts the others, not the one who looks at it, and its tooltip says so.
+  assert.equal(await host.count(), '1')
+  assert.equal(await host.page.getAttribute('.cnys-room__pill', 'title'), 'В комнате вы и ещё 1 участник')
   await host.waitToast('Участник присоединился')
   await guest.waitToast('Просмотр синхронизирован · ')
   assert.equal(new URL(guest.page.url()).hash, '')
@@ -555,8 +559,9 @@ test('the server down: the pill says so, the sheet offers to try again', async (
   assert.equal(await v.panelOpen(), true)
   assert.equal(await v.page.isVisible('.cnys-room__retry'), true)
   assert.equal(await v.page.textContent('.cnys-room__title'), 'Не удалось открыть комнату')
-  // The link is ready all the same: it can be sent while the server comes back.
+  // The link is ready all the same: it can be sent while the server comes back, a step behind the retry.
   assert.match(await v.page.inputValue('.cnys-room__url'), /#cnys=/)
+  assert.equal(await v.page.isVisible('.cnys-room__copy.is-second'), true)
   await v.page.click('.cnys-room__leave')
   await v.waitState('off')
   await v.close()
@@ -570,6 +575,8 @@ test('no clipboard: opening still works, the copy button selects the link and sa
   await v.pill().click()
   await v.waitState('waiting')
   assert.match(await v.page.textContent('.cnys-room__copy'), /Копировать/)
+  // The link's field is out only once the clipboard refused.
+  assert.equal(await v.page.isHidden('.cnys-room__url'), true)
   await v.page.click('.cnys-room__copy')
   await v.waitToast('Ссылка выделена')
   const selected = await v.page.evaluate(() => {
@@ -600,12 +607,12 @@ test('the leader leaves a room of three: the next one leads, and keeps the last 
   const url = new URL(link)
   const third = await b.viewer(url.pathname + url.hash)
   await accept(third)
-  await host.waitFor(() => document.querySelector('.cnys-room__count').textContent === '3')
+  await host.waitFor(() => document.querySelector('.cnys-room__count').textContent === '2')
   await host.api('play')
   await third.waitFor(() => window.__fake.state.playing)
   await openSheet(host)
   await host.page.click('.cnys-room__leave')
-  await guest.waitFor(() => document.querySelector('.cnys-room__count').textContent === '2')
+  await guest.waitFor(() => document.querySelector('.cnys-room__count').textContent === '1')
   await third.page.evaluate(() => (window.__fake.state.time += 8))
   await sleep(7000)
   const [g, t] = [await guest.time(), await third.time()]

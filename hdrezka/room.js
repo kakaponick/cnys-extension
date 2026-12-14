@@ -33,6 +33,15 @@
   const WAIT_NOTE = 'Участник загружает видео' // another viewer's player stopped the room for its data
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
   const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
+  // With others: the same sentence as ALONE_NOTE, the others counted as the button's plate counts them.
+  const othersWords = others => `ещё ${others} ${plural(others, 'участник', 'участника', 'участников')}`
+  const withOthersNote = others => `В комнате вы и ${othersWords(others)}`
+  // The same two on the room's own sheet, whose place names the room.
+  const ALONE_TITLE = 'Только вы'
+  const withOthersTitle = others => `Вы и ${othersWords(others)}`
+  // The extension's mark on the pill and on the card over the picture: beside this file, as content.js
+  // injects it (a web-accessible resource, listed in the manifest).
+  const LOGO_URL = new URL('../images/logo48.png', document.currentScript?.src || location.href).href
 
   const TICK_MS = 5000 // the leader's regular state
   const DRIFT_MAX_S = 2 // playing further apart than this: the follower seeks
@@ -1095,8 +1104,10 @@
         renderPanel()
       }, COPIED_MS)
     } catch {
-      // Without the clipboard the link stands selected in its field, for Ctrl + C.
+      // Without the clipboard the link's field comes out, the link selected in it for Ctrl + C. It stays
+      // out: the clipboard that refused once refuses again.
       if (!auto) {
+        linkInput.hidden = false
         linkInput.focus()
         linkInput.select()
         toast(`Ссылка выделена · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + C' : 'Ctrl + C'}`)
@@ -1110,9 +1121,9 @@
   // ---------- The interface ----------
   const icon = (body, size = 20) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+  // The extension's mark, decorative: the word or the title beside it says what it is.
+  const logo = className => `<img class="${className}" src="${LOGO_URL}" alt="" draggable="false">`
   const ICONS = {
-    together: icon('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>'),
-    togetherLarge: icon('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>', 28),
     copy: icon('<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5v-2a2.5 2.5 0 0 0-2.5-2.5H6a2.5 2.5 0 0 0-2.5 2.5V13A2.5 2.5 0 0 0 6 15.5h2.5"/>', 16),
     check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 16),
     leave: icon('<path d="M14.5 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/>', 16),
@@ -1135,27 +1146,24 @@
   roomBar.innerHTML = `
     <button class="cnys-room__pill" type="button" aria-haspopup="dialog" aria-controls="cnys-room-panel" aria-expanded="false">
       ${blobClip}
-      <span class="cnys-room__icon">${ICONS.together}</span>
+      ${logo('cnys-room__logo')}
       <i class="cnys-room__dot" aria-hidden="true"></i>
       <span class="cnys-room__status"></span>
       <b class="cnys-room__count" aria-hidden="true"></b>
       <span class="cnys-room__aura" aria-hidden="true"><i class="cnys-room__blob"></i></span>
     </button>
-    <div class="cnys-room__panel" id="cnys-room-panel" role="dialog" aria-labelledby="cnys-room-title" hidden>
+    <div class="cnys-room__panel" id="cnys-room-panel" role="dialog" aria-labelledby="cnys-room-title" aria-describedby="cnys-room-text" hidden>
       <div class="cnys-room__head">
-        <i class="cnys-room__dot" aria-hidden="true"></i>
         <h2 class="cnys-room__title" id="cnys-room-title"></h2>
-      </div>
-      <p class="cnys-room__text"></p>
-      <div class="cnys-room__link">
-        <input class="cnys-room__url" type="text" readonly spellcheck="false" aria-label="Ссылка-приглашение">
-        <button class="cnys-room__copy" type="button"></button>
-      </div>
-      <p class="cnys-room__need">Участникам нужно <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
-      <div class="cnys-room__foot">
-        <button class="cnys-room__retry" type="button" hidden>Повторить</button>
         <button class="cnys-room__leave" type="button">${ICONS.leave}<span>Выйти</span></button>
       </div>
+      <p class="cnys-room__text" id="cnys-room-text"></p>
+      <div class="cnys-room__actions">
+        <button class="cnys-room__retry" type="button" hidden>Повторить</button>
+        <button class="cnys-room__copy" type="button"></button>
+        <input class="cnys-room__url" type="text" readonly spellcheck="false" aria-label="Ссылка-приглашение" hidden>
+      </div>
+      <p class="cnys-room__need">Участникам нужно <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
     </div>
     <span class="cnys-room__live" role="status" aria-live="polite"></span>
   `
@@ -1205,45 +1213,53 @@
     return 'off'
   }
 
+  // In the player's bar the button is the logo alone (cnys.css): the word is not shown there, so the
+  // tooltip says what is, or what a press does, and the light or the plate on the logo carries the state.
+  // label: the name for a screen reader when it is not the word. With others the tooltip says what the
+  // plate's number counts (render()).
   const STATES = {
-    off: { word: 'Смотреть вместе', tip: 'Пауза, перемотка, серия и озвучка станут общими' },
+    off: { word: '', label: 'Смотреть вместе', tip: 'Смотреть вместе' },
     connecting: { word: 'Подключение', tip: 'Подключение к комнате…' },
     failed: { word: 'Нет связи', tip: 'Повторить подключение' },
     invite: { word: JOIN_LABEL, tip: 'Приглашение в комнату' },
     waiting: { word: 'Пригласить', tip: ALONE_NOTE },
-    live: { word: 'Вместе', tip: 'Пригласить участников или выйти' },
+    live: { word: 'Вместе', tip: '' },
     lost: { word: 'Нет связи', tip: 'Связь потеряна, переподключение…' },
   }
 
   function render() {
     const state = stateOf()
     roomBar.dataset.state = state
-    const { word, tip } = STATES[state]
+    const { word, label = word } = STATES[state]
+    // On the button: the others, not the viewer, who knows they are there.
+    const others = state === 'live' ? size - 1 : 0
+    const tip = others ? withOthersNote(others) : STATES[state].tip
     pillStatus.textContent = word
     pill.title = tip
-    const count = state === 'live' ? String(size) : ''
+    const count = others ? String(others) : ''
     if (pillCount.textContent !== count) {
       const first = !pillCount.textContent || !count
       pillCount.textContent = count
       if (!first) replay(pillCount, 'is-changed')
     }
-    const viewers = state === 'live' ? `, ${size} ${plural(size, 'участник', 'участника', 'участников')}` : ''
-    pill.setAttribute('aria-label', word + viewers)
+    pill.setAttribute('aria-label', label)
     renderPeek()
-    pill.setAttribute('aria-description', tip)
+    // The tooltip, for a screen reader, where it says more than the name.
+    if (tip && tip !== label) pill.setAttribute('aria-description', tip)
+    else pill.removeAttribute('aria-description')
     renderPanel()
   }
 
+  // The sheet: what the room is now (the title), what to know before acting (one line, only where it helps
+  // to decide: what the link shares, why it waits), and one thing to do — the invitation's copy, or a retry
+  // when the room did not open. The light and the word are the pill's, under the sheet: not said twice.
   function renderPanel() {
     const state = stateOf()
     const texts = {
-      waiting: ['Комната открыта', SHARED_BY_LINK_NOTE],
-      live: [
-        `В комнате ${size} ${plural(size, 'участник', 'участника', 'участников')}`,
-        'Пауза, перемотка, серия и озвучка общие для всех.',
-      ],
+      waiting: [ALONE_TITLE, SHARED_BY_LINK_NOTE],
+      live: [withOthersTitle(size - 1), ''],
       lost: ['Нет связи', 'После переподключения просмотр синхронизируется.'],
-      connecting: ['Подключение', 'Ожидание ответа сервера.'],
+      connecting: ['Подключение…', ''],
       failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.'],
       off: ['Смотреть вместе', SHARED_BY_LINK_NOTE],
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.'],
@@ -1251,12 +1267,15 @@
     const [title, text] = texts[state]
     panelTitle.textContent = title
     panelText.textContent = text
+    panelText.hidden = !text
     panel.dataset.state = state
     if (roomCode && !linkInput.value.endsWith(roomCode)) linkInput.value = inviteUrl()
-    const copyLabel = copied ? `${ICONS.check}<span>Скопировано</span>` : `${ICONS.copy}<span>Копировать</span>`
+    const copyLabel = copied ? `${ICONS.check}<span>Скопировано</span>` : `${ICONS.copy}<span>Копировать ссылку</span>`
     if (copyButton.innerHTML !== copyLabel) copyButton.innerHTML = copyLabel
     copyButton.classList.toggle('is-done', copied)
+    // A room that did not open: the retry leads, the link (ready all the same) steps back.
     retryButton.hidden = state !== 'failed'
+    copyButton.classList.toggle('is-second', state === 'failed')
     leaveButton.hidden = !(inRoom || wantRoom || joining || failed)
     leaveButton.lastElementChild.textContent = inRoom ? 'Выйти' : 'Отменить'
   }
@@ -1338,7 +1357,7 @@
       card.className = 'cnys-room-card'
       card.innerHTML = `
         <div class="cnys-room-card__sheet" role="dialog" aria-labelledby="cnys-room-card-title" aria-describedby="cnys-room-card-text">
-          <span class="cnys-room-card__icon">${ICONS.togetherLarge}</span>
+          ${logo('cnys-room-card__logo')}
           <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
           <p class="cnys-room-card__room" hidden></p>
           <p class="cnys-room-card__text" id="cnys-room-card-text"></p>

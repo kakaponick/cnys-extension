@@ -76,6 +76,9 @@
   --c-rate-mid: #e5c04a;
   --c-rate-low: #f0705a;
   --c-scrim: rgb(13 14 16 / 0.72);
+  /* The logo's neon (images/logo48.png): the room's aurora only. */
+  --c-brand-pink: #fa8bff;
+  --c-brand-blue: #2bd2ff;
 
   /* Type */
   --font: "Onest", "Onest Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
