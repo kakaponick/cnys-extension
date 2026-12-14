@@ -580,6 +580,11 @@ html.cnys .cnys-room-card__text {
   text-wrap: pretty;
 }
 
+/* A card without the text (a viewer already in the room): the gap the text held stays above the button. */
+html.cnys .cnys-room-card__text[hidden] + .cnys-room-card__actions {
+  margin-top: var(--s-5);
+}
+
 html.cnys .cnys-room-card__actions {
   display: flex;
   flex-direction: column;

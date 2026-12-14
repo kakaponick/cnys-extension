@@ -533,6 +533,8 @@ test('a play the browser refuses: the card asks for a press, and the press start
   assert.equal(await guest.playing(), false)
   // In the room already there is nothing to put off: the card offers one press.
   assert.equal(await guest.page.isVisible('.cnys-room-card__later'), false)
+  // Under the title, where the room's film is, running on.
+  await guest.waitFor(() => /^1 сезон, 1 серия · \d+:\d\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
   await guest.page.click('.cnys-room-card__go')
   await guest.waitFor(() => window.__fake.state.playing)
   await sleep(1500)
@@ -727,6 +729,7 @@ test('a paused room and a refused start: the card says so and its press brings t
   await guest.waitState('live')
   await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.variant === 'paused', null, 12000)
   assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'Просмотр на паузе')
+  assert.equal(await guest.page.textContent('.cnys-room-card__room:not([hidden])'), '1 сезон, 1 серия · 12:57')
   await guest.page.click('.cnys-room-card__go')
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1.5)
   await sleep(800)

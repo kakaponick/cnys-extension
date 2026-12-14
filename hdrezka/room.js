@@ -31,7 +31,6 @@
   const RECONNECTED_NOTE = 'Подключение к комнате восстановлено' // the network back, or the page back in its room
   const ALONE_NOTE = 'В комнате только вы'
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
-  const PRESS_NEEDED_NOTE = 'Браузер запускает видео только после нажатия.'
   const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
 
   const TICK_MS = 5000 // the leader's regular state
@@ -811,6 +810,7 @@
     const action = state.action
     const time = toSeekTime(state.time)
     if (time === null) return
+    takePeek(state)
     const tick = action === 'tick'
     const isSync = action === 'sync'
     if (action !== 'link') lastState = { time, playing: state.playing, at: Date.now() }
@@ -1055,6 +1055,7 @@
     pendingChoice = null
     afterSwitch = null
     known = new Set()
+    peekFilm = null
     leaving.forEach(timer => clearTimeout(timer))
     leaving.clear()
     store.set(ROOM_ON_KEY, '')
@@ -1367,50 +1368,60 @@
     cardRoom = room
     const texts = {
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', JOIN_LABEL],
-      blocked: ['Просмотр уже идёт', PRESS_NEEDED_NOTE, JOIN_LABEL],
-      paused: ['Просмотр на паузе', PRESS_NEEDED_NOTE, JOIN_LABEL],
+      blocked: ['Просмотр уже идёт', '', JOIN_LABEL],
+      paused: ['Просмотр на паузе', '', JOIN_LABEL],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title
-    card.querySelector('.cnys-room-card__text').textContent = text
+    const textLine = card.querySelector('.cnys-room-card__text')
+    textLine.textContent = text
+    textLine.hidden = !text
     card.querySelector('.cnys-room-card__go').innerHTML = `${ICONS.play}<span>${go}</span>`
     card.dataset.kind = kind
     card.dataset.variant = variant
-    renderPeek()
     if (card.parentNode !== host) host.append(card)
     // The same card again only changes its words: no second entrance, no focus taken twice.
-    if (again) return
+    if (again) return renderPeek()
     card.hidden = false
+    renderPeek()
     replay(card, 'is-shown')
     card.querySelector('.cnys-room-card__go').focus({ preventScroll: true })
   }
-  // ---------- The invitation's room, before the press ----------
-  // A state of the room heard while only peeking into it: where its film is.
+  // ---------- The room on its card, before the press ----------
+  // A state of the room heard before its film plays here (an invitation only peeked into, or a play the
+  // browser refused): where its film is.
   function takePeek(state) {
     const time = toSeekTime(state.time)
-    if (!PEEK_ON || !invited || time === null) return
+    if (!PEEK_ON || !(invited || inRoom) || time === null) return
     peekFilm = { time, playing: state.playing === true, season: toPlayerId(state.season), episode: toPlayerId(state.episode), at: Date.now() }
     renderPeek()
   }
-  function peekLine() {
-    if (!PEEK_ON || !invited || peekSize < 0) return ''
-    if (!peekSize) return 'Комната пуста'
-    const parts = [`${peekSize} ${plural(peekSize, 'участник', 'участника', 'участников')}`]
-    if (peekFilm) {
-      if (peekFilm.season && peekFilm.episode) parts.push(`${peekFilm.season} сезон, ${peekFilm.episode} серия`)
-      const time = peekFilm.time + (peekFilm.playing ? (Date.now() - peekFilm.at) / 1000 : 0)
-      parts.push(peekFilm.playing ? clock(time) : `${clock(time)}, пауза`)
-    }
-    return parts.join(' · ')
+  // The episode and the second of the room's film; a pause is said here unless the card's title says it.
+  function filmParts(pauseSaid) {
+    const parts = []
+    if (peekFilm.season && peekFilm.episode) parts.push(`${peekFilm.season} сезон, ${peekFilm.episode} серия`)
+    const time = peekFilm.time + (peekFilm.playing ? (Date.now() - peekFilm.at) / 1000 : 0)
+    parts.push(peekFilm.playing || pauseSaid ? clock(time) : `${clock(time)}, пауза`)
+    return parts
   }
-  // On the invitation's card; the time runs on while the room plays.
+  // In the room already (the card of a refused play), the pill counts the viewers: the line is the film alone.
+  const joinedCard = () => cardKind === 'blocked' && cardShown()
+  function peekLine() {
+    if (!PEEK_ON) return ''
+    if (joinedCard()) return peekFilm ? filmParts(true).join(' · ') : ''
+    if (!invited || peekSize < 0) return ''
+    if (!peekSize) return 'Комната пуста'
+    const size = `${peekSize} ${plural(peekSize, 'участник', 'участника', 'участников')}`
+    return [size, ...(peekFilm ? filmParts(false) : [])].join(' · ')
+  }
+  // On the card; the time runs on while the room plays.
   function renderPeek() {
     const line = peekLine()
     const cardLine = card?.querySelector('.cnys-room-card__room')
     if (cardLine) {
-      const shown = cardKind === 'invite' && !!line
+      const shown = (cardKind === 'invite' || joinedCard()) && !!line
       cardLine.hidden = !shown
-      cardLine.toggleAttribute('data-empty', !peekSize)
+      cardLine.toggleAttribute('data-empty', joinedCard() ? !peekFilm?.playing : !peekSize)
       if (shown && cardLine.textContent !== line) cardLine.textContent = line
     }
     clearTimeout(peekClock)
