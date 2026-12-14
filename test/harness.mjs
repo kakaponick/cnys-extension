@@ -209,11 +209,11 @@ function wrap(page, context, errors) {
       }
     },
     panelOpen: () => page.evaluate(() => !document.querySelector('.cnys-room__panel').hidden),
-    card: () =>
-      page.evaluate(() => {
-        const card = document.querySelector('.cnys-room-card')
-        return card && !card.hidden ? card.dataset.kind : ''
-      }),
+    // What the room asks of the viewer on the player's big button: '', 'invite' or 'blocked'; and its line.
+    ask: () => page.evaluate(() => document.querySelector('.cnys-room')?.dataset.ask || ''),
+    askLine: () => page.evaluate(() => document.querySelector('.cnys-room')?.dataset.askLine || ''),
+    // The viewer's press on the big button.
+    press: () => page.click('.cnys-pl__big'),
     pill: () => page.locator('.cnys-room__pill'),
     clipboard: () => page.evaluate(() => navigator.clipboard.readText()),
     waitFor: async (fn, arg, timeout = 10000) => {

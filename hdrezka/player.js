@@ -92,6 +92,13 @@
   const FOREIGN_HEARD = new Set(['fullscreen', 'exitfullscreen']) // player events the page still hears then
   const ROOM_BUSY = new Set(['connecting', 'waiting', 'live', 'lost']) // room states a pasted link gives way to
   const ROOM_TOGETHER = 'live' // the room's state with others in it
+  // What the room asks of the viewer before the film can go on here (room.js, askFor): an invitation to
+  // take, a play the browser refused. The big button asks for it. Read from the room's root: data-ask
+  // (what), data-ask-line (the button's line), data-ask-light (on while the room plays), data-ask-skip (the
+  // word of the quiet way out, when there is one).
+  const ROOM_ASK_ATTRS = ['data-ask', 'data-ask-line', 'data-ask-light', 'data-ask-skip']
+  const ROOM_ASK_TAKE_EVENT = 'cnys-ask-take' // the big button pressed with no file to play, for room.js
+  const ROOM_ASK_SKIP_EVENT = 'cnys-ask-skip' // the quiet way out pressed, for room.js
   const ROOM_LINK_EVENT = 'cnys-room-link' // to room.js: a link pasted on a refused title, for the others
   const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
   // A file on its way (showSwitch): the state on <html> while it loads, the words under the ring on the stage,
@@ -230,6 +237,11 @@
   }
   const roomBusy = () => ROOM_BUSY.has(document.querySelector('.cnys-room')?.dataset.state)
   const roomTogether = () => document.querySelector('.cnys-room')?.dataset.state === ROOM_TOGETHER
+  // The room's root data while it asks for the viewer's press; null when it asks for nothing.
+  const roomAsk = () => {
+    const room = document.querySelector('.cnys-room')
+    return room?.dataset.ask ? room.dataset : null
+  }
   // This title's places only («pljsplayfrom_rezka.ag94576-35-1-2»: the site's host, the title's id, the
   // voice-over, season and episode): other tabs keep writing theirs meanwhile.
   const ownPlace = key => {
@@ -644,6 +656,7 @@
       ${STREAM_ON ? `<div class="cnys-pl__away" hidden>${ICONS.link}<span>Поток по ссылке</span><button class="cnys-pl__away-back" type="button"></button></div>` : ''}
       <button class="cnys-pl__big" type="button" aria-label="Смотреть">${ICONS.play}</button>
       <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
+      <button class="cnys-pl__skip" type="button" hidden></button>
       <div class="cnys-pl__spin" aria-hidden="true"></div>
       <div class="cnys-pl__fail" role="alert"><p class="cnys-pl__fail-text"></p><button class="cnys-pl__go cnys-pl__fail-retry" type="button" hidden>Повторить</button></div>
       <div class="cnys-pl__flash" aria-hidden="true"></div>
@@ -697,6 +710,7 @@
     const ui = {
       big: $('.cnys-pl__big'),
       resume: $('.cnys-pl__resume'),
+      skip: $('.cnys-pl__skip'),
       flash: $('.cnys-pl__flash'),
       live: $('.cnys-pl__live'),
       track: $('.cnys-pl__track'),
@@ -789,15 +803,30 @@
     const paintPlay = () => {
       const on = playing()
       started = started || on || api('started') === true
+      // The room asking for the viewer's press words the big button's line, with its light and, for an
+      // invitation, the quiet way out under it. It brings the button back over a film already started:
+      // the press is what the film waits for.
+      const ask = on ? null : roomAsk()
       set('is-playing', on)
-      set('is-started', started)
+      set('is-started', started && !ask)
+      set('is-asked', ask)
       // Once started, the button and the line keep their last words: they fade out with them (player.css,
       // the exit), and a line hidden here would drop out at once instead.
-      if (!started) {
+      if (ask) {
+        const line = ask.askLine || ''
+        ui.resume.hidden = !line
+        ui.resume.textContent = line
+        ui.resume.dataset.light = ask.askLight || ''
+        ui.big.setAttribute('aria-label', line || 'Смотреть')
+        ui.skip.hidden = !ask.askSkip
+        ui.skip.textContent = ask.askSkip || ''
+      } else if (!started) {
         const from = current()
         ui.resume.hidden = from < 5
         ui.resume.textContent = from < 5 ? '' : `Продолжить с ${clock(from)}`
+        delete ui.resume.dataset.light
         ui.big.setAttribute('aria-label', from < 5 ? 'Смотреть' : `Продолжить с ${clock(from)}`)
+        ui.skip.hidden = true
       }
       ui.play.innerHTML = on ? ICONS.pause : ICONS.play
       ui.play.setAttribute('aria-label', on ? 'Пауза' : 'Смотреть')
@@ -1024,7 +1053,13 @@
         followSwitch({ kind: 'episode', label: `${next.dataset.episode_id} серия`, season: next.dataset.season_id, episode: next.dataset.episode_id, at })
     }
 
-    ui.big.addEventListener('click', () => api('play'))
+    // The play is the answer the room hears when it asks for a press. A bare player has no file to play
+    // before the room gives it one: there the press itself is told to the room.
+    ui.big.addEventListener('click', () => {
+      if (bare() && roomAsk()) document.dispatchEvent(new Event(ROOM_ASK_TAKE_EVENT))
+      else api('play')
+    })
+    ui.skip.addEventListener('click', () => document.dispatchEvent(new Event(ROOM_ASK_SKIP_EVENT)))
     ui.play.addEventListener('click', toggle)
     ui.mute.addEventListener('click', toggleMute)
     ui.level.addEventListener('input', () => setVolume(Number(ui.level.value)))
@@ -1074,9 +1109,11 @@
     if (FOLLOW_ON) {
       const follow = { x: 0, y: 0, aimX: 0, aimY: 0, frame: 0, last: 0, left: 0, top: 0 }
       let pointer = null // the mouse's last point over the layer, in the window's coordinates
-      const followable = () => !calm.matches && !bare() && !root.classList.contains(SWITCHING)
+      // Not with a second press under the line (an invitation's way out): a button that runs after the
+      // pointer cannot be reached past, so the two stand still in the middle.
+      const followable = () => !calm.matches && !bare() && !root.classList.contains(SWITCHING) && !roomAsk()?.askSkip
       const paintFollow = () => {
-        for (const node of [ui.big, ui.resume]) {
+        for (const node of [ui.big, ui.resume, ui.skip]) {
           node.style.setProperty('--follow-x', `${follow.x}px`)
           node.style.setProperty('--follow-y', `${follow.y}px`)
         }
@@ -1964,6 +2001,9 @@
     paintTime(current())
     paintBuffer()
     paintPlay()
+    // What the room asks for, and its line as the room's second runs on, repaint the big button.
+    const askingRoom = document.querySelector('.cnys-room')
+    if (askingRoom) new MutationObserver(paintPlay).observe(askingRoom, { attributes: true, attributeFilter: ROOM_ASK_ATTRS })
     paintVolume()
     paintFull()
     paintTitle()

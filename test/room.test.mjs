@@ -60,7 +60,7 @@ after(async () => {
 })
 
 // The host opens a room with a press; the link of its sheet (the one it copied: see «opening a room»)
-// takes the guest to the card; the guest accepts.
+// takes the guest to the invitation; the guest accepts.
 async function pair({ hostQuery = '?started=1', guestQuery = '', guestOptions = {} } = {}) {
   const path = freshPath(hostQuery)
   const host = await b.viewer(path)
@@ -71,9 +71,11 @@ async function pair({ hostQuery = '?started=1', guestQuery = '', guestOptions = 
   const guest = await b.viewer(url.pathname + (guestQuery || '') + url.hash, guestOptions)
   return { host, guest, link }
 }
+// From the pill: it joins without a play of the guest's own, so the film starts by the room's state alone
+// (the big button's press, which plays first, has its own tests).
 async function accept(guest) {
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
-  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
+  await guest.pill().click()
   await guest.waitState('live')
 }
 // The sheet, open whatever it was before.
@@ -121,17 +123,20 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   await host.api('seek', 754)
   await host.api('play')
   assert.equal(await guest.state(), 'invite')
-  assert.equal(await guest.card(), 'invite')
-  // Before the press the card says who is in the room and where its film is: the host's seek and play,
-  // heard while only peeking, move the line along.
-  await guest.waitFor(() => /^1 сезон, 1 серия · 12:[34]\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
-  // Who watches is seated on the card, not counted in its line.
-  assert.equal(await guest.page.locator('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').count(), 1)
+  assert.equal(await guest.ask(), 'invite')
+  // Before the press the big button's line says where the room's film is: the host's seek and play, heard
+  // while only peeking, move it along. The episode is the page's own, so it goes unnamed.
+  await guest.waitFor(() => /^Присоединиться · 12:[34]\d$/.test(document.querySelector('.cnys-room').dataset.askLine))
+  // An invitation has a quiet way out under the line.
+  assert.equal(await guest.page.getAttribute('.cnys-room', 'data-ask-skip'), 'Не сейчас')
   // Not in the room before the press: the host is still alone.
   await sleep(500)
   assert.equal(await host.state(), 'waiting')
 
-  await accept(guest)
+  // The press on the big button plays, and that play takes the invitation.
+  await guest.press()
+  await guest.waitState('live')
+  assert.equal(await guest.ask(), '')
   await host.waitState('live')
   // The button counts the others, not the one who looks at it, and its tooltip says so.
   assert.equal(await host.count(), '1')
@@ -495,7 +500,7 @@ test('a reload brings the viewer back into the room and in step', async () => {
   await guest.waitState('live')
   // The fresh page started at 0 and never played: the room's time reaches it all the same.
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 640) < 1.5, null, 12000)
-  assert.equal(await guest.card(), '')
+  assert.equal(await guest.ask(), '')
   await closeAll(host, guest)
 })
 
@@ -539,7 +544,7 @@ test('a viewer whose page closed is reported as gone once the wait for a return 
   await host.close()
 })
 
-test('a play the browser refuses: the card asks for a press, and the press starts the film in step', async () => {
+test('a play the browser refuses: the big button asks for the press, and the press starts the film in step', async () => {
   const { host, guest } = await pair({ guestQuery: '?block=1' })
   await accept(guest)
   await host.api('play')
@@ -547,21 +552,20 @@ test('a play the browser refuses: the card asks for a press, and the press start
   // Reloaded, the page has no press of the viewer: its play is refused.
   await guest.page.reload()
   await guest.waitState('live')
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.kind === 'blocked', null, 12000)
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'blocked', null, 12000)
   assert.equal(await guest.playing(), false)
-  // In the room already there is nothing to put off: the card offers one press.
-  assert.equal(await guest.page.isVisible('.cnys-room-card__later'), false)
-  // The room's sheet does not call the film in step: its line says what the card says.
-  assert.equal(await guest.page.textContent('.cnys-room__text'), await guest.page.textContent('.cnys-room-card__title'))
-  // Under the title, where the room's film is, running on.
-  await guest.waitFor(() => /^1 сезон, 1 серия · \d+:\d\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
-  // The one who watches already has a seat beside the button.
-  assert.equal(await guest.page.locator('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').count(), 1)
-  await guest.page.click('.cnys-room-card__go')
+  // In the room already there is nothing to put off: the big button is the one press.
+  assert.equal(await guest.page.getAttribute('.cnys-room', 'data-ask-skip'), null)
+  // The room's sheet does not call the film in step: its line says the film waits for the press.
+  assert.equal(await guest.page.textContent('.cnys-room__text'), 'Просмотр уже идёт')
+  // The button's line: where the room's film is, running on, the room's light lit.
+  await guest.waitFor(() => /^Присоединиться · \d+:\d\d$/.test(document.querySelector('.cnys-room').dataset.askLine))
+  assert.equal(await guest.page.getAttribute('.cnys-room', 'data-ask-light'), 'on')
+  await guest.press()
   await guest.waitFor(() => window.__fake.state.playing)
   await sleep(1500)
   assert.ok(near(await guest.time(), await host.time(), 1.5), 'the guest started in step')
-  assert.equal(await guest.card(), '')
+  assert.equal(await guest.ask(), '')
   // The press did not send the guest's old position to the room.
   assert.ok((await host.time()) > 3)
   await closeAll(host, guest)
@@ -653,10 +657,14 @@ test('the title\'s «Смотреть вместе» (a message from title.js) o
 
 test('declining an invitation keeps the page as it was, with no connection open, and the pill still offers to join', async () => {
   const { host, guest } = await pair()
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
-  await guest.page.click('.cnys-room-card__later')
-  assert.equal(await guest.card(), '')
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
+  // «Не сейчас» under the big button (player.js sends its press as this event).
+  await guest.page.evaluate(() => document.dispatchEvent(new Event('cnys-ask-skip')))
+  assert.equal(await guest.ask(), '')
   assert.equal(await guest.state(), 'invite')
+  // The play is the viewer's own again: it takes no invitation.
+  await guest.press()
+  await guest.waitFor(() => window.__fake.state.playing)
   await sleep(800)
   assert.equal(await host.state(), 'waiting')
   assert.equal(guest.net.open, 0)
@@ -666,15 +674,15 @@ test('declining an invitation keeps the page as it was, with no connection open,
   await closeAll(host, guest)
 })
 
-test('an invitation whose sender left: the card says the room is empty before the press, and the room says so after it', async () => {
+test('an invitation whose sender left: the big button\'s line says the room is empty before the press, and the room says so after it', async () => {
   const { host, guest } = await pair()
-  await guest.waitFor(() => document.querySelectorAll('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').length === 1)
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
   await openSheet(host)
   await host.page.click('.cnys-room__leave')
   await host.waitState('off')
-  await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent === 'Комната пуста')
-  assert.equal(await guest.page.isVisible('.cnys-room-card__seats'), false)
-  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => document.querySelector('.cnys-room').dataset.askLine === 'Присоединиться · комната пуста')
+  assert.equal(await guest.page.getAttribute('.cnys-room', 'data-ask-light'), 'off')
+  await guest.press()
   await guest.waitState('waiting')
   await guest.waitToast('В комнате только вы')
   await closeAll(host, guest)
@@ -689,7 +697,11 @@ test('a third viewer joining: the leader answers the newcomer only, the others h
   await guest.clearToasts()
   const url = new URL(link)
   const third = await b.viewer(url.pathname + url.hash)
-  await accept(third)
+  // Taken with a play of the viewer's own (the bar's button, a key), not the big button: it joins them,
+  // and is no news for the room.
+  await third.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
+  await third.api('play')
+  await third.waitState('live')
   await third.waitToast('Просмотр синхронизирован · ')
   await sleep(1500)
   assert.deepEqual(await guest.toasts(), ['Участник присоединился'])
@@ -711,10 +723,10 @@ test('a follower\'s voice-over the leader lacks is not undone by the leader\'s t
 
 test('the connection lost between «join» and the server\'s answer: the room is entered when it comes back', async () => {
   const { host, guest } = await pair()
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
   // The invitee's socket is already open; its «join» never reaches the server.
   guest.net.dropOnJoin = true
-  await guest.page.click('.cnys-room-card__go')
+  await guest.press()
   await guest.waitState('live', 15000)
   await host.waitState('live')
   await closeAll(host, guest)
@@ -734,8 +746,8 @@ test('a newer state wins over an older one still waiting for the first frame', a
   const { host, guest } = await pair({ guestQuery: '?startDelay=2500' })
   await host.api('seek', 300)
   await host.api('play')
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
-  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')
+  await guest.press()
   await guest.waitState('live')
   // The sync (playing) waits for the slow first frame; the host pauses meanwhile.
   await sleep(600)
@@ -746,21 +758,22 @@ test('a newer state wins over an older one still waiting for the first frame', a
   await closeAll(host, guest)
 })
 
-test('a paused room and a refused start: the card says so and its press brings the film to the room\'s second', async () => {
+test('a paused room and a refused start: the big button\'s line says so and the press brings the film to the room\'s second', async () => {
   const { host, guest } = await pair({ guestQuery: '?block=1' })
   await accept(guest)
   await host.api('seek', 777)
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1)
   await guest.page.reload()
   await guest.waitState('live')
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.variant === 'paused', null, 12000)
-  assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'Просмотр на паузе')
-  assert.equal(await guest.page.textContent('.cnys-room-card__room:not([hidden])'), '1 сезон, 1 серия · 12:57')
-  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'blocked', null, 12000)
+  assert.equal(await guest.askLine(), 'Присоединиться · 12:57, пауза')
+  assert.equal(await guest.page.getAttribute('.cnys-room', 'data-ask-light'), 'off')
+  assert.equal(await guest.page.textContent('.cnys-room__text'), 'Просмотр на паузе')
+  await guest.press()
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1.5)
   await sleep(800)
   assert.equal(await guest.playing(), false)
-  assert.equal(await guest.card(), '')
+  assert.equal(await guest.ask(), '')
   await closeAll(host, guest)
 })
 

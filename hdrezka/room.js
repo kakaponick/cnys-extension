@@ -11,9 +11,9 @@
 // The leader is whoever has been in the room the longest; the server names it.
 //
 // What the viewer sees: a pill in the player's bar (the state of the room in a word), a sheet over it
-// with the invitation and the way out, a card over the picture when a press of the viewer is needed (an
-// invitation to accept, a play the browser refused), and a line at the top of the picture for what the
-// others did.
+// with the invitation and the way out, and a line at the top of the picture for what the others did. When
+// a press of the viewer is needed (an invitation to take, a play the browser refused) no window asks for
+// it: the player's own big button does, its line worded by the room.
 ;(() => {
   // ---------- Options ----------
   // The sync server. The domain is ours, so the server can move to another host without a new version.
@@ -32,7 +32,13 @@
   const ALONE_NOTE = 'В комнате только вы'
   const WAIT_NOTE = 'Участник загружает видео' // another viewer's player stopped the room for its data
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
-  const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
+  const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the big button's line when the room asks for a press
+  const LATER_LABEL = 'Не сейчас' // the quiet way out of an invitation, under the big button
+  const EMPTY_ROOM_NOTE = 'комната пуста' // on the big button's line, after JOIN_LABEL
+  const WATCHING_TITLE = 'Просмотр уже идёт' // in the room, the film waiting for the viewer's press
+  const PAUSED_TITLE = 'Просмотр на паузе'
+  const ASK_TAKE_EVENT = 'cnys-ask-take' // player.js: the big button pressed with no film to play (a refused title)
+  const ASK_SKIP_EVENT = 'cnys-ask-skip' // player.js: the press on the quiet way out
   // With others: the same sentence as ALONE_NOTE, the others counted as the button's plate counts them.
   const othersWords = others => `ещё ${others} ${plural(others, 'участник', 'участника', 'участников')}`
   const withOthersNote = others => `В комнате вы и ${othersWords(others)}`
@@ -44,7 +50,7 @@
   const SEATS_SHOWN = 2 // the others' seats on the sheet; more are counted on the last one («+5»)
   const ME_KEY = 'cnys-me' // shell.js keeps the signed-in account's name and picture here (the site's localStorage)
   const SEAT_HUES = 3 // the rings the others' seats take in turn (cnys.css, data-hue)
-  // The extension's mark on the pill and on the card over the picture: beside this file, as content.js
+  // The extension's mark on the pill: beside this file, as content.js
   // injects it (a web-accessible resource, listed in the manifest).
   const LOGO_URL = new URL('../images/logo48.png', document.currentScript?.src || location.href).href
 
@@ -115,8 +121,8 @@
   const refusedPage = document.documentElement.classList.contains('cnys-refused')
   // The site's player frame (Playerjs builds it; player.js draws the bar in it).
   const PLAYER_FRAME = '#oframecdnplayer'
-  // The invitation's room in one line on its card («2 участника · 1 сезон, 2 серия · 12:30»): its time runs
-  // on while the room plays.
+  // The big button's line when the room asks for a press («Присоединиться · 12:30»): its time runs on
+  // while the room plays.
   const PEEK_CLOCK_MS = 1000
 
   // ---------- The player ----------
@@ -327,7 +333,7 @@
     },
   }
   let roomCode = hashRoom?.[1] || store.get(ROOM_CODE_KEY)
-  // Invited: the link carries a room this tab is not in yet. Its viewer joins with a press (the card).
+  // Invited: the link carries a room this tab is not in yet. Its viewer joins with a press (askFor).
   let invited = !!hashRoom?.[1] && !(hashRoom[1] === store.get(ROOM_CODE_KEY) && store.get(ROOM_ON_KEY))
   // The invitation was accepted: a room found empty then (the one who sent it has left) is said.
   let acceptedInvite = false
@@ -466,8 +472,15 @@
     return true
   }
   function onPlayerEvent(event, data) {
+    // The viewer's play answers what the room asked for (askFor): it takes the invitation.
+    if (event === 'play' && ask === 'invite') return acceptInvite()
     if (!inRoom || !socket.connected) return
     if (event === 'play' || event === 'pause') {
+      // In the room, the film that waited for the viewer's press has started: nothing of it goes to the room.
+      if (event === 'play' && ask === 'blocked') {
+        isEcho(event)
+        return answerPress()
+      }
       if (isEcho(event)) return
       // The stall's own pause or play (below) goes to the room as any, its pause marked as a wait for data; a
       // press of the viewer's ends the stall.
@@ -477,7 +490,6 @@
       shouldPlay = event === 'play'
       // A press while the switch's file comes says what the room does once everyone has it.
       if (afterSwitch) afterSwitch.play = shouldPlay
-      if (shouldPlay) hideCard('blocked')
       graceUntil = Date.now() + ACTION_GRACE_MS
       return sendState(event, playerTime(), event === 'play', undefined, undefined, wait)
     }
@@ -771,7 +783,7 @@
     if (playing) {
       clearTimeout(playCheck)
       playCheck = setTimeout(() => {
-        if (inRoom && shouldPlay && !isPlaying()) showCard('blocked')
+        if (inRoom && shouldPlay && !isPlaying()) askFor('blocked')
       }, PLAY_CHECK_MS)
     }
     return true
@@ -820,7 +832,6 @@
 
   // Half the heartbeat's round trip, in seconds: how far a playing film has gone while its state travelled.
   const latency = () => Math.min(socket.rtt, 2000) / 2 / 1000
-  const cardShown = () => !!card && !card.hidden
 
   async function onState(state) {
     if (!state) return
@@ -844,7 +855,7 @@
     // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
     // Nor while the player is still on its way to a new time (a seek on a slow network outlasts the grace).
     // Nor while this film holds the room for its data (the stall).
-    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || stall?.held || pendingChoice || afterSwitch || switching() || switchFailed() || unsent || cardShown() || applying)) return
+    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || stall?.held || pendingChoice || afterSwitch || switching() || switchFailed() || unsent || asking() || applying)) return
     // What another viewer did decides over a stall here.
     if (!tick) {
       graceUntil = Date.now() + ACTION_GRACE_MS
@@ -897,7 +908,7 @@
     applying++
     try {
       // A video that never played is started first (and paused again for a paused room). Refused without
-      // a press of the viewer: the card asks for one, worded for a room that plays or one that waits.
+      // a press of the viewer: the big button asks for one, worded for a room that plays or one that waits.
       let started = false
       if (!isStarted() && (state.playing || time > 1)) {
         started = state.playing
@@ -905,10 +916,10 @@
         if (stale()) return
         if (!ok) {
           shouldPlay = state.playing
-          return showCard('blocked', { playing: state.playing, time })
+          return askFor('blocked', { playing: state.playing, time })
         }
       }
-      if (cardKind === 'blocked') hideCard('blocked')
+      askDone('blocked')
       const targetTime = time + (state.playing ? latency() : 0)
       // A seek, a newcomer's sync and a paused room are met to the frame; a playing room within DRIFT_MAX_S.
       const tolerance = action === 'seek' || isSync || fresh || !state.playing ? SEEK_TOLERANCE_S : DRIFT_MAX_S
@@ -964,7 +975,7 @@
     if (!invited || !room) return
     peekSize = Math.max(0, Number(room.size) || 0)
     if (!peekSize) peekFilm = null
-    renderPeek()
+    renderAsk()
   })
 
   socket.on('room', room => {
@@ -1033,7 +1044,7 @@
   setInterval(() => {
     // Not while its own player is not where it says: refused, starting, switching, or just acted on.
     if (!inRoom || !socket.connected || size < 2 || !isLeader()) return
-    if (pendingChoice || afterSwitch || rejoinAfter || switching() || switchFailed() || applying || cardShown() || Date.now() < graceUntil) return
+    if (pendingChoice || afterSwitch || rejoinAfter || switching() || switchFailed() || applying || asking() || Date.now() < graceUntil) return
     if (!sameChoice(choice(), sentChoice)) return
     sendState('tick')
   }, TICK_MS)
@@ -1081,16 +1092,16 @@
     leaving.clear()
     store.set(ROOM_ON_KEY, '')
     failed = false
-    hideCard()
+    askDone()
     closePanel()
     render()
     if (was) toast('Вы вышли из комнаты')
   }
 
-  // A press on the pill, the title's «Смотреть вместе», or the card's «Присоединиться».
+  // A press on the pill, or the title's «Смотреть вместе».
   function openRoom({ copy = AUTO_COPY_ON } = {}) {
     invited = false
-    hideCard('invite')
+    askDone('invite')
     failed = false
     if (copy) copyLink(true)
     join()
@@ -1214,7 +1225,6 @@
     } else if (!roomBar.isConnected) {
       document.body.append(roomBar)
     }
-    if (card && frame() && card.parentNode !== frame()) frame().append(card)
   }
   document.addEventListener('cnys-player-ready', placeRoom)
   const playerHolder = $('#cdnplayer')
@@ -1267,7 +1277,7 @@
       if (!first) replay(pillCount, 'is-changed')
     }
     pill.setAttribute('aria-label', label)
-    renderPeek()
+    renderAsk()
     // The tooltip, for a screen reader, where it says more than the name.
     if (tip && tip !== label) pill.setAttribute('aria-description', tip)
     else pill.removeAttribute('aria-description')
@@ -1284,9 +1294,9 @@
   function renderPanel() {
     const state = stateOf()
     const others = state === 'live' ? size - 1 : 0
-    const waitsForPress = !!card && !card.hidden && cardKind === 'blocked'
-    // While the film waits for the viewer's press, the line says what the card over the picture says.
-    const pressTitle = waitsForPress ? card.querySelector('.cnys-room-card__title').textContent : ''
+    const waitsForPress = ask === 'blocked'
+    // While the film waits for the viewer's press, the line says so.
+    const pressTitle = waitsForPress ? askTitle() : ''
     // [title, line, the line's light]: ok (in step), wait (a press needed, the link lost), fail.
     const texts = {
       waiting: [ALONE_TITLE, SHARED_BY_LINK_NOTE, ''],
@@ -1323,8 +1333,7 @@
     leaveButton.lastElementChild.textContent = inRoom ? 'Выйти' : 'Отменить'
   }
 
-  // A seat for each of the others, SEATS_SHOWN at most, the rest counted on the last: on the sheet, and on
-  // the card over the picture.
+  // A seat for each of the others, SEATS_SHOWN at most, the rest counted on the last.
   function seatsHtml(others) {
     const extra = others > SEATS_SHOWN ? others - SEATS_SHOWN + 1 : 0
     const persons = extra ? SEATS_SHOWN - 1 : others
@@ -1425,167 +1434,98 @@
     if (event.relatedTarget && !roomBar.contains(event.relatedTarget)) closePanel()
   })
 
-  // ---------- The card over the picture ----------
-  // Asks for a press: to accept an invitation, or to start the film the room is playing when the browser
-  // refused to start it alone.
-  let card = null
-  let cardKind = ''
-  let cardRoom = { playing: true, time: 0 }
-  // room: for «blocked», the room's { playing, time }.
-  function showCard(kind, room = { playing: true, time: 0 }) {
-    const host = frame()
-    if (!host) return
-    if (!card) {
-      card = document.createElement('div')
-      card.className = 'cnys-room-card'
-      card.innerHTML = `
-        <div class="cnys-room-card__sheet" role="dialog" aria-labelledby="cnys-room-card-title" aria-describedby="cnys-room-card-text">
-          <div class="cnys-room-card__head">
-            ${logo('cnys-room-card__logo')}
-            <div class="cnys-room-card__words">
-              <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
-              <p class="cnys-room-card__room" hidden></p>
-            </div>
-          </div>
-          <p class="cnys-room-card__text" id="cnys-room-card-text"></p>
-          <div class="cnys-room-card__actions">
-            <span class="cnys-room__stack cnys-room-card__seats" role="img" hidden></span>
-            <button class="cnys-room-card__later" type="button">Не сейчас</button>
-            <button class="cnys-room-card__go" type="button"></button>
-          </div>
-        </div>`
-      // The card is not the player's: its presses do not reach Playerjs or the bar.
-      for (const type of ['click', 'pointerdown', 'mousedown', 'dblclick', 'keydown']) {
-        card.addEventListener(type, event => event.stopPropagation())
-      }
-      card.querySelector('.cnys-room-card__go').addEventListener('click', () => (cardKind === 'invite' ? acceptInvite() : resumeTogether()))
-      const later = () => {
-        hideCard()
-        // An invitation put off keeps no connection open; «Присоединиться» on the pill opens one again.
-        // Without it the room's line would stand still: it goes.
-        if (!inRoom && !wantRoom) {
-          socket.disconnect()
-          peekSize = -1
-          peekFilm = null
-          renderPeek()
-        }
-      }
-      card.querySelector('.cnys-room-card__later').addEventListener('click', later)
-      card.addEventListener('keydown', event => event.key === 'Escape' && cardKind === 'invite' && later())
-    }
-    // Only an invitation can be put off: in the room already, any press lets the browser play, and the
-    // room's next state would start the film all the same.
-    card.querySelector('.cnys-room-card__later').hidden = kind !== 'invite'
-    const variant = kind === 'blocked' && !room.playing ? 'paused' : kind
-    const again = !card.hidden && card.dataset.variant === variant
-    cardKind = kind
-    cardRoom = room
-    const texts = {
-      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', JOIN_LABEL],
-      blocked: ['Просмотр уже идёт', '', JOIN_LABEL],
-      paused: ['Просмотр на паузе', '', JOIN_LABEL],
-    }
-    const [title, text, go] = texts[variant]
-    card.querySelector('.cnys-room-card__title').textContent = title
-    const textLine = card.querySelector('.cnys-room-card__text')
-    textLine.textContent = text
-    textLine.hidden = !text
-    card.querySelector('.cnys-room-card__go').innerHTML = `${ICONS.play}<span>${go}</span>`
-    card.dataset.kind = kind
-    card.dataset.variant = variant
-    if (card.parentNode !== host) host.append(card)
-    // The same card again only changes its words: no second entrance, no focus taken twice.
-    if (again) return renderPeek()
-    card.hidden = false
-    renderPeek()
-    replay(card, 'is-shown')
-    // The keyboard's Enter is the button's at once; the ring waits for a key (Tab), as after a click.
-    card.querySelector('.cnys-room-card__go').focus({ preventScroll: true, focusVisible: false })
+  // ---------- The viewer's press ----------
+  // What the room waits for before the film can go on here: an invitation to take («invite»), or, in the
+  // room already, a play the browser refused without a press («blocked»). No window asks for it: the
+  // player's own big button does. player.js words the button's line from this root's data-ask,
+  // data-ask-line, data-ask-light and data-ask-skip, and the viewer's play (that button, the picture, the
+  // bar, a key) is the answer, heard in onPlayerEvent. On a refused title, with no film to play before the
+  // room gives it one, the big button's press comes as ASK_TAKE_EVENT instead. The quiet way out of an
+  // invitation comes as ASK_SKIP_EVENT.
+  let ask = ''
+  let askRoom = { playing: true, time: 0 } // for «blocked»: what the room does
+  const asking = () => !!ask
+  function askFor(kind, room = { playing: true, time: 0 }) {
+    ask = kind
+    askRoom = room
+    renderAsk()
     // The sheet's line says the film waits for this press.
     renderPanel()
   }
-  // ---------- The room on its card, before the press ----------
+  function askDone(kind) {
+    if (!ask || (kind && ask !== kind)) return
+    ask = ''
+    renderAsk()
+    renderPanel()
+  }
+  // What a viewer in the room waits for, as the sheet's line says it.
+  const askTitle = () => (askRoom.playing ? WATCHING_TITLE : PAUSED_TITLE)
+
   // A state of the room heard before its film plays here (an invitation only peeked into, or a play the
   // browser refused): where its film is.
   function takePeek(state) {
     const time = toSeekTime(state.time)
     if (!PEEK_ON || !(invited || inRoom) || time === null) return
     peekFilm = { time, playing: state.playing === true, season: toPlayerId(state.season), episode: toPlayerId(state.episode), at: Date.now() }
-    renderPeek()
+    renderAsk()
   }
-  // The episode and the second of the room's film; a pause is said here unless the card's title says it.
-  function filmParts(pauseSaid) {
-    const parts = []
-    if (peekFilm.season && peekFilm.episode) parts.push(`${peekFilm.season} сезон, ${peekFilm.episode} серия`)
+  // The big button's line: the press, and where it takes the viewer. The episode is named when it is not
+  // the one on this page; the second runs on while the room plays.
+  function askLine() {
+    if (!PEEK_ON) return JOIN_LABEL
+    if (ask === 'invite' && !peekSize) return `${JOIN_LABEL} · ${EMPTY_ROOM_NOTE}`
+    if (!peekFilm) return JOIN_LABEL
+    const mine = choice()
+    const parts = [JOIN_LABEL]
+    const elsewhere = String(peekFilm.season) !== String(mine.season) || String(peekFilm.episode) !== String(mine.episode)
+    if (peekFilm.season && peekFilm.episode && elsewhere) parts.push(`${peekFilm.season} сезон, ${peekFilm.episode} серия`)
     const time = peekFilm.time + (peekFilm.playing ? (Date.now() - peekFilm.at) / 1000 : 0)
-    parts.push(peekFilm.playing || pauseSaid ? clock(time) : `${clock(time)}, пауза`)
-    return parts
+    parts.push(peekFilm.playing ? clock(time) : `${clock(time)}, пауза`)
+    return parts.join(' · ')
   }
-  // In the room already: the card of a play the browser refused.
-  const joinedCard = () => cardKind === 'blocked' && cardShown()
-  // How many watch without this viewer: the card seats them, so its line is the film alone.
-  function peekOthers() {
-    if (!PEEK_ON) return 0
-    if (joinedCard()) return Math.max(0, size - 1)
-    return invited ? Math.max(0, peekSize) : 0
-  }
-  function peekLine() {
-    if (!PEEK_ON) return ''
-    if (joinedCard()) return peekFilm ? filmParts(true).join(' · ') : ''
-    if (!invited || peekSize < 0) return ''
-    if (!peekSize) return 'Комната пуста'
-    return peekFilm ? filmParts(false).join(' · ') : ''
-  }
-  // On the card: the seats of those who watch, and where their film is; the time runs on while it plays.
-  function renderPeek() {
-    const line = peekLine()
-    const cardLine = card?.querySelector('.cnys-room-card__room')
-    if (cardLine) {
-      const shown = (cardKind === 'invite' || joinedCard()) && !!line
-      cardLine.hidden = !shown
-      cardLine.toggleAttribute('data-empty', joinedCard() ? !peekFilm?.playing : !peekSize)
-      if (shown && cardLine.textContent !== line) cardLine.textContent = line
-      const seats = card.querySelector('.cnys-room-card__seats')
-      const others = peekOthers()
-      if (seats.dataset.others !== String(others)) {
-        seats.dataset.others = others
-        seats.innerHTML = seatsHtml(others)
-        seats.hidden = !others
-        seats.setAttribute('aria-label', `${others} ${plural(others, 'участник', 'участника', 'участников')}`)
-      }
-    }
+  function renderAsk() {
+    const line = ask ? askLine() : ''
+    const plays = peekFilm ? peekFilm.playing : ask === 'blocked' && askRoom.playing
+    roomBar.dataset.ask = ask
+    if (roomBar.dataset.askLine !== line) roomBar.dataset.askLine = line
+    roomBar.dataset.askLight = ask && plays ? 'on' : 'off'
+    if (ask === 'invite') roomBar.dataset.askSkip = LATER_LABEL
+    else delete roomBar.dataset.askSkip
     clearTimeout(peekClock)
-    if (line && peekFilm?.playing) peekClock = setTimeout(renderPeek, PEEK_CLOCK_MS)
-  }
-
-  function hideCard(kind) {
-    if (!card || card.hidden || (kind && cardKind !== kind)) return
-    const hadFocus = card.contains(document.activeElement)
-    card.hidden = true
-    if (hadFocus) pill.focus({ preventScroll: true })
-    renderPanel()
+    if (ask && peekFilm?.playing) peekClock = setTimeout(renderAsk, PEEK_CLOCK_MS)
   }
 
   function acceptInvite() {
     invited = false
     acceptedInvite = true
-    hideCard('invite')
+    askDone('invite')
     join()
     render()
   }
 
-  // The viewer's press starts the player; the leader is asked where the film is now.
-  // A room that plays: the film starts; one that waits: the film is made ready (started and paused) so
-  // that the room's second can be reached. Either way the leader is then asked where the film is now, and
-  // this press sends the room nothing of its own.
-  async function resumeTogether() {
-    hideCard('blocked')
-    if (cardRoom.playing) {
-      expect('play')
-      api('play')
-      shouldPlay = true
-    } else {
-      await ensureStarted(false)
+  // «Не сейчас»: the invitation is put off, and a play is the viewer's own again. No connection stays open;
+  // «Присоединиться» on the pill opens one again.
+  function declineInvite() {
+    if (ask !== 'invite') return
+    askDone('invite')
+    if (inRoom || wantRoom) return
+    socket.disconnect()
+    peekSize = -1
+    peekFilm = null
+  }
+  document.addEventListener(ASK_SKIP_EVENT, declineInvite)
+  document.addEventListener(ASK_TAKE_EVENT, () => ask === 'invite' && acceptInvite())
+
+  // The answer of a viewer in the room: their press has started the film. A room that waits has it paused
+  // again, ready for the room's second. The leader is then asked where the film is now, and this press
+  // sends the room nothing of its own.
+  function answerPress() {
+    const room = askRoom
+    askDone('blocked')
+    shouldPlay = room.playing
+    if (!room.playing) {
+      expect('pause')
+      api('pause')
     }
     if (!isLeader()) socket.emit('want')
   }
@@ -1627,10 +1567,6 @@
   render()
   // Back into the room after a reload, or ready for the invitation's press.
   if (wantRoom || invited) socket.connect()
-  // The invitation waits for the viewer's press; the player may not be built yet.
-  if (invited) {
-    const offer = () => frame() && !inRoom && invited && showCard('invite')
-    if (frame()) offer()
-    else document.addEventListener('cnys-player-ready', offer, { once: true })
-  }
+  // The invitation waits for the viewer's press.
+  if (invited) askFor('invite')
 })()

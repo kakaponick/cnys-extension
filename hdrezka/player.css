@@ -262,7 +262,8 @@ html.cnys body .cnys-pl__big:active {
    its first style and shows no exit. With less motion it is a plain cut (the reduced-motion block at the
    end). */
 html.cnys body .cnys-pl.is-started .cnys-pl__big,
-html.cnys body .cnys-pl.is-started .cnys-pl__resume {
+html.cnys body .cnys-pl.is-started .cnys-pl__resume,
+html.cnys body .cnys-pl.is-started .cnys-pl__skip {
   opacity: 0;
   scale: var(--start-exit-scale);
   visibility: hidden;
@@ -294,8 +295,53 @@ html.cnys body .cnys-pl__resume {
   pointer-events: none;
 }
 
-html.cnys body .cnys-pl__resume[hidden] {
+html.cnys body .cnys-pl__resume[hidden],
+html.cnys body .cnys-pl__skip[hidden] {
   display: none;
+}
+
+/* The line when the room asks for the viewer's press (player.js, roomAsk): the room's light before the
+   words, lit while its film plays. */
+html.cnys body .cnys-pl__resume[data-light]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s-2) 0.12em 0;
+  border-radius: var(--r-full);
+  background: var(--c-text-3);
+  vertical-align: middle;
+}
+
+html.cnys body .cnys-pl__resume[data-light="on"]::before {
+  background: var(--c-accent);
+}
+
+/* The quiet way out under the line (an invitation's «Не сейчас»): the line's capsule, fainter. Its top is
+   the line's top, the line's height (its font with the 6 px of padding over and under) and a gap. */
+html.cnys body .cnys-pl__skip {
+  position: absolute;
+  top: calc(50% + clamp(32px, 3.5cqw, 48px) + var(--s-4) + 1em + 12px + var(--s-2));
+  left: 50%;
+  translate: calc(-50% + var(--follow-x, 0px)) var(--follow-y, 0px);
+  padding: 6px 14px;
+  border-radius: var(--r-full);
+  background: rgb(0 0 0 / 0.36);
+  backdrop-filter: blur(12px);
+  color: rgb(255 255 255 / 0.78);
+  font: var(--row-font);
+  white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__skip:hover {
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+}
+
+html.cnys body .cnys-pl__skip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 html.cnys body .cnys-pl__spin {
@@ -351,6 +397,7 @@ html.cnys.cnys-switching body .cnys-pl .cnys-pl__spin {
 
 html.cnys.cnys-switching body .cnys-pl .cnys-pl__big,
 html.cnys.cnys-switching body .cnys-pl .cnys-pl__resume,
+html.cnys.cnys-switching body .cnys-pl .cnys-pl__skip,
 html.cnys.cnys-switching body .cnys-pl .cnys-pl__flash {
   visibility: hidden;
 }
@@ -379,6 +426,7 @@ html.cnys.cnys-switch-failed body #oframecdnplayer > .cnys-pl {
 
 html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__big,
 html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__resume,
+html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__skip,
 html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__spin,
 html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__flash {
   visibility: hidden;
@@ -1023,9 +1071,15 @@ html.cnys body .cnys-pl.is-bare {
   background: rgb(0 0 0 / 0.72);
 }
 
-html.cnys body .cnys-pl.is-bare .cnys-pl__big,
-html.cnys body .cnys-pl.is-bare .cnys-pl__resume,
+html.cnys body .cnys-pl.is-bare:not(.is-asked) .cnys-pl__big,
+html.cnys body .cnys-pl.is-bare:not(.is-asked) .cnys-pl__resume,
 html.cnys body .cnys-pl.is-bare .cnys-pl__spin {
+  display: none;
+}
+
+/* An invitation on a refused title: the room is what brings the film here, so the big button asks for the
+   press, and the field for a link of one's own waits behind it. */
+html.cnys body .cnys-pl.is-bare.is-asked .cnys-pl__bare {
   display: none;
 }
 
