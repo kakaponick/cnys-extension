@@ -375,29 +375,42 @@
   // of the viewer's own and pass them to everyone. Until the new file has its frame (holdQuality), the page
   // does not hear the player, room.js asks window.cnysQuiet before it sends a seek, and a film that stood
   // paused is paused again as Playerjs starts it.
-  let qualityHold = null // { paused, until }
+  let qualityHold = null // { paused, letPause, until }
   const holding = () => !!qualityHold && Date.now() < qualityHold.until
   {
     const heard = window.PlayerjsEvents
     window.PlayerjsEvents = (event, id, data) => {
       if (holding() && !FOREIGN_HEARD.has(event)) {
-        if (event === 'play' && qualityHold.paused) setTimeout(() => api('pause'))
-        return
+        // The pause holdQuality makes for the room is the one event the room hears.
+        if (event === 'pause' && qualityHold.letPause) qualityHold.letPause = false
+        else {
+          if (event === 'play' && qualityHold.paused) setTimeout(() => api('pause'))
+          return
+        }
       }
       if (typeof heard === 'function') heard(event, id, data)
     }
     window.cnysQuiet = holding
   }
-  const holdQuality = (shown, paused) => {
-    const hold = (qualityHold = { paused, until: Date.now() + SWITCH_SHOWN_MAX })
+  // With others in the room a film that plays is paused for everyone at once (the pause is heard), and played
+  // again for everyone from the same place once the new file has its frame: the viewer who changed the
+  // quality does not fall behind by the time it loaded. Alone, it goes on as it stood.
+  const holdQuality = (shown, wasPlaying) => {
+    const together = wasPlaying && roomTogether()
+    const hold = (qualityHold = { paused: !wasPlaying || together, letPause: together, until: Date.now() + SWITCH_SHOWN_MAX })
+    if (together) api('pause')
     const timer = setInterval(() => {
       const v = document.querySelector(PLAYER_VIDEO)
       if (qualityHold !== hold) return clearInterval(timer)
       if (!(shown.framed() && v && !v.seeking) && holding()) return
       clearInterval(timer)
-      if (paused && v && !v.paused) api('pause')
+      if (hold.paused && v && !v.paused) api('pause')
       // The pause above is Playerjs's own news too: heard by nobody, the hold ends a step later.
-      setTimeout(() => qualityHold === hold && (qualityHold = null), SWITCH_STEP)
+      setTimeout(() => {
+        if (qualityHold !== hold) return
+        qualityHold = null
+        if (together) api('play')
+      }, SWITCH_STEP)
     }, SWITCH_STEP)
   }
 
@@ -1058,7 +1071,7 @@
       // Another quality is another file, a second or two away: the frame goes black while it loads.
       if (key === 'quality') {
         const name = (api('qualities') || [])[value]
-        if (name && name !== api('quality')) holdQuality(showSwitch(`Качество ${name}`), !playing())
+        if (name && name !== api('quality')) holdQuality(showSwitch(`Качество ${name}`), playing())
       }
       api(key, value)
       setTimeout(() => {
