@@ -3,7 +3,7 @@
 // Watch history (/continue). The site sends the whole history — every title ever opened, newest first —
 // as one table. Here it becomes a diary: one band that stays on top (search, the three views, the kind,
 // the month in view, which also jumps to any other), a shelf of what is waiting to be finished, and rows
-// grouped by month, each with its day in a column of its own.
+// grouped by month: the poster, what was watched, what is next, and the day at the end of the row.
 const HISTORY_MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
 const HISTORY_DAYS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 const HISTORY_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
@@ -11,6 +11,11 @@ const HISTORY_WEEK = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 const HISTORY_KINDS = { films: 'Фильмы', series: 'Сериалы', cartoons: 'Мультфильмы', animation: 'Аниме', show: 'Шоу' }
 const HISTORY_KIND = { films: 'Фильм', series: 'Сериал', cartoons: 'Мультфильм', animation: 'Аниме', show: 'Шоу' }
 const HISTORY_SHELF = 12
+// Share of a film or an episode under which it counts as not begun, and from which as seen to the end.
+const HISTORY_BEGUN = 0.02
+const HISTORY_DONE = 0.95
+// How long a failed action says so on its row.
+const HISTORY_ERROR_MS = 4000
 
 run('history page', () => {
   const list = $('#videosaves-list')
@@ -48,6 +53,26 @@ function historyGroup(date) {
   return { key: `${year}-${date.getMonth()}`, label: `${HISTORY_MONTHS[date.getMonth()]} ${year}`, year, month: date.getMonth() }
 }
 
+// The site's line about what is next → what the row leads to and a word under it:
+// «смотреть ещё 7 серий в 1 сезоне» → «2 серия», «ещё 7 серий»; «смотреть следующий 5 сезон» → «5 сезон»;
+// «доступна 25 серия от TVShows» → «25 серия», «новая · TVShows». A line of another shape is kept as it is.
+function historyNext(phrase, season, episode) {
+  const line = phrase.replace(/^смотреть\s+/i, '')
+  let parts = line.match(/^доступ\S*\s+(\d+)\s+(серия|сезон)\s+от\s+(.+)$/i)
+  if (parts) {
+    const unit = parts[2].toLowerCase()
+    return { go: `${parts[1]} ${unit}`, note: `${unit === 'сезон' ? 'новый' : 'новая'} · ${parts[3]}` }
+  }
+  parts = line.match(/^ещ[её]\s+(\d+)\s+сери\S*(?:\s+в\s+(\d+)\s+сезоне)?$/i)
+  if (parts && episode && (!parts[2] || parts[2] === season)) {
+    return { go: `${+episode + 1} серия`, note: `ещё ${parts[1]} ${plural(+parts[1], 'серия', 'серии', 'серий')}` }
+  }
+  if (parts?.[2]) return { go: `${parts[2]} сезон`, note: `ещё ${parts[1]} ${plural(+parts[1], 'серия', 'серии', 'серий')}` }
+  parts = line.match(/^следующий\s+(\d+)\s+сезон$/i)
+  if (parts) return { go: `${parts[1]} сезон`, note: 'следующий сезон' }
+  return { go: line.charAt(0).toUpperCase() + line.slice(1), note: '' }
+}
+
 function buildHistory(list) {
   const root = document.documentElement
   const rows = []
@@ -74,11 +99,14 @@ function buildHistory(list) {
 
   // ---------- Rows ----------
   const thisYear = new Date().getFullYear()
-  // The two buttons of a row are built once and copied: parsing their icons anew for each of hundreds
-  // of rows was a tenth of the build.
+  // The icons of a row are built once and copied: parsing them anew for each of hundreds of rows was a
+  // tenth of the build. The first button stops the notices of new episodes, which is what marking a title
+  // as watched does on the site: the bell says so where a tick would say only «seen».
   const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, 'aria-label': title, html: icon })
-  const seenButton = button('seen', '', ICON.check)
+  const seenButton = button('seen', '', ICON.bellOff)
   const dropButton = button('drop', 'Удалить из истории', ICON.close)
+  const goIcon = h('span', { class: 'cnys-hist__go-icon', html: ICON.play })
+  const posterPlay = h('span', { class: 'cnys-hist__play', html: ICON.play })
   const byRow = new Map()
   const items = rows.map(row => {
     const link = $('.td.title > a', row)
@@ -120,35 +148,47 @@ function buildHistory(list) {
 
     link.className = 'cnys-hist__title'
     link.setAttribute('href', item.target)
+    // What is next, the loudest line of the row: the episode or the season it leads to, and under it how
+    // much is left or whose voice-over the new episode came out in.
     if (more) {
+      const next = historyNext(text(more), item.season, item.episode)
       more.className = `cnys-hist__next${item.state === 'fresh' ? ' is-fresh' : ''}`
-      const phrase = text(more).replace(/^смотреть\s+/i, '')
-      item.next = phrase.charAt(0).toUpperCase() + phrase.slice(1)
-      more.textContent = item.next
+      more.replaceChildren(h('span', { class: 'cnys-hist__go' }, [goIcon.cloneNode(true), next.go]))
+      if (next.note) more.append(h('small', { text: next.note }))
+      // Where the title leads to the same place, the line is a second way there: the keyboard skips it.
+      if (more.href === link.href) more.tabIndex = -1
+      item.next = [next.go, next.note].filter(Boolean).join(' · ')
     }
 
     item.seen = seenButton.cloneNode(true)
     item.drop = dropButton.cloneNode(true)
 
-    // The day, in a column of its own. Under a month: the number and the day of the week, on the first row
-    // of the day only. In a sparse view the months fold, and every row says its date in full. A repeated
-    // day is hidden from sight and from a screen reader alike.
+    // The day, at the end of the row. Under a month it is said on the first row of the day only; in a
+    // sparse view the months fold, and every row says its date, «сегодня» and «вчера» too. A repeated day
+    // is hidden from sight and from a screen reader alike.
     const dated = item.group.month != null
-    item.day = h('div', { class: 'cnys-hist__day' }, [
-      dated ? h('b', { text: date.getDate() }) : null,
-      dated ? h('small', { class: 'cnys-hist__wd', text: HISTORY_WEEK[date.getDay()] }) : null,
-      h('small', {
-        class: 'cnys-hist__mon',
-        text: dated
-          ? `${HISTORY_DAYS[date.getMonth()]}${date.getFullYear() !== thisYear ? ` ${date.getFullYear()}` : ''}`
-          : item.group.label.toLowerCase(),
-      }),
-    ])
+    item.when = h(
+      'div',
+      { class: `cnys-hist__date${dated ? '' : ' is-near'}` },
+      dated
+        ? [
+            h('span', { text: `${date.getDate()} ${HISTORY_DAYS[date.getMonth()]}${date.getFullYear() !== thisYear ? ` ${date.getFullYear()}` : ''}` }),
+            h('small', { text: HISTORY_WEEK[date.getDay()] }),
+          ]
+        : [h('span', { text: item.group.label.toLowerCase() })],
+    )
     item.status = h('div', { class: 'cnys-hist__status' }, [more || null])
-    item.poster = h('a', { class: 'cnys-hist__poster', href: item.target, tabindex: '-1', 'aria-hidden': 'true' }, item.cover ? [h('img', { src: item.cover, alt: '', loading: 'lazy' })] : [])
+    item.poster = h('a', { class: 'cnys-hist__poster', href: item.target, tabindex: '-1', 'aria-hidden': 'true' }, [
+      item.cover ? h('img', { src: item.cover, alt: '', loading: 'lazy' }) : null,
+      posterPlay.cloneNode(true),
+    ])
+    // A film has no episode: its voice-over takes the main line.
+    item.info = h('div', { class: 'cnys-hist__meta' }, [
+      parts || item.voice ? h('span', { class: 'cnys-hist__ep', text: parts ? `${parts[1]} сезон, ${parts[2]} серия` : item.voice }) : null,
+      parts && item.voice ? h('small', { class: 'cnys-hist__voice', text: item.voice }) : null,
+    ])
 
     row.replaceChildren(
-      item.day,
       item.poster,
       // Columns on a wide window: the title, the episode and the voice-over, what is next.
       h('div', { class: 'cnys-hist__body' }, [
@@ -156,12 +196,10 @@ function buildHistory(list) {
           link,
           h('span', { class: 'cnys-hist__sub', text: [note, HISTORY_KIND[item.kind]].filter(Boolean).join(' · ') }),
         ]),
-        h('div', { class: 'cnys-hist__meta' }, [
-          parts ? h('span', { text: `${parts[1]} сезон, ${parts[2]} серия` }) : null,
-          item.voice ? h('small', { text: item.voice }) : null,
-        ]),
+        item.info,
         item.status,
       ]),
+      item.when,
       h('div', { class: 'cnys-hist__actions' }, [item.seen, item.drop]),
     )
 
@@ -351,7 +389,7 @@ function buildHistory(list) {
     apply()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   })
-  const waiting = item => !item.gone && !item.watched && (item.state !== 'done' || (item.part > 0.02 && item.part < 0.95))
+  const waiting = item => !item.gone && !item.watched && (item.state !== 'done' || (item.part > HISTORY_BEGUN && item.part < HISTORY_DONE))
   const tile = item =>
     h('a', { class: 'cnys-hist__tile', href: item.target }, [
       h('span', { class: 'cnys-hist__cover' }, [
@@ -374,7 +412,8 @@ function buildHistory(list) {
   }
 
   list.before(bar, shelf)
-  list.after(empty)
+  const live = h('span', { class: 'cnys-hist__live', role: 'status' })
+  list.after(empty, live)
 
   // Going back from a title returns to the same view at the same place; a new visit starts from the top.
   const KEY = 'cnys-history-view'
@@ -535,11 +574,21 @@ function buildHistory(list) {
   // ---------- Actions ----------
   // The site asks through the browser's own dialog. Marking as watched can be undone with the same
   // button, so it needs no question; deleting cannot, and asks on the row itself.
+  // What an action did is said aloud too: a failure on its row is seen, not heard, and a deleted row
+  // leaves nothing to read.
+  // Emptied first, so the same words said twice are heard twice. A task, not a frame: a tab out of sight
+  // draws no frames, and the words would wait for it to come back.
+  const say = message => {
+    live.textContent = ''
+    setTimeout(() => (live.textContent = message))
+  }
   const fail = (item, message) => {
     item.row.classList.remove('is-busy')
-    const note = h('span', { class: 'cnys-hist__error', text: message || 'Не получилось. Попробуйте ещё раз.' })
+    const words = message || 'Не получилось. Попробуйте ещё раз.'
+    const note = h('span', { class: 'cnys-hist__error', text: words })
     item.status.append(note)
-    setTimeout(() => note.remove(), 4000)
+    say(words)
+    setTimeout(() => note.remove(), HISTORY_ERROR_MS)
   }
 
   // The buttons of the question carry it for a screen reader. Escape keeps the entry; the keyboard goes
@@ -570,14 +619,21 @@ function buildHistory(list) {
       post('cdn_saves_remove.php', item.id)
         .then(answer => {
           if (answer?.success !== true) return fail(item, answer?.message)
+          // The keyboard was on the row that goes: it moves to the next row in view, or the one above.
+          const index = items.indexOf(item)
+          const shown = other => !other.gone && !other.row.hidden && other !== item
+          const neighbour = items.slice(index + 1).find(shown) || items.slice(0, index).reverse().find(shown)
+          const focused = item.row.contains(document.activeElement)
           item.gone = true
           item.row.remove()
+          say(`«${item.title}» удалено из истории`)
           // The counter of the history in the profile menu is the site's; it goes down with the entry.
           const counter = $('.b-tophead__contwatch .count')
           const left = parseInt(text(counter), 10)
           if (counter && left > 0) counter.textContent = left - 1
           paintShelf()
           apply()
+          if (focused) (neighbour ? $('.cnys-hist__title', neighbour.row) : search).focus()
         })
         .catch(() => fail(item))
     })
@@ -586,12 +642,24 @@ function buildHistory(list) {
   }
 
   // One listener for the whole list: a click on a row's empty parts opens the title, its buttons act.
+  // The empty parts answer a held Ctrl, ⌘ or Shift and the middle button as a link does: with a new tab.
+  const rowOf = event => !event.target.closest('a, button, .cnys-hist__ask') && byRow.get(event.target.closest('.b-videosaves__list_item'))
+  list.addEventListener('mousedown', event => {
+    // The middle button would start the browser's scrolling by dragging instead.
+    if (event.button === 1 && rowOf(event)) event.preventDefault()
+  })
+  list.addEventListener('auxclick', event => {
+    const item = event.button === 1 && rowOf(event)
+    if (item) window.open(item.target, '_blank')
+  })
   list.addEventListener('click', event => {
     const item = byRow.get(event.target.closest('.b-videosaves__list_item'))
     if (!item) return
     const act = event.target.closest('.cnys-hist__act')
     if (!act) {
-      if (!event.target.closest('a, button, .cnys-hist__ask')) location.href = item.target
+      if (!rowOf(event)) return
+      if (event.ctrlKey || event.metaKey || event.shiftKey) window.open(item.target, '_blank')
+      else location.href = item.target
       return
     }
     if (!item.id || item.row.classList.contains('is-busy')) return
@@ -605,6 +673,7 @@ function buildHistory(list) {
         item.row.classList.remove('is-busy')
         item.watched = !item.watched
         showSeen(item)
+        say(item.watched ? `«${item.title}»: просмотрено, без уведомлений` : `«${item.title}»: снова ждёт новых серий`)
         paintShelf()
         apply()
       })
@@ -623,11 +692,16 @@ function buildHistory(list) {
         if (!record?.duration || !(record.time > 30)) continue
         if (item.season && (String(record.season) !== item.season || String(record.episode) !== item.episode)) continue
         item.part = Math.min(1, record.time / record.duration)
-        item.poster.append(h('span', { class: 'cnys-hist__progress' }, [h('i', { style: `width: ${Math.round(item.part * 100)}%` })]))
-        if (item.state === 'done' && item.part < 0.95) {
-          item.left = timeLeft(record.duration - record.time)
-          item.status.prepend(h('span', { class: 'cnys-hist__left', text: `${formatTime(record.time)} · ${item.left}` }))
-        }
+        // The place, under the episode it belongs to: a bar and the time left. A film left unfinished
+        // carries the time on the shelf too.
+        const left = item.part < HISTORY_DONE ? timeLeft(record.duration - record.time) : ''
+        if (item.state === 'done') item.left = left
+        item.info.append(
+          h('span', { class: 'cnys-hist__place' }, [
+            h('span', { class: 'cnys-hist__meter' }, [h('i', { style: `width: ${Math.round(item.part * 100)}%` })]),
+            left ? h('small', { text: left }) : null,
+          ]),
+        )
       }
     })
     .catch(() => {})

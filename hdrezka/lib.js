@@ -106,6 +106,7 @@ const ICON = {
   link: svg('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  bellOff: svg('<path d="M8.4 5.6A6 6 0 0 1 18 10.5v4l1.5 2.5H17"/><path d="M13 17H4.5L6 14.5v-4c0-.9.2-1.8.6-2.6"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/><path d="m4 4 16 16"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
   history: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/>'),
   user: svg('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
@@ -120,6 +121,15 @@ function rateTone(value) {
   const number = parseFloat(String(value).replace(',', '.'))
   if (Number.isNaN(number)) return ''
   return number >= 7 ? 'high' : number >= 5 ? 'mid' : 'low'
+}
+
+// The Russian word for a number: plural(3, 'серия', 'серии', 'серий') → «серии».
+function plural(n, one, few, many) {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
 }
 
 function formatTime(seconds) {

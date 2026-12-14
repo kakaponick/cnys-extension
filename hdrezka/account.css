@@ -1180,25 +1180,20 @@ html.cnys-history .cnys-hist__tile-info {
   color: var(--c-text-3);
 }
 
-/* Place inside the film or the episode: on the shelf a bar inset at the foot of the cover, in a row the
-   foot of the small poster itself. */
+/* Place inside the film or the episode: on the shelf a bar inset at the foot of the cover, in a row a short
+   bar under the episode with the time left beside it (the meter, under «Diary»). */
 html.cnys-history .cnys-hist__progress {
   position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  background: rgb(13 14 16 / 0.6);
-}
-
-html.cnys-history .cnys-hist__cover .cnys-hist__progress {
   inset: auto var(--s-2) var(--s-2);
+  height: var(--hist-meter-h);
   border-radius: var(--r-full);
   background: rgb(255 255 255 / 0.25);
   overflow: hidden;
 }
 
-html.cnys-history .cnys-hist__progress i {
+html.cnys-history :is(.cnys-hist__progress, .cnys-hist__meter) i {
   display: block;
-  min-width: 4px;
+  min-width: var(--hist-meter-h);
   height: 100%;
   background: var(--c-text-1);
 }
@@ -1253,27 +1248,51 @@ html.cnys-history .cnys-hist__empty[hidden] {
   display: none;
 }
 
-/* Row: day, poster, what was watched, actions. Off-screen rows are not rendered: the history runs to
-   thousands of entries. */
+/* Row: poster, what was watched, what is next, the day, actions. It reaches out past the column by its own
+   padding, so its poster stands on the line of the headings and the band while its hover keeps room around
+   it. Off-screen rows are not rendered: the history runs to thousands of entries. */
+html.cnys-history {
+  --hist-poster-w: 56px;
+  --hist-poster-h: 84px;
+  --hist-pad: var(--s-3);
+  /* The title column grows to this and no further, so what was watched and what is next stay near it on a
+     wide window instead of drifting to its far side. */
+  --hist-title-w: 360px;
+  --hist-meta-w: 220px;
+  --hist-act: 32px;
+  --hist-meter-w: 64px;
+  --hist-meter-h: 4px;
+  /* A row marked as watched steps back by its poster; its text keeps the contrast it reads with. */
+  --hist-seen-dim: 0.4;
+}
+
+/* A finger needs a larger button than a pointer. */
+@media (pointer: coarse) {
+  html.cnys-history {
+    --hist-act: 44px;
+  }
+}
+
 html.cnys-history body .b-videosaves__list_item {
   position: relative;
   display: grid;
-  grid-template-columns: 52px 40px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 76px;
+  grid-template-columns:
+    var(--hist-poster-w) minmax(0, var(--hist-title-w)) var(--hist-meta-w) minmax(0, 1fr)
+    auto calc(2 * var(--hist-act) + var(--s-1));
   align-items: center;
   column-gap: var(--s-4);
   box-sizing: border-box;
   width: auto;
-  min-height: 76px;
-  margin: 0;
-  padding: var(--s-2) var(--s-3) var(--s-2) 0;
+  margin: 0 calc(-1 * var(--hist-pad));
+  padding: var(--s-2) var(--hist-pad);
   border: 0;
   border-radius: var(--r-m);
   background: none;
   cursor: pointer;
   content-visibility: auto;
-  /* The size of the content box: the 76px of the row less its padding, so an undrawn row stands as tall
-     as a drawn one and a jump lands where it aimed. */
-  contain-intrinsic-size: auto 60px;
+  /* The size of the content box: the poster's height, so an undrawn row stands as tall as a drawn one and
+     a jump lands where it aimed. */
+  contain-intrinsic-size: auto var(--hist-poster-h);
   transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 
@@ -1287,43 +1306,11 @@ html.cnys-history body .b-videosaves__list_item.is-busy {
   pointer-events: none;
 }
 
-/* Day: said once, on the first row of the day. Under a month: the number and the day of the week; in a
-   folded view: the number and the month. */
-html.cnys-history .cnys-hist__day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-self: start;
-  padding-top: 6px;
-  visibility: hidden;
-}
-
-html.cnys-history .is-day .cnys-hist__day,
-html.cnys-history-flat .cnys-hist__day {
-  visibility: visible;
-}
-
-html.cnys-history .cnys-hist__day b {
-  font: 650 20px/24px var(--font);
-  font-variant-numeric: tabular-nums;
-  color: var(--c-text-1);
-}
-
-html.cnys-history .cnys-hist__day small {
-  font: var(--t-micro);
-  color: var(--c-text-3);
-  white-space: nowrap;
-}
-
-html.cnys-history:not(.cnys-history-flat) .cnys-hist__mon,
-html.cnys-history-flat .cnys-hist__wd {
-  display: none;
-}
-
+/* The poster: pointed at, it shows the play mark the tiles of the shelf show. */
 html.cnys-history .cnys-hist__poster {
   position: relative;
-  width: 40px;
-  height: 60px;
+  width: var(--hist-poster-w);
+  height: var(--hist-poster-h);
   border-radius: var(--r-s);
   background: var(--c-surface-2);
   overflow: hidden;
@@ -1334,6 +1321,15 @@ html.cnys-history .cnys-hist__poster img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+html.cnys-history .cnys-hist__poster .cnys-hist__play svg {
+  width: 24px;
+  height: 24px;
+}
+
+html.cnys-history body .b-videosaves__list_item:hover .cnys-hist__play {
+  opacity: 1;
 }
 
 /* On a wide window the body's parts are columns of the row itself. */
@@ -1370,23 +1366,41 @@ html.cnys-history .cnys-hist__sub {
   color: var(--c-text-3);
 }
 
-html.cnys-history .cnys-hist__meta > span {
+/* What was watched: the episode (a film: its voice-over), the voice-over, the place inside it. */
+html.cnys-history .cnys-hist__ep {
   font: var(--t-meta);
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-2);
 }
 
-html.cnys-history .cnys-hist__meta > small {
+html.cnys-history .cnys-hist__voice {
   font: var(--t-micro);
   color: var(--c-text-3);
 }
 
-/* A film has no episode: its voice-over takes the main line. */
-html.cnys-history .cnys-hist__meta > small:only-child {
-  font: var(--t-meta);
-  color: var(--c-text-2);
+html.cnys-history .cnys-hist__place {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
 }
 
-/* What is left: a quiet line. Another voice-over's new episode is the news of the page: the accent. */
+html.cnys-history .cnys-hist__meter {
+  flex: none;
+  width: var(--hist-meter-w);
+  height: var(--hist-meter-h);
+  border-radius: var(--r-full);
+  background: var(--c-tint-3);
+  overflow: hidden;
+}
+
+html.cnys-history .cnys-hist__place small {
+  font: var(--t-micro);
+  color: var(--c-text-3);
+}
+
+/* What is next: the episode or season the row leads to, the loudest words after the title, and under them
+   how much is left. Another voice-over's new episode is the news of the page: the accent. */
 html.cnys-history .cnys-hist__status {
   display: flex;
   align-items: center;
@@ -1395,37 +1409,61 @@ html.cnys-history .cnys-hist__status {
 }
 
 html.cnys-history body .cnys-hist__next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
+  text-decoration: none !important;
+}
+
+html.cnys-history .cnys-hist__go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  max-width: 100%;
+  font: var(--t-ui);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-1);
+  white-space: nowrap;
+}
+
+html.cnys-history .cnys-hist__go-icon {
+  display: flex;
+  flex: none;
+}
+
+html.cnys-history .cnys-hist__go-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+html.cnys-history .cnys-hist__next small {
+  max-width: 100%;
   overflow: hidden;
   font: var(--t-micro);
-  color: var(--c-text-3) !important;
-  text-decoration: none !important;
+  color: var(--c-text-3);
   white-space: nowrap;
   text-overflow: ellipsis;
-  transition: color var(--fast) var(--ease);
 }
 
-html.cnys-history body .cnys-hist__next:hover {
-  color: var(--c-text-1) !important;
+html.cnys-history body .cnys-hist__next:hover .cnys-hist__go {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-html.cnys-history body .cnys-hist__next.is-fresh {
-  padding: 2px 8px;
+html.cnys-history .cnys-hist__next.is-fresh .cnys-hist__go {
+  padding: 2px var(--s-2);
   border-radius: var(--r-s);
   background: var(--c-accent);
-  font-weight: 650;
-  color: var(--c-on-accent) !important;
+  color: var(--c-on-accent);
+  transition: background-color var(--fast) var(--ease);
 }
 
-html.cnys-history body .cnys-hist__next.is-fresh:hover {
+html.cnys-history body .cnys-hist__next.is-fresh:hover .cnys-hist__go {
   background: var(--c-accent-hover);
-  color: var(--c-on-accent) !important;
-}
-
-html.cnys-history .cnys-hist__left {
-  font: var(--t-micro);
-  color: var(--c-text-2);
-  white-space: nowrap;
+  text-decoration: none;
 }
 
 html.cnys-history .cnys-hist__error {
@@ -1433,15 +1471,48 @@ html.cnys-history .cnys-hist__error {
   color: var(--c-rate-low);
 }
 
-/* Marked as watched: the row steps back and says so; its notice of episodes goes. */
+/* The day: said once, on the first row of the day, at the end of the row. A folded view says it on every
+   row, «сегодня» and «вчера» too; under their own headings those two need no day. */
+html.cnys-history .cnys-hist__date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+html.cnys-history .is-day .cnys-hist__date,
+html.cnys-history-flat .cnys-hist__date {
+  visibility: visible;
+}
+
+html.cnys-history:not(.cnys-history-flat) .cnys-hist__date.is-near {
+  visibility: hidden;
+}
+
+html.cnys-history .cnys-hist__date span {
+  font: var(--t-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+html.cnys-history .cnys-hist__date small {
+  font: var(--t-micro);
+  color: var(--c-text-3);
+}
+
+/* Marked as watched: the poster steps back, the title quietens, the notice of episodes gives way to what
+   the mark did. */
 html.cnys-history body .b-videosaves__list_item.watched-row:not(.is-busy) {
   opacity: 1;
 }
 
-html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__poster,
-html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__head,
-html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__meta {
-  opacity: 0.5;
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__poster img {
+  opacity: var(--hist-seen-dim);
+}
+
+html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__title {
+  color: var(--c-text-2) !important;
 }
 
 html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__next {
@@ -1449,7 +1520,7 @@ html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__next {
 }
 
 html.cnys-history body .b-videosaves__list_item.watched-row .cnys-hist__status::before {
-  content: "Просмотрено";
+  content: "Просмотрено · без уведомлений";
   font: var(--t-micro);
   color: var(--c-text-3);
 }
@@ -1478,8 +1549,8 @@ html.cnys-history .cnys-hist__act {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--hist-act);
+  height: var(--hist-act);
   padding: 0;
   border: 0;
   border-radius: var(--r-full);
@@ -1507,13 +1578,13 @@ html.cnys-history .watched-row .cnys-hist__act--seen {
 /* The question before deleting covers the row past its poster. */
 html.cnys-history .cnys-hist__ask {
   position: absolute;
-  inset: 0 0 0 calc(52px + 40px + 2 * var(--s-4) - var(--s-2));
+  inset: 0 0 0 calc(var(--hist-pad) + var(--hist-poster-w) + var(--s-4) - var(--s-2));
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
-  padding: 0 var(--s-3) 0 var(--s-2);
+  padding: 0 var(--hist-pad) 0 var(--s-2);
   border-radius: var(--r-m);
   background: var(--c-surface-2);
   font: var(--t-ui);
@@ -1542,6 +1613,16 @@ html.cnys-history .cnys-hist__ask .cnys-hist__yes:hover {
   background: color-mix(in srgb, var(--c-rate-low), white 18%);
 }
 
+/* What an action did, for a screen reader only. */
+html.cnys-history .cnys-hist__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 html.cnys-history .cnys-hist__empty {
   display: flex;
   flex-direction: column;
@@ -1566,11 +1647,11 @@ html.cnys-history .cnys-hist__empty p {
   }
 }
 
-/* Below the width of three columns the row stacks: the title, then the episode and the voice-over on one
-   line, then what is next. */
-@media (max-width: 999px) {
+/* Below the width the columns need the row stacks: the title, then the episode and the voice-over on one
+   line, then what is next on one line too. */
+@media (max-width: 1199px) {
   html.cnys-history body .b-videosaves__list_item {
-    grid-template-columns: 52px 40px minmax(0, 1fr) auto;
+    grid-template-columns: var(--hist-poster-w) minmax(0, 1fr) auto calc(2 * var(--hist-act) + var(--s-1));
   }
 
   html.cnys-history .cnys-hist__body {
@@ -1582,11 +1663,23 @@ html.cnys-history .cnys-hist__empty p {
 
   html.cnys-history .cnys-hist__meta {
     flex-direction: row;
-    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--s-2);
   }
 
-  html.cnys-history .cnys-hist__meta > small {
+  html.cnys-history .cnys-hist__voice {
     font: var(--t-meta);
+  }
+
+  html.cnys-history .cnys-hist__place {
+    margin-top: 0;
+  }
+
+  html.cnys-history body .cnys-hist__next {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s-2);
   }
 
   html.cnys-history .cnys-hist__status:empty {
