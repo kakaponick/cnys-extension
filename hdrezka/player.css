@@ -49,7 +49,10 @@ html.cnys body #oframecdnplayer > .cnys-pl *::after {
 /* The reset of the overlay's buttons weighs no more than the rules of the buttons themselves, which come
    later and win: at full weight (.cnys-pl button) it took the padding of the menu rows, the menu's head
    and «Продолжить с …», whose own rules weigh one element less. */
-html.cnys body .cnys-pl :where(button) {
+/* The room's sheet sits in the bar but styles its buttons in full itself (cnys.css), with rules one element
+   lighter than this reset: inside the bar the reset took the copy button's fill and colour and the leave
+   button's padding. The room is left out. */
+html.cnys body .cnys-pl :where(button:not(.cnys-room *)) {
   margin: 0;
   padding: 0;
   border: 0;
