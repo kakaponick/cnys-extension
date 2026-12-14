@@ -155,10 +155,9 @@
       document.querySelectorAll('.b-translator__item').forEach(node => node.classList.toggle('active', node === voice))
       translator = voice.dataset.translator_id
       const plan = CATALOG[translator]
+      // Read and left in place, as content.js does: taking them off is room.js's own work.
       const wantSeason = voice.dataset.cnys_season || season
       const wantEpisode = voice.dataset.cnys_episode || episode
-      delete voice.dataset.cnys_season
-      delete voice.dataset.cnys_episode
       season = '1'
       episode = '1'
       build()

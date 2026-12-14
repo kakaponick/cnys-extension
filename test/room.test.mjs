@@ -5,15 +5,39 @@
 // The tests wait on the room's own clocks (its ticks, echoes and graces), not on the machine, so they run
 // side by side, CONCURRENCY at a time: each in a room of its own, each viewer a browser context of its own.
 // test() below queues a test for that run (the describe at the end); a test that reads the browser's one
-// shared clipboard is a plain nodeTest and runs alone, before them.
+// shared clipboard is an aloneTest and runs before them.
 // CNYS_TEST_CONCURRENCY=1 runs them one by one, as before, to tell a load-made failure from a real one.
+// One test by its title: npm test -- --test-name-pattern="heartbeat".
 import { test as nodeTest, describe, before, after } from 'node:test'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import assert from 'node:assert/strict'
 import { bench } from './harness.mjs'
 
 const CONCURRENCY = Number(process.env.CNYS_TEST_CONCURRENCY) || 8
 const sideBySide = []
-const test = (name, fn) => sideBySide.push([name, fn])
+const test = (name, fn) => sideBySide.push([name, guarded(fn)])
+const aloneTest = (name, fn) => nodeTest(name, guarded(fn))
+
+// The viewers a test opened. Each test ends by closing them, passed or failed, so a failed test leaves no
+// pages running beside the others; and it passes only if none of its pages threw. A test that failed
+// otherwise names its pages' errors too: they are often the cause (a stale harness swap is one).
+const opened = new AsyncLocalStorage()
+function guarded(fn) {
+  return () =>
+    opened.run([], async () => {
+      const viewers = opened.getStore()
+      const pageErrors = () => viewers.flatMap(v => v.errors.map(String))
+      try {
+        await fn()
+        assert.deepEqual(pageErrors(), [], 'an error on the page')
+      } catch (error) {
+        if (!pageErrors().length || error.message === 'an error on the page') throw error
+        throw new Error(`${error.message}\nerrors on the page: ${pageErrors().join(' | ')}`, { cause: error })
+      } finally {
+        await Promise.all(viewers.map(v => v.close().catch(() => {})))
+      }
+    })
+}
 
 let b
 let seq = 0
@@ -24,6 +48,12 @@ const near = (a, b, within) => Math.abs(a - b) <= within
 
 before(async () => {
   b = await bench()
+  const open = b.viewer
+  b.viewer = async (...args) => {
+    const v = await open(...args)
+    opened.getStore()?.push(v)
+    return v
+  }
 })
 after(async () => {
   await b?.close()
@@ -52,7 +82,6 @@ async function openSheet(v) {
   await v.waitFor(() => !document.querySelector('.cnys-room__panel').hidden)
 }
 const closeAll = (...viewers) => Promise.all(viewers.map(v => v.close()))
-const noErrors = (...viewers) => viewers.forEach(v => assert.deepEqual(v.errors.map(String), []))
 
 test('a page merely looked at opens no connection to the server', async () => {
   const v = await b.viewer(freshPath())
@@ -64,7 +93,7 @@ test('a page merely looked at opens no connection to the server', async () => {
   await v.close()
 })
 
-nodeTest('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
+aloneTest('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
   const host = await b.viewer(freshPath())
   await host.pill().click()
   await host.waitState('waiting')
@@ -74,9 +103,8 @@ nodeTest('opening a room: one press opens it, copies the invitation and shows th
   assert.equal(await host.page.inputValue('.cnys-room__url'), link)
   assert.match(await host.page.textContent('.cnys-room__copy'), /Скопировано/)
   assert.equal(await host.page.textContent('.cnys-room__title'), 'Комната открыта')
-  assert.equal(await host.page.evaluate(() => document.activeElement?.className), 'cnys-room__copy is-done')
+  assert.equal(await host.page.evaluate(() => !!document.activeElement?.matches('.cnys-room__copy.is-done')), true)
   assert.equal(await host.page.getAttribute('.cnys-room__pill', 'aria-expanded'), 'true')
-  noErrors(host)
   await host.close()
 })
 
@@ -98,7 +126,6 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   assert.equal(new URL(guest.page.url()).hash, '')
   await guest.waitFor(() => window.__fake.state.playing && window.__fake.state.time > 754)
   assert.ok(near(await guest.time(), await host.time(), 1.5))
-  noErrors(host, guest)
   await closeAll(host, guest)
 })
 
@@ -150,7 +177,6 @@ test('play, pause and seek reach the other viewer, both ways, and come back to n
   const actions = list => list.filter(m => m.e === 'state').map(m => m.d.action)
   assert.deepEqual(actions(await host.sent()), ['play', 'seek'])
   assert.deepEqual(actions(await guest.sent()), ['pause'])
-  noErrors(host, guest)
   await closeAll(host, guest)
 })
 

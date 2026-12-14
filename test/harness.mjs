@@ -2,6 +2,7 @@
 // ../cnys or CNYS_SERVER_DIR), a page server for the fixture, and viewers — each a browser context of its
 // own, as different people are. room.js is served with its server pointed at the local one.
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -15,19 +16,33 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const DEAD_PORT = 9
 // room.js's heartbeat, which a viewer may run faster (viewer's heartbeat option): the same code on a
 // shorter clock, so a test of a silent link waits seconds instead of the real 40.
-const HEARTBEAT_LINE = /const HEARTBEAT_MS = \d+/
-const PONG_LINE = /const PONG_WAIT_MS = \d+/
+// The whole value is taken (30_000 too), so a respelled number is swapped whole, not cut in two.
+const HEARTBEAT_LINE = /const HEARTBEAT_MS = [^\s;]+/
+const PONG_LINE = /const PONG_WAIT_MS = [^\s;]+/
 
-export async function bench({ syncPort = 8791, pagePort = 4791 } = {}) {
+// A port free right now: two runs at once (two sessions, two terminals) each take their own.
+const freePort = () =>
+  new Promise((ok, fail) => {
+    const probe = createNetServer()
+    probe.on('error', fail)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => ok(port))
+    })
+  })
+
+// A line of room.js put in place of its own; a line that is gone fails loudly, not as a test on the real clock.
+function swap(source, line, replacement) {
+  if (!line.test(source)) throw new Error(`room.js has no line ${line}: the harness's swap is stale`)
+  return source.replace(line, replacement)
+}
+
+// Ports are free ones unless given.
+export async function bench({ syncPort = 0, pagePort = 0 } = {}) {
   const devServerFile = join(serverDir, 'test', 'dev-server.mjs')
   if (!existsSync(devServerFile)) throw new Error(`The sync server's repo is not at ${serverDir}: clone kakaponick/cnys there or set CNYS_SERVER_DIR`)
   const { devServer } = await import(pathToFileURL(devServerFile).href)
-  const origin = `http://127.0.0.1:${pagePort}`
-  // The sync server takes seconds to start; the browser starts meanwhile.
-  const [sync, browser] = await Promise.all([
-    devServer({ port: syncPort, devOrigin: origin }),
-    chromium.launch({ headless: process.env.CNYS_HEADED !== '1' }),
-  ])
+  let sync = null
 
   const pages = createServer((req, res) => {
     const url = new URL(req.url, origin)
@@ -45,16 +60,28 @@ export async function bench({ syncPort = 8791, pagePort = 4791 } = {}) {
       // ?server=dead: a page whose sync server cannot be reached.
       // ?heartbeat=<ms>&pong=<ms>: the heartbeat's ping interval and the wait for its answer.
       const server = url.searchParams.get('server') === 'dead' ? `ws://127.0.0.1:${DEAD_PORT}/ws` : `${sync.wsUrl}`
-      body = body.toString('utf8').replace(SYNC_LINE, `const SYNC_SERVER = '${server}'`)
-      const heartbeat = Number(url.searchParams.get('heartbeat'))
-      const pong = Number(url.searchParams.get('pong'))
-      if (heartbeat) body = body.replace(HEARTBEAT_LINE, `const HEARTBEAT_MS = ${heartbeat}`)
-      if (pong) body = body.replace(PONG_LINE, `const PONG_WAIT_MS = ${pong}`)
+      try {
+        body = swap(body.toString('utf8'), SYNC_LINE, `const SYNC_SERVER = '${server}'`)
+        const heartbeat = Number(url.searchParams.get('heartbeat'))
+        const pong = Number(url.searchParams.get('pong'))
+        if (heartbeat) body = swap(body, HEARTBEAT_LINE, `const HEARTBEAT_MS = ${heartbeat}`)
+        if (pong) body = swap(body, PONG_LINE, `const PONG_WAIT_MS = ${pong}`)
+      } catch (error) {
+        // The page gets a script that throws: its test fails on the page error, with the reason.
+        body = `throw new Error(${JSON.stringify(error.message)})`
+      }
     }
     res.writeHead(200, { 'Content-Type': TYPES[file.slice(file.lastIndexOf('.'))] || 'application/octet-stream', 'Cache-Control': 'no-store' })
     res.end(body)
   })
   await new Promise(ok => pages.listen(pagePort, '127.0.0.1', ok))
+  const origin = `http://127.0.0.1:${pages.address().port}`
+  // The sync server takes seconds to start; the browser starts meanwhile.
+  let browser
+  ;[sync, browser] = await Promise.all([
+    freePort().then(port => devServer({ port: syncPort || port, devOrigin: origin })),
+    chromium.launch({ headless: process.env.CNYS_HEADED !== '1' }),
+  ])
 
   // A viewer: a browser context with its own storage, and a page of the fixture. The clipboard is one for
   // the whole browser, shared by every context: tests running side by side read the link from the sheet.
