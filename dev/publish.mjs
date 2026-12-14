@@ -4,6 +4,7 @@
 //   npm run zip                   only build .dev/cnys-<version>.zip (same as npm run publish -- --pack)
 //   npm run publish               build, upload and submit for review (published once Google approves)
 //   npm run publish -- --submit   submit the draft already uploaded (after fixing what the dashboard asked for)
+//   npm run publish -- --cancel   take back the version under review before it is published
 // Settings: .dev/publish.json (outside git) — { "keyFile": "<path to the service account's JSON key>",
 // "publisherId": "<Developer Dashboard → Account → Publisher ID>" }; CWS_KEY_FILE and CWS_PUBLISHER_ID override them.
 // The key and the token never reach the output.
@@ -184,6 +185,14 @@ const status = await call(auth, 'GET', item + ':fetchStatus')
 if (args.has('--status')) {
   console.log(`local:     ${manifest.version}`)
   describe(status)
+  process.exit(0)
+}
+
+// A version sent for review by mistake: taken back before Google publishes it. The upload stays as a draft.
+if (args.has('--cancel')) {
+  if (!status.submittedItemRevisionStatus) fail('nothing is under review')
+  await call(auth, 'POST', item + ':cancelSubmission')
+  describe(await call(auth, 'GET', item + ':fetchStatus'))
   process.exit(0)
 }
 

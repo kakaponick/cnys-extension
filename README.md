@@ -70,6 +70,7 @@ npm test                               # сквозные тесты совме�
 npm run publish -- --status   # версия в магазине и версия на проверке
 npm run zip                   # только собрать .dev/cnys-<версия>.zip (то же, что npm run publish -- --pack)
 npm run publish               # собрать, загрузить и отправить на проверку
+npm run publish -- --cancel   # отозвать версию с проверки, пока её не опубликовали
 ```
 
 Скрипт работает через Chrome Web Store API v2 от имени служебного аккаунта Google.
