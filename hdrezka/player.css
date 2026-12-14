@@ -804,8 +804,8 @@ html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
 }
 
 /* ---------- The stream's link: a page of the settings ----------
-   Captions over two groups: the episode's links, one row a quality (a press copies, the row says so), and a
-   field with its button to watch a link of one's own. Under the field a hint, or what is wrong. */
+   A row that copies the link of what plays (its value names the quality; a press says how it went), then a
+   caption over a field with its button to watch a link of one's own. Under the field a hint, or what is wrong. */
 
 html.cnys body .cnys-pl__caption {
   display: block;
@@ -827,6 +827,10 @@ html.cnys body .cnys-pl__return svg {
 html.cnys body .cnys-pl__copy.is-done .cnys-pl__value,
 html.cnys body .cnys-pl__copy.is-done svg {
   color: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__copy.is-busy {
+  cursor: progress;
 }
 
 html.cnys body .cnys-pl__copy.is-failed .cnys-pl__value {
