@@ -80,7 +80,6 @@
   const STREAM_ENDPOINT = '/ajax/get_cdn_series/'
   const STREAM_CACHE_TTL = 10 * 60 * 1000 // ms the site's answer serves the same choice
   const COPIED_SHOWN = 1600 // ms a copied row says so
-  const BACK_SEEK_WAIT = 8000 // ms to wait for the episode's file before putting it back where it stood
   const BACK_SEEK_STEP = 200 // ms between looks at the incoming file
   const FOREIGN = 'cnys-foreign' // on <html> while a pasted link plays (CSS and the extension's own world)
   const FOREIGN_HEARD = new Set(['fullscreen', 'exitfullscreen']) // player events the page still hears then
@@ -88,14 +87,20 @@
   const ROOM_TOGETHER = 'live' // the room's state with others in it
   const ROOM_LINK_EVENT = 'cnys-room-link' // to room.js: a link pasted on a refused title, for the others
   const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
-  // A file on its way (showSwitch): the state on <html> that title.js sets for a voice-over or an episode, the
-  // words under the ring on the stage, and how long it is shown at most.
+  // A file on its way (showSwitch): the state on <html> while it loads, the words under the ring on the stage,
+  // and the state once it has not come in SWITCH_FAIL_MS (the player says so, with «Повторить»).
   const SWITCHING = 'cnys-switching'
   const SWITCH_LABEL = '--cnys-switching'
+  const SWITCH_FAILED = 'cnys-switch-failed'
   const STAGE = '#player'
   const PLAYER_VIDEO = '#oframecdnplayer video'
-  const SWITCH_SHOWN_MAX = 8000 // ms
+  const SWITCH_FAIL_MS = 30000 // ms
   const SWITCH_STEP = 150 // ms between looks at the incoming file
+  const RETRY_WAKE_MS = 1500 // a file asked for again and still not loading this long after is woken (wakeFile)
+  // A voice-over or an episode chosen plays once its file is here: an episode always, a voice-over if the
+  // film was playing. In a room with others the room decides that for everyone (room.js). False: the new
+  // file stands as the site leaves it.
+  const SWITCH_PLAYS_ON = true
   const LINK_LABEL = 'Поток по ссылке'
   const ROOM_LINK_LABEL = 'Поток комнаты'
   const QUALITY_PAGE = 'quality' // the settings' page of qualities, their links and the field for one's own
@@ -240,39 +245,69 @@
       for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value)
     } catch {}
   }
-  // A file on its way that CNYS put in (a quality, a link, the episode back, the next episode): the player says
-  // so as title.js does for a voice-over or an episode (player.css, cnys-switching). The old frame dims under a
-  // turning ring with what is coming written under it, until the new file has a frame (or, untilFrame false,
-  // until the caller ends it), and SWITCH_SHOWN_MAX at most. Ends only its own: a switch begun since keeps
-  // the state.
-  const showSwitch = (label, { untilFrame = true } = {}) => {
+  // A file on its way (a voice-over, an episode, a quality, a link, the episode back): the old frame dims under a
+  // turning ring with what is coming written under it (player.css, cnys-switching), until the new file has a
+  // frame (or, untilFrame false, until the caller ends it). One not here in SWITCH_FAIL_MS is said to have
+  // failed, in failText, with «Повторить» (retry) when there is one; a frame that comes later still ends it.
+  // Only the latest switch ends or fails: one begun since keeps the state. from: the source the new file is
+  // told apart from, when the switch is a second try of one whose file came and never got a frame.
+  let switchNow = 0 // the switch shown, by its number
+  let switches = 0
+  let failure = null // { text, retry } of the switch shown as failed
+  const paintFailure = () => {
+    root.classList.toggle(SWITCH_FAILED, !!failure)
+    for (const node of document.querySelectorAll('.cnys-pl__fail-text')) node.textContent = failure?.text || ''
+    for (const node of document.querySelectorAll('.cnys-pl__fail-retry')) node.hidden = !failure?.retry
+  }
+  const showSwitch = (label, { untilFrame = true, failText = '', retry = null, from } = {}) => {
     const stage = document.querySelector(STAGE) || root
     const playerVideo = () => document.querySelector(PLAYER_VIDEO)
-    const before = playerVideo()?.currentSrc || ''
-    const value = JSON.stringify(label)
-    stage.style.setProperty(SWITCH_LABEL, value)
+    const before = from ?? (playerVideo()?.currentSrc || '')
+    const token = (switchNow = ++switches)
+    failure = null
+    paintFailure()
+    stage.style.setProperty(SWITCH_LABEL, JSON.stringify(label))
     root.classList.add(SWITCHING)
     const since = Date.now()
+    const ours = () => switchNow === token
     const framed = () => {
       const v = playerVideo()
       return !!v && !!v.currentSrc && v.currentSrc !== before && v.readyState >= 2
     }
-    const end = () => {
-      clearInterval(timer)
-      if (stage.style.getPropertyValue(SWITCH_LABEL) !== value) return
+    const unshow = () => {
       root.classList.remove(SWITCHING)
       stage.style.removeProperty(SWITCH_LABEL)
     }
+    const end = () => {
+      clearInterval(timer)
+      if (!ours()) return
+      switchNow = 0
+      unshow()
+      if (failure) {
+        failure = null
+        paintFailure()
+      }
+    }
     const timer = setInterval(() => {
-      if ((untilFrame && framed()) || Date.now() - since > SWITCH_SHOWN_MAX) end()
+      if (!ours()) return clearInterval(timer)
+      if (untilFrame && framed()) return end()
+      if (failure || Date.now() - since < SWITCH_FAIL_MS) return
+      unshow()
+      if (!failText) return end()
+      failure = { text: failText, retry }
+      paintFailure()
     }, SWITCH_STEP)
-    return { end, framed }
+    return { end, framed, ours, before }
   }
 
   // The link in, paused where it starts: what the room hands a refused title, and a paste there while others
   // watch (the room says where to go). startForeign plays it as well.
-  const loadForeign = (link, label = LINK_LABEL) => {
-    showSwitch(label)
+  const loadForeign = (link, label = LINK_LABEL, from) => {
+    const shown = showSwitch(label, {
+      failText: label === ROOM_LINK_LABEL ? 'Не удалось загрузить поток комнаты' : 'Не удалось загрузить поток по ссылке',
+      retry: () => loadForeign(link, label, shown.before),
+      from,
+    })
     if (!foreign) {
       foreign = { time: Number(api('time')) || 0, places: savedPlaces(), choice: choiceKey(), back: null, link }
       // Kept aside and taken away: Playerjs would start the pasted link at the episode's place.
@@ -283,6 +318,8 @@
     setFile('subtitle', '')
     setFile('file', link)
     changed()
+    // A second try (from: the first one's source) after a failure.
+    if (from !== undefined) wakeFile(shown)
   }
   const startForeign = link => {
     loadForeign(link)
@@ -296,36 +333,57 @@
     root.classList.remove(FOREIGN)
     changed()
   }
-  // The episode back, as the site's own switch hands it over (file, subtitles, frames), where it stood, paused.
-  // The seek waits for the episode's own file: right after api('file') the player still answers for the old.
-  // Shown from the press, the site's answer included, until the episode stands where it stood.
+  // The site's answer for the choice on screen put in as its own switch hands it over: file, subtitles, frames.
+  const putChoice = answer => {
+    setFile('file', answer.url)
+    if (answer.subtitle) setFile('subtitle', answer.subtitle)
+    if (answer.thumbnails) setFile('thumbnails', answer.thumbnails)
+  }
+  // The episode back, as the site's own switch hands it over, where it stood, paused. The seek waits for the
+  // episode's own file: right after api('file') the player still answers for the old. Shown from the press, the
+  // site's answer included, until the episode stands where it stood; not there in SWITCH_FAIL_MS, it is said to
+  // have failed, with «Повторить» (the episode's file asked for and put in again, to the same place).
   const backToEpisode = () => {
     const mine = foreign
     if (!mine) return Promise.resolve()
     if (mine.back) return mine.back
-    const shown = showSwitch(`Возврат к ${isSeries() ? 'серии' : 'фильму'}`, { untilFrame: false })
+    const what = isSeries() ? 'серии' : 'фильму'
+    const failText = `Не удалось загрузить ${isSeries() ? 'серию' : 'фильм'}`
+    const shown = showSwitch(`Возврат к ${what}`, { untilFrame: false, failText })
     mine.back = (async () => {
       const answer = await streamAnswer()
       if (foreign !== mine) return shown.end()
       api('pause')
       endForeign()
-      const video = document.querySelector(PLAYER_VIDEO)
-      const was = video?.currentSrc
-      setFile('file', answer.url)
-      if (answer.subtitle) setFile('subtitle', answer.subtitle)
-      if (answer.thumbnails) setFile('thumbnails', answer.thumbnails)
-      const load = loads
-      const until = Date.now() + BACK_SEEK_WAIT
-      const seek = () => {
-        if (foreign || loads !== load) return shown.end()
-        const now = document.querySelector(PLAYER_VIDEO)
-        if (now && now.currentSrc && now.currentSrc !== was && now.readyState >= 1 && Number(api('duration')) > 0) {
-          now.addEventListener('seeked', shown.end, { once: true })
-          api('seek', mine.time)
-        } else if (Date.now() < until) setTimeout(seek, BACK_SEEK_STEP)
-        else shown.end()
+      const was = document.querySelector(PLAYER_VIDEO)?.currentSrc
+      putChoice(answer)
+      // retried: the episode's file asked for and put in again first.
+      const back = (from, retried) => {
+        const again = showSwitch(`Возврат к ${what}`, { untilFrame: false, failText, from, retry: () => back(from, true) })
+        const putBack = () => {
+          const load = loads
+          const seek = () => {
+            if (foreign || loads !== load || !again.ours()) return again.end()
+            const now = document.querySelector(PLAYER_VIDEO)
+            if (now && now.currentSrc && now.currentSrc !== from && now.readyState >= 1 && Number(api('duration')) > 0) {
+              now.addEventListener('seeked', again.end, { once: true })
+              api('seek', mine.time)
+            } else setTimeout(seek, BACK_SEEK_STEP)
+          }
+          seek()
+        }
+        if (!retried) return putBack()
+        streamCache = null
+        streamAnswer()
+          .then(fresh => {
+            if (foreign || !again.ours()) return
+            putChoice(fresh)
+            wakeFile(again)
+            putBack()
+          })
+          .catch(() => {})
       }
-      seek()
+      back(was)
     })()
       .catch(error => {
         shown.end()
@@ -372,19 +430,20 @@
 
   // A quality chosen in the settings is another file, and Playerjs starts it whatever stood before, then seeks
   // it back to the old place: a film that stood paused would play, and the room would hear a play and a seek
-  // of the viewer's own and pass them to everyone. Until the new file has its frame (holdQuality), the page
+  // of the viewer's own and pass them to everyone. Until the new file has its frame (holdQuiet), the page
   // does not hear the player, room.js asks window.cnysQuiet before it sends a seek, and a film that stood
-  // paused is paused again as Playerjs starts it.
-  let qualityHold = null // { paused, letPause, until }
-  const holding = () => !!qualityHold && Date.now() < qualityHold.until
+  // paused is paused again as Playerjs starts it. A file asked for again after a failure is woken the same way
+  // (wakeFile).
+  let quietHold = null // { paused, letPause, until }
+  const holding = () => !!quietHold && Date.now() < quietHold.until
   {
     const heard = window.PlayerjsEvents
     window.PlayerjsEvents = (event, id, data) => {
       if (holding() && !FOREIGN_HEARD.has(event)) {
-        // The pause holdQuality makes for the room is the one event the room hears.
-        if (event === 'pause' && qualityHold.letPause) qualityHold.letPause = false
+        // The pause holdQuiet makes for the room is the one event the room hears.
+        if (event === 'pause' && quietHold.letPause) quietHold.letPause = false
         else {
-          if (event === 'play' && qualityHold.paused) setTimeout(() => api('pause'))
+          if (event === 'play' && quietHold.paused) setTimeout(() => api('pause'))
           return
         }
       }
@@ -395,24 +454,106 @@
   // With others in the room a film that plays is paused for everyone at once (the pause is heard), and played
   // again for everyone from the same place once the new file has its frame: the viewer who changed the
   // quality does not fall behind by the time it loaded. Alone, it goes on as it stood.
-  const holdQuality = (shown, wasPlaying) => {
+  const holdQuiet = (shown, wasPlaying) => {
     const together = wasPlaying && roomTogether()
-    const hold = (qualityHold = { paused: !wasPlaying || together, letPause: together, until: Date.now() + SWITCH_SHOWN_MAX })
+    const hold = (quietHold = { paused: !wasPlaying || together, letPause: together, until: Date.now() + SWITCH_FAIL_MS })
     if (together) api('pause')
     const timer = setInterval(() => {
       const v = document.querySelector(PLAYER_VIDEO)
-      if (qualityHold !== hold) return clearInterval(timer)
+      if (quietHold !== hold) return clearInterval(timer)
       if (!(shown.framed() && v && !v.seeking) && holding()) return
       clearInterval(timer)
       if (hold.paused && v && !v.paused) api('pause')
       // The pause above is Playerjs's own news too: heard by nobody, the hold ends a step later.
       setTimeout(() => {
-        if (qualityHold !== hold) return
-        qualityHold = null
+        if (quietHold !== hold) return
+        quietHold = null
         if (together) api('play')
       }, SWITCH_STEP)
     }, SWITCH_STEP)
   }
+  // After a file that failed to load, Playerjs asks for the next one only once it is played (measured: no request
+  // at all, paused, for 10 s): a file put in again that is still not loading after RETRY_WAKE_MS is played in
+  // silence, and paused again as it starts.
+  const wakeFile = shown =>
+    setTimeout(() => {
+      if (!shown.ours() || shown.framed() || (document.querySelector(PLAYER_VIDEO)?.readyState ?? 0) > 0) return
+      holdQuiet(shown, false)
+      api('play')
+    }, RETRY_WAKE_MS)
+
+  // A voice-over or an episode chosen (title.js says so from the deck's click, the room's clicks among them):
+  // the site asks for the new file and puts it in, the old frame meanwhile dims under the ring (showSwitch),
+  // for as long as the file takes. Not here in SWITCH_FAIL_MS, the player says so, and «Повторить» asks the site
+  // for the choice's file again. Once it has a frame it plays as SWITCH_PLAYS_ON says, unless a room with others
+  // decides for everyone (room.js answers window.cnysSwitchOwned). The episode content.js clicks to bring the
+  // season and episode back after a voice-over is part of that switch, as is a press repeated.
+  let following = null // { want, at, plays, shown } of the switch under way
+  // The last file put in (the api wrapper below): when, and the source it replaced. A switch's file is the one
+  // put in after its click, with a frame of its own.
+  let lastFile = null // { at, from }
+  const fileFramed = since => {
+    const v = document.querySelector(PLAYER_VIDEO)
+    return !!lastFile && lastFile.at > since && !!v?.currentSrc && v.currentSrc !== lastFile.from && v.readyState >= 2
+  }
+  const isChosen = want =>
+    (!want.translator || !!document.querySelector(`.b-translator__item.active[data-translator_id="${want.translator}"]`)) &&
+    (!want.episode ||
+      !!document.querySelector(`.b-simple_episode__item.active[data-season_id="${want.season}"][data-episode_id="${want.episode}"]`))
+  const followSwitch = ({ kind, label, translator = '', season = '', episode = '', at = Date.now() }) => {
+    if (refused) return
+    const v = document.querySelector(PLAYER_VIDEO)
+    const under = following?.shown.ours() ? following : null
+    if (under && kind === 'episode' && under.want.translator && !under.want.episode) {
+      under.want = { ...under.want, season, episode }
+      under.at = at
+      return
+    }
+    const want = kind === 'voice' ? { translator, season: '', episode: '' } : { translator: '', season, episode }
+    if (under && JSON.stringify(under.want) === JSON.stringify(want)) return
+    const mine = {
+      want,
+      at,
+      plays: SWITCH_PLAYS_ON && (kind === 'episode' || (!!v && !v.paused && !v.ended)),
+      shown: null,
+    }
+    following = mine
+    const show = from => {
+      mine.shown = showSwitch(label, {
+        untilFrame: false,
+        from,
+        failText: `Не удалось загрузить ${kind === 'voice' ? 'озвучку' : 'серию'}`,
+        retry: () => {
+          if (following !== mine) return
+          const before = mine.shown.before
+          show(before)
+          streamCache = null
+          streamAnswer()
+            .then(answer => {
+              if (following !== mine || !mine.shown.ours() || !isChosen(mine.want)) return
+              putChoice(answer)
+              wakeFile(mine.shown)
+            })
+            .catch(() => {})
+        },
+      })
+      const shown = mine.shown
+      const wait = setInterval(() => {
+        if (!shown.ours()) return clearInterval(wait)
+        // Woken in silence (wakeFile): played only once the silence is over.
+        if (!(isChosen(mine.want) && (lastFile ? fileFramed(mine.at) : shown.framed())) || holding()) return
+        clearInterval(wait)
+        shown.end()
+        if (following === mine) following = null
+        if (mine.plays && !window.cnysSwitchOwned?.()) api('play')
+      }, SWITCH_STEP)
+    }
+    show()
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'switch') return
+    followSwitch(event.data)
+  })
 
   const svg = (body, size = 24) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
@@ -497,6 +638,7 @@
       <button class="cnys-pl__big" type="button" aria-label="Смотреть">${ICONS.play}</button>
       <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
       <div class="cnys-pl__spin" aria-hidden="true"></div>
+      <div class="cnys-pl__fail" role="alert"><p class="cnys-pl__fail-text"></p><button class="cnys-pl__go cnys-pl__fail-retry" type="button" hidden>Повторить</button></div>
       <div class="cnys-pl__flash" aria-hidden="true"></div>
       <span class="cnys-pl__live" role="status" aria-live="polite"></span>
       <div class="cnys-pl__bar">
@@ -575,6 +717,9 @@
       awayBack: $('.cnys-pl__away-back'),
       bareField: $(`#${BARE_FIELD}`),
     }
+    // A switch whose file did not come (showSwitch): said in the middle, with «Повторить» where there is a way.
+    $('.cnys-pl__fail-retry').addEventListener('click', () => failure?.retry?.())
+    paintFailure()
 
     // ---------- State ----------
     const duration = () => Number(api('duration')) || video()?.duration || 0
@@ -800,9 +945,9 @@
     }
 
     // ---------- Actions ----------
-    // The viewer's own press ends a quality's hold (holdQuality): it is news to the room.
+    // The viewer's own press ends a quality's hold (holdQuiet): it is news to the room.
     const toggle = () => {
-      qualityHold = null
+      quietHold = null
       if (playing()) api('pause')
       else api('play')
     }
@@ -856,23 +1001,16 @@
       setTimeout(paintSubtitles, 150)
       return now
     }
-    // The neighbouring episode: pressed as the viewer would press it, then played once the site switched.
-    // The site marks it active at once and loads the file after; a play sent before the file is there is
-    // lost, so the wait is for another source with a frame ready (as title.js's switchTo waits). Meanwhile
-    // the player shows it is loading (showSwitch).
+    // The neighbouring episode: pressed as the viewer would press it. The deck's click says so to followSwitch,
+    // which shows the switch and plays the episode once its file is here; without the deck (cnys-nodeck) the
+    // press is followed from here.
     const nextEpisode = () => {
       const next = activeEpisode()?.nextElementSibling
       if (!next) return
-      const shown = showSwitch(`${next.dataset.episode_id} серия`, { untilFrame: false })
+      const at = Date.now()
       next.click()
-      const since = Date.now()
-      const wait = setInterval(() => {
-        const active = next.classList.contains('active')
-        if (!(active && shown.framed()) && Date.now() - since < SWITCH_SHOWN_MAX) return
-        clearInterval(wait)
-        shown.end()
-        if (active) api('play')
-      }, SWITCH_STEP)
+      if (root.classList.contains('cnys-nodeck'))
+        followSwitch({ kind: 'episode', label: `${next.dataset.episode_id} серия`, season: next.dataset.season_id, episode: next.dataset.episode_id, at })
     }
 
     ui.big.addEventListener('click', () => api('play'))
@@ -955,6 +1093,7 @@
       const original = player.api
       const wrapped = function (name, value, ...rest) {
         if (name === 'thumbnails' && typeof value === 'string') loadPreviews(value)
+        if (name === 'file' && value !== undefined) lastFile = { at: Date.now(), from: document.querySelector(PLAYER_VIDEO)?.currentSrc || '' }
         // The site's own switch of episode or voice-over puts its file in over a pasted link.
         if (name === 'file' && value !== undefined && !ownFile) siteFile()
         return original.call(this, name, value, ...rest)
@@ -1071,7 +1210,7 @@
       // Another quality is another file, a second or two away: the frame goes black while it loads.
       if (key === 'quality') {
         const name = (api('qualities') || [])[value]
-        if (name && name !== api('quality')) holdQuality(showSwitch(`Качество ${name}`), playing())
+        if (name && name !== api('quality')) holdQuiet(showSwitch(`Качество ${name}`, { failText: `Не удалось загрузить качество ${name}` }), playing())
       }
       api(key, value)
       setTimeout(() => {

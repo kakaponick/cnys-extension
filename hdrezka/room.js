@@ -52,7 +52,8 @@
   const STALL_WAIT_MAX = 30000
   const PLAY_CHECK_MS = 1200 // a play that has not started by then was refused by the browser
   const START_WAIT_MS = 5000 // for the first frame of a video that never played
-  const SWITCH_WAIT_MS = 10000 // for a voice-over or an episode the room switched to
+  const SWITCH_WAIT_MS = 10000 // for the site to mark a voice-over or an episode the room switched to
+  const SWITCH_POLL_MS = 100 // between looks at a switch's file on its way
   const OWN_CLICK_MS = 1000 // a click on a voice-over or an episode this soon after a press is the viewer's
   const CHOICE_SETTLE_MS = 1200 // a choice of one's own goes to the room once it stands this long
   const CHOICE_POLL_MS = 400
@@ -335,7 +336,10 @@
   let graceUntil = 0
   let pendingChoice = null // { target, until } while a switch the room asked for is under way
   let resyncAfterSwitch = false
-  let playDuringSwitch = null // the room's play (true) or pause (false) heard while a switch was under way
+  // A switch of voice-over or episode with others in the room, the viewer's own pick or the room's, while its
+  // file comes here: { target, play, at, held } — the choice; whether the room plays once the file is here
+  // (the pick's state, then the room's last play or pause); the room's time to start from; a hold sent.
+  let afterSwitch = null
   let stateSeq = 0 // the room's states in order: a newer one ends the work of an older one
   let applying = 0 // states being applied (a start or a switch is awaited)
   let lastChoice = choice()
@@ -404,10 +408,13 @@
     const link = streamLink()
     return { time: Math.max(0, Number(time) || 0), playing, ...pick, ...(link && { link }), action }
   }
+  // The room's last state, told or heard, and when: what a leader whose file failed comes back to.
+  let lastState = null // { time, playing, at }
   // to: the socket the state is for (the leader's sync for the one who asked); else the whole room.
   function sendState(action, time, playing, to, pick) {
     if (!inRoom || !socket.connected) return
     const state = snapshot(action, time, playing, pick)
+    if (!to) lastState = { time: state.time, playing: state.playing, at: Date.now() }
     socket.emit('state', to ? { ...state, to } : state)
   }
 
@@ -451,6 +458,8 @@
       if (stall?.own === event) stall.own = ''
       else endStall()
       shouldPlay = event === 'play'
+      // A press while the switch's file comes says what the room does once everyone has it.
+      if (afterSwitch) afterSwitch.play = shouldPlay
       if (shouldPlay) hideCard('blocked')
       graceUntil = Date.now() + ACTION_GRACE_MS
       return sendState(event, playerTime(), event === 'play')
@@ -531,7 +540,7 @@
     event => {
       const v = event.target
       if (!v.closest?.(PLAYER_FRAME) || v.paused || stall) return
-      if (!inRoom || !socket.connected || size < 2 || pendingChoice || switching() || window.cnysQuiet?.()) return
+      if (!inRoom || !socket.connected || size < 2 || pendingChoice || afterSwitch || switching() || window.cnysQuiet?.()) return
       stall = { timer: setTimeout(holdRoom, STALL_PAUSE_MS), held: false, own: '' }
     },
     true,
@@ -585,20 +594,17 @@
       choiceSince = Date.now()
     }
     if (pendingChoice) {
+      // Marked chosen, the file is player.js's to wait for (as long as it takes, then said to have failed).
       if (sameChoice(now, pendingChoice.target) && !switching()) {
         settleSwitch()
         sentChoice = now
-        // A play or pause the room asked for while the new file loaded holds over the file's own play.
-        if (playDuringSwitch !== null) {
-          setPlaying(playDuringSwitch)
-          playDuringSwitch = null
-        }
         if (resyncAfterSwitch) {
           resyncAfterSwitch = false
           socket.emit('want')
         }
-      } else if (Date.now() > pendingChoice.until) {
+      } else if (!sameChoice(now, pendingChoice.target) && Date.now() > pendingChoice.until) {
         settleSwitch()
+        afterSwitch = null
         sentChoice = now
         toast('Не удалось переключить серию и озвучку')
       }
@@ -658,12 +664,67 @@
       pickedAt = Date.now()
       sentChoice = pick
       graceUntil = Date.now() + ACTION_GRACE_MS
-      sendState('switch', undefined, undefined, undefined, pick)
+      const playing = isPlaying()
+      sendState('switch', undefined, playing, undefined, pick)
+      if (size >= 2 && !refusedPage) afterSwitch = { target: pick, play: playing, at: null, held: false }
     },
     true,
   )
-  // title.js marks a switch under way while the new file loads.
+  // player.js marks a file on its way (a switch, a quality, a link) while it loads, and one that has not come.
   const switching = () => document.documentElement.classList.contains('cnys-switching')
+  const switchFailed = () => document.documentElement.classList.contains('cnys-switch-failed')
+
+  // After a switch the room starts together, when the slowest has its file: whoever has it first plays and
+  // says so; a viewer whose file still comes answers that play with a pause at its time (the hold), and once
+  // its own file is here, plays from there and says so, which starts the others. Several on their way hold in
+  // turn. A room that stood paused stays paused, the new file included (Playerjs may start it by itself).
+  // player.js leaves the play after a switch to the room while one is under way here (cnysSwitchOwned).
+  // A switch whose file failed here: once it comes after all («Повторить», or late), the room is asked where it
+  // stands, and the player does not start it by itself.
+  let rejoinAfter = null
+  window.cnysSwitchOwned = () => !!afterSwitch || !!rejoinAfter
+  function holdForSwitch(state, time) {
+    if (state.action === 'tick') return
+    afterSwitch.play = state.playing
+    afterSwitch.at = time + (state.playing ? latency() : 0)
+    if (!state.playing || state.action === 'sync') return
+    afterSwitch.held = true
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    sendState('pause', afterSwitch.at, false, undefined, afterSwitch.target)
+  }
+  setInterval(() => {
+    if (rejoinAfter && (!inRoom || !sameChoice(choice(), rejoinAfter))) rejoinAfter = null
+    if (rejoinAfter && socket.connected && !switching() && !switchFailed()) {
+      rejoinAfter = null
+      // The leader has nobody to ask: it takes the room's last state, run on to now.
+      if (!isLeader()) socket.emit('want')
+      else if (lastState) {
+        seekTo(lastState.time + (lastState.playing ? (Date.now() - lastState.at) / 1000 : 0))
+        setPlaying(lastState.playing)
+      }
+    }
+    if (!afterSwitch) return
+    const { target, play, at, held } = afterSwitch
+    if (!inRoom || !socket.connected) return (afterSwitch = null)
+    if (switchFailed()) {
+      // The file did not come (player.js says so, with «Повторить»): the others go on without this viewer.
+      afterSwitch = null
+      rejoinAfter = target
+      if (held && play) sendState('play', at, true, undefined, target)
+      return
+    }
+    if (!sameChoice(choice(), target) || switching()) return
+    afterSwitch = null
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    if (at !== null && Math.abs(playerTime() - at) > SEEK_TOLERANCE_S) seekTo(at)
+    if (!play) return setPlaying(false)
+    shouldPlay = true
+    if (!isPlaying()) {
+      expect('play')
+      api('play')
+    }
+    sendState('play', at ?? playerTime(), true)
+  }, SWITCH_POLL_MS)
 
   // ---------- What the room says ----------
   // Starts a video that never played, so a seek has a frame to land on; paused again if the room is
@@ -704,7 +765,7 @@
     const mine = choice()
     if (sameChoice(target, mine)) return false
     pendingChoice = { target, until: Date.now() + SWITCH_WAIT_MS }
-    // A play that comes with the new file (title.js plays a chosen episode) is the room's, not news.
+    // A play that comes with the new file (Playerjs's own, or the room's start once everyone has it) is not news.
     expect('play', SWITCH_WAIT_MS)
     if (target.translator && target.translator !== mine.translator) {
       const voice = $(`.b-translator__item[data-translator_id="${target.translator}"]`)
@@ -752,6 +813,7 @@
     if (time === null) return
     const tick = action === 'tick'
     const isSync = action === 'sync'
+    if (action !== 'link') lastState = { time, playing: state.playing, at: Date.now() }
     const mine = choice()
     // A link for a refused title: it plays what the others play. News when nothing plays yet, when it is for
     // another episode or voice-over, or when it is the room's new link («link»: a switch's file once known, a
@@ -764,7 +826,7 @@
     // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
     // Nor while the player is still on its way to a new time (a seek on a slow network outlasts the grace).
     // Nor while this film holds the room for its data (the stall).
-    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || stall?.held || pendingChoice || switching() || unsent || cardShown() || applying)) return
+    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || stall?.held || pendingChoice || afterSwitch || switching() || switchFailed() || unsent || cardShown() || applying)) return
     // What another viewer did decides over a stall here.
     if (!tick) {
       graceUntil = Date.now() + ACTION_GRACE_MS
@@ -780,6 +842,9 @@
     // A new link on a refused title brings its choice along (the deck shows what plays, the site sends no
     // file for it there), then goes in, and the time is met in it once its length is known.
     const target = wanted(state, mine)
+    // This viewer's file of a switch is still on its way: the room waits for it (above, the hold).
+    // The same pick from another viewer meanwhile is the same switch.
+    if (afterSwitch && !fresh && sameChoice(target, afterSwitch.target)) return action === 'switch' || holdForSwitch(state, time)
     if (fresh) {
       if (!sameChoice(target, mine) && !pendingChoice) await switchChoice(target)
       if (stale()) return
@@ -791,15 +856,16 @@
       if (stale()) return
     } else if (!sameChoice(target, mine)) {
       if (pendingChoice) {
-        // The file is still loading: the time is asked for again once it plays, the play or pause held.
+        // Another choice while the room's switch is still under way: the room is asked again once it stands.
         resyncAfterSwitch = true
-        if (!tick) playDuringSwitch = state.playing
         return
       }
       if (tick) return
-      if ((isSync || (action === 'switch' && FOLLOW_SWITCH_ON)) && (await switchChoice(target))) {
+      if (isSync || (action === 'switch' && FOLLOW_SWITCH_ON)) {
+        // The newcomer's sync is asked for again once the file is here; a switch waits for everyone's file.
+        afterSwitch = !isSync && size >= 2 && !refusedPage ? { target, play: state.playing, at: null, held: false } : null
+        await switchChoice(target)
         resyncAfterSwitch = isSync
-        if (!isSync) playDuringSwitch = null
         toast(switchNote(target, mine))
         return
       }
@@ -946,7 +1012,7 @@
   setInterval(() => {
     // Not while its own player is not where it says: refused, starting, switching, or just acted on.
     if (!inRoom || !socket.connected || size < 2 || !isLeader()) return
-    if (pendingChoice || switching() || applying || cardShown() || Date.now() < graceUntil) return
+    if (pendingChoice || afterSwitch || rejoinAfter || switching() || switchFailed() || applying || cardShown() || Date.now() < graceUntil) return
     if (!sameChoice(choice(), sentChoice)) return
     sendState('tick')
   }, TICK_MS)
@@ -987,6 +1053,7 @@
     lostAt = 0
     shouldPlay = false
     pendingChoice = null
+    afterSwitch = null
     known = new Set()
     leaving.forEach(timer => clearTimeout(timer))
     leaving.clear()

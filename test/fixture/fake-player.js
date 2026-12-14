@@ -16,6 +16,10 @@
 //     is reported alone, with its own time.
 //   - the <video> says paused, readyState, buffered, timeupdate and seeked as a real one; window.__fake.stall(ms)
 //     holds the film for data that long («waiting», nothing loaded past the frame).
+//   - a voice-over or an episode clicked is shown as player.js shows it (cnys-switching on <html>) until its
+//     file has a frame, ?fileLoad=<ms> after the file is put in (0 by default); the film stands meanwhile.
+//     With ?fileFail=<ms> the player says the file did not come that long after it was put in (cnys-switch-failed),
+//     until it does come.
 // The page's address sets the start: ?t=56&s=1&e=1&time=0&block=0&rate=1&started=0&voices=56,111
 ;(() => {
   const params = new URLSearchParams(location.search)
@@ -38,6 +42,9 @@
     rate: Number(params.get('rate') || 1),
     startDelay: Number(params.get('startDelay') || 0),
     seekLoad: Number(params.get('seekLoad') || 0),
+    fileLoad: Number(params.get('fileLoad') || 0),
+    fileFail: Number(params.get('fileFail') || 0),
+    loading: false,
     seeking: false,
     starting: false,
     plays: 0,
@@ -113,7 +120,7 @@
   }
   setInterval(() => {
     // A film waiting for the frame at its new time, or for data (stalled), stands still.
-    if (state.playing && !state.seeking && !state.stalled) {
+    if (state.playing && !state.seeking && !state.stalled && !state.loading) {
       state.time += (STEP_MS / 1000) * state.rate
       video.dispatchEvent(new Event('timeupdate'))
     }
@@ -155,16 +162,30 @@
   }
 
   function loadFile() {
-    // A new file: from its beginning; a film that was playing goes on playing. Playerjs reports a seek
-    // of its own as the file starts.
+    // A new file: from its beginning; a film that was playing goes on playing once it has its frame.
+    // Playerjs reports a seek of its own as the file starts.
     state.time = 0
+    state.loading = true
     emit('new')
     if (state.started) emit('seek', 0)
+    const html = document.documentElement
+    const failing = state.fileFail && state.fileFail < state.fileLoad
+    if (failing)
+      setTimeout(() => {
+        html.classList.remove('cnys-switching')
+        html.classList.add('cnys-switch-failed')
+      }, state.fileFail)
+    setTimeout(() => {
+      state.loading = false
+      html.classList.remove('cnys-switching', 'cnys-switch-failed')
+    }, state.fileLoad)
   }
+  const showSwitch = () => document.documentElement.classList.add('cnys-switching')
 
   document.addEventListener('click', event => {
     const voice = event.target.closest('.b-translator__item')
     if (voice && !voice.classList.contains('active')) {
+      showSwitch()
       document.querySelectorAll('.b-translator__item').forEach(node => node.classList.toggle('active', node === voice))
       translator = voice.dataset.translator_id
       const plan = CATALOG[translator]
@@ -193,6 +214,7 @@
     const item = event.target.closest('.b-simple_episode__item')
     // The site marks the episode chosen once its request answers, then loads the file.
     if (item && !item.classList.contains('active')) {
+      showSwitch()
       setTimeout(() => {
         document.querySelectorAll('.b-simple_episode__item').forEach(node => node.classList.toggle('active', node === item))
         season = item.dataset.season_id

@@ -250,47 +250,26 @@ function joinNodes(nodes, separator = ', ') {
 // voice-over list themselves, so its handlers go on working, and it may redraw the lists as it likes.
 // The arrows step to the neighbouring episode and go on playing.
 // Without the anchors the deck is not built: cnys-nodeck leaves the site's rows in place (title.css).
-// A switch to another voice-over or episode. The site marks the option active at once and loads the new
-// file after; the wait is for the player's video to have another source with a frame ready, or for the
-// time to be up. A play sent before the file is there is lost, so a play goes at the end of the wait, as
-// long as the option did become active.
-// While the new file loads, the player says so (player.css, cnys-switching): the old frame dims under a
-// turning ring with the coming choice written under it. The same wait ends both.
-let switchWait = 0
-
-function switchTo(option, { play = false } = {}) {
-  const root = document.documentElement
+// A switch to another voice-over or episode. The site marks the option active and loads the new file after;
+// the player (player.js, in the page's world: a message crosses) shows the switch while the file comes, plays
+// it once it is here when it should, and says so with a way to try again when it does not come.
+function switchTo(option) {
   // A refused title (refused.js): the site sends no file for the new choice, and a link of the viewer's
   // own goes on playing. Nothing to wait for.
-  if (root.classList.contains('cnys-refused')) return
-  const started = Date.now()
-  const video = () => $('#oframecdnplayer video')
-  const before = video()?.currentSrc || ''
-  // The site redraws the list of voice-overs on a switch: the pressed item may be replaced by a new one.
+  if (document.documentElement.classList.contains('cnys-refused')) return
   const id = option.dataset.translator_id
-  const isActive = () =>
-    option.classList.contains('active') || (!!id && !!$(`.b-translator__item.active[data-translator_id="${id}"]`))
-  const name = id
-    ? `Озвучка: ${option.getAttribute('title') || text(option)}`
-    : `${option.dataset.episode_id} серия`
-  // The coming choice is set on the stage, which holds the player whatever the site rebuilds inside it:
-  // a variable changed on <html> restyles every node of the page (20 ms here, 2 on the stage).
-  const stage = stageNode() || root
-  stage.style.setProperty('--cnys-switching', JSON.stringify(name))
-  root.classList.add('cnys-switching')
-
-  clearInterval(switchWait)
-  const wait = (switchWait = setInterval(() => {
-    const active = isActive()
-    const v = video()
-    const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
-    const late = Date.now() - started > 8000
-    if (!ready && !late) return
-    clearInterval(wait)
-    root.classList.remove('cnys-switching')
-    stage.style.removeProperty('--cnys-switching')
-    if (play && active) window.postMessage({ cnys: 'play' }, location.origin)
-  }, 150))
+  window.postMessage(
+    {
+      cnys: 'switch',
+      kind: id ? 'voice' : 'episode',
+      label: id ? `Озвучка: ${option.getAttribute('title') || text(option)}` : `${option.dataset.episode_id} серия`,
+      translator: id || '',
+      season: option.dataset.season_id || '',
+      episode: option.dataset.episode_id || '',
+      at: Date.now(),
+    },
+    location.origin,
+  )
 }
 
 function setupDeck() {
@@ -384,13 +363,12 @@ function setupDeck() {
     episode.button.after(next)
     deck.append(episode.node)
 
-    // The neighbouring episode: pressed as the viewer would press it, then played once the site has switched.
+    // The neighbouring episode: pressed as the viewer would press it (the deck's own click shows the switch).
     const step = direction => () => {
       const current = $('.b-simple_episode__item.active', stage)
       const target = direction > 0 ? current?.nextElementSibling : current?.previousElementSibling
       if (!target) return
       target.click()
-      switchTo(target, { play: true })
     }
     previous.addEventListener('click', step(-1))
     next.addEventListener('click', step(1))
@@ -476,9 +454,8 @@ function setupDeck() {
   render()
 
   // A voice-over or an episode is a decision: the sheet closes. A season only turns the page of episodes.
-  // A chosen episode plays, as the arrows do; a new voice-over goes on playing if the film was playing.
-  // Read on the way down: the site's own handler on the list of voice-overs marks the choice active
-  // before the click would reach the deck.
+  // Whether the new file plays is the player's to say (player.js, switchPlays). Read on the way down: the
+  // site's own handler on the list of voice-overs marks the choice active before the click would reach the deck.
   deck.addEventListener(
     'click',
     event => {
@@ -486,8 +463,7 @@ function setupDeck() {
       if (!option) return
       close()
       if (option.classList.contains('active')) return
-      const video = $('#oframecdnplayer video')
-      switchTo(option, { play: option.matches('.b-simple_episode__item') || (!!video && !video.paused) })
+      switchTo(option)
     },
     true,
   )

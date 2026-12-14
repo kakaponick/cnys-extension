@@ -316,10 +316,13 @@ test('drift: a follower whose film runs fast or slow is pulled back by the leade
   await closeAll(host, guest)
 })
 
-test('an episode switched by one is switched for the other, both ways', async () => {
-  const { host, guest } = await pair()
+test('an episode switched by one is switched for the other, both ways, and the room plays on when the slowest has its file', async () => {
+  // The guest's files take 3 s to come, the host's 0.3 s.
+  const { host, guest } = await pair({ guestQuery: '?fileLoad=3000' })
   await accept(guest)
   await guest.waitToast('Просмотр синхронизирован · ')
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
 
   await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
@@ -331,6 +334,16 @@ test('an episode switched by one is switched for the other, both ways', async ()
   const pressAt = await host.page.evaluate(() => window.__pressAt)
   assert.ok(picked.at - pressAt < 150, `sent ${picked.at - pressAt} ms after the press`)
   assert.deepEqual([picked.d.season, picked.d.episode], ['1', '3'])
+  // The host has the new file first, and stands at its start while the guest's comes; then both play, from
+  // the same second.
+  await sleep(1500)
+  const held = await host.time()
+  await sleep(1000)
+  assert.ok(held < 1 && (await host.time()) - held < 0.05, `the host ran on alone: ${held.toFixed(1)} → ${(await host.time()).toFixed(1)}`)
+  await host.waitFor(() => window.__fake.state.playing, null, 3000)
+  await guest.waitFor(() => window.__fake.state.playing && !window.__fake.state.loading)
+  await sleep(500)
+  assert.ok(near(await host.time(), await guest.time(), 0.5), `host ${(await host.time()).toFixed(1)}, guest ${(await guest.time()).toFixed(1)}`)
 
   await guest.page.click('.b-simple_season__item[data-tab_id="2"]')
   await guest.page.click('.b-simple_episode__item[data-season_id="2"][data-episode_id="2"]')
@@ -348,6 +361,26 @@ test('an episode switched by one is switched for the other, both ways', async ()
   assert.equal(await seeks(host), 0)
   assert.equal(await seeks(guest), 0)
   assert.equal((await guest.toasts()).some(line => line.includes('Перемотка')), false)
+  await closeAll(host, guest)
+})
+
+test('a viewer whose new file does not come lets the room play on, and is brought back in step once it comes', async () => {
+  // The guest's file of the new episode is said to have failed 1.5 s after it was put in, and comes at 5 s.
+  const { host, guest } = await pair({ guestQuery: '?fileLoad=5000&fileFail=1500' })
+  await accept(guest)
+  await guest.waitToast('Просмотр синхронизирован · ')
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
+  // Held while the guest's file comes, let go once it is said to have failed.
+  await host.waitFor(() => !window.__fake.state.playing, null, 2000)
+  await guest.waitFor(() => document.documentElement.classList.contains('cnys-switch-failed'), null, 3000)
+  await host.waitFor(() => window.__fake.state.playing, null, 1500)
+  // The file comes after all: the guest goes to where the room stands, not the room back to its start.
+  await guest.waitFor(() => !window.__fake.state.loading, null, 5000)
+  await sleep(800)
+  const [h, g] = [await host.time(), await guest.time()]
+  assert.ok(h > 2 && near(h, g, 1), `host ${h.toFixed(1)}, guest ${g.toFixed(1)}`)
   await closeAll(host, guest)
 })
 

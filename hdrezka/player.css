@@ -308,8 +308,8 @@ html.cnys body .cnys-pl.is-waiting.is-blank .cnys-pl__spin {
   transition-delay: 0s;
 }
 
-/* Switching the voice-over or the episode (title.js puts cnys-switching on the page and the coming
-   choice in --cnys-switching): the site fetches the new file for a second or more while the old frame
+/* A file on its way, a voice-over or an episode above all (player.js puts cnys-switching on the page and the
+   coming choice in --cnys-switching): the site fetches the new file for a second or more while the old frame
    stays up. The frame dims, the ring turns at once, the choice is written under it, and the middle
    button with its resume line steps aside. On the page, not the layer: the site may rebuild the frame
    with its layer while it switches. */
@@ -347,6 +347,44 @@ html.cnys.cnys-switching body #oframecdnplayer > .cnys-pl::after {
   white-space: nowrap;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
   pointer-events: none;
+}
+
+/* A file that did not come (player.js puts cnys-switch-failed on the page): the frame stays dimmed, the ring
+   gives way to what failed, and «Повторить» where the file can be asked for again. */
+html.cnys.cnys-switch-failed body #oframecdnplayer > .cnys-pl {
+  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.6);
+}
+
+html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__big,
+html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__resume,
+html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__spin,
+html.cnys.cnys-switch-failed body .cnys-pl .cnys-pl__flash {
+  visibility: hidden;
+}
+
+html.cnys body .cnys-pl__fail {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  width: min(calc(100% - 2 * var(--pad-x)), 480px);
+  translate: -50% -50%;
+  text-align: center;
+}
+
+html.cnys.cnys-switch-failed body .cnys-pl__fail {
+  display: flex;
+}
+
+html.cnys body .cnys-pl__fail-text {
+  margin: 0;
+  color: #fff;
+  font: var(--t-body);
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
 }
 
 /* Before the first play the big button holds the middle: the sign of a key stands above it. */
