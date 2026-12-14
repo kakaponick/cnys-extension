@@ -30,6 +30,7 @@
   // A line said in more than one place: one state or event, one wording.
   const RECONNECTED_NOTE = 'Подключение к комнате восстановлено' // the network back, or the page back in its room
   const ALONE_NOTE = 'В комнате только вы'
+  const WAIT_NOTE = 'Пауза до загрузки видео у участника' // another viewer's player stopped the room for its data
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
   const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
 
@@ -403,16 +404,17 @@
   }
 
   // pick: the voice-over, season and episode to tell, when they are not yet the ones on screen (a click).
-  function snapshot(action, time = playerTime(), playing = isPlaying(), pick = choice()) {
+  // wait: a pause this player makes while its data loads (a stall, a switch's file): the others say why.
+  function snapshot(action, time = playerTime(), playing = isPlaying(), pick = choice(), wait = false) {
     const link = streamLink()
-    return { time: Math.max(0, Number(time) || 0), playing, ...pick, ...(link && { link }), action }
+    return { time: Math.max(0, Number(time) || 0), playing, ...pick, ...(link && { link }), ...(wait && { wait: true }), action }
   }
   // The room's last state, told or heard, and when: what a leader whose file failed comes back to.
   let lastState = null // { time, playing, at }
   // to: the socket the state is for (the leader's sync for the one who asked); else the whole room.
-  function sendState(action, time, playing, to, pick) {
+  function sendState(action, time, playing, to, pick, wait) {
     if (!inRoom || !socket.connected) return
-    const state = snapshot(action, time, playing, pick)
+    const state = snapshot(action, time, playing, pick, wait)
     if (!to) lastState = { time: state.time, playing: state.playing, at: Date.now() }
     socket.emit('state', to ? { ...state, to } : state)
   }
@@ -453,7 +455,9 @@
     if (!inRoom || !socket.connected) return
     if (event === 'play' || event === 'pause') {
       if (isEcho(event)) return
-      // The stall's own pause or play (below) goes to the room as any; a press of the viewer's ends the stall.
+      // The stall's own pause or play (below) goes to the room as any, its pause marked as a wait for data; a
+      // press of the viewer's ends the stall.
+      const wait = event === 'pause' && stall?.own === event
       if (stall?.own === event) stall.own = ''
       else endStall()
       shouldPlay = event === 'play'
@@ -461,7 +465,7 @@
       if (afterSwitch) afterSwitch.play = shouldPlay
       if (shouldPlay) hideCard('blocked')
       graceUntil = Date.now() + ACTION_GRACE_MS
-      return sendState(event, playerTime(), event === 'play')
+      return sendState(event, playerTime(), event === 'play', undefined, undefined, wait)
     }
     if (event === 'seek') {
       // Met already at the video: sent then, or the room's own seek coming back.
@@ -689,7 +693,7 @@
     if (!state.playing || state.action === 'sync') return
     afterSwitch.held = true
     graceUntil = Date.now() + ACTION_GRACE_MS
-    sendState('pause', afterSwitch.at, false, undefined, afterSwitch.target)
+    sendState('pause', afterSwitch.at, false, undefined, afterSwitch.target, true)
   }
   setInterval(() => {
     if (rejoinAfter && (!inRoom || !sameChoice(choice(), rejoinAfter))) rejoinAfter = null
@@ -871,7 +875,7 @@
       }
       if (action === 'switch') return
       // Another episode: its time means nothing here, its play or pause does.
-      if (setPlaying(state.playing)) toast(state.playing ? 'Воспроизведение' : 'Пауза')
+      if (setPlaying(state.playing)) toast(playNote(state))
       return
     }
     if (action === 'switch' && !fresh) return
@@ -906,11 +910,14 @@
       if (tick) return
       if (isSync) return toast(`Просмотр синхронизирован · ${clock(time)}`)
       if (action === 'seek' && moved) return toast(`Перемотка на ${clock(time)}`)
-      if (played) toast(state.playing ? 'Воспроизведение' : 'Пауза')
+      if (played) toast(playNote(state))
     } finally {
       applying--
     }
   }
+
+  // A pause another viewer's player made for its data (a stall, a switch's file) says so.
+  const playNote = state => (state.playing ? 'Воспроизведение' : state.wait === true ? WAIT_NOTE : 'Пауза')
 
   function switchNote(target, mine) {
     if (target.translator !== mine.translator) {
