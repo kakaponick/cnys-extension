@@ -135,9 +135,11 @@
     0 2px 8px var(--c-logo-halo-bottom),
     0 0 16px var(--c-logo-halo-top);
   --icon-neon: drop-shadow(0 -2px 6px var(--c-logo-halo-top)) drop-shadow(0 2px 6px var(--c-logo-halo-bottom));
-  /* The big play button's triangle: a blur of 8 on a button of 93 (the owner's chosen measure, 18 on
-     a button of 200). */
-  --icon-neon-large: drop-shadow(0 -2px 8px var(--c-logo-halo-top)) drop-shadow(0 2px 8px var(--c-logo-halo-bottom));
+  /* The big play button's triangle: its halo hugs it, as the source's hugs the tube, so the light
+     keeps the triangle's outline as the logo's keeps the letter's: two tight layers (2 and 4px). */
+  --icon-neon-large:
+    drop-shadow(0 -1px 2px var(--c-logo-halo-top)) drop-shadow(0 1px 2px var(--c-logo-halo-bottom))
+    drop-shadow(0 -1px 4px var(--c-logo-halo-top)) drop-shadow(0 1px 4px var(--c-logo-halo-bottom));
   --c-accent-line: var(--c-light);
   --shadow-neon: 0 -1px 4px var(--c-logo-halo-top), 0 1px 8px var(--c-logo-halo-bottom);
   /* The accent laid thin over a dark surface: the plate under an accent icon. */
