@@ -131,13 +131,14 @@
      three layers: the ground, the glow laid on it in color-dodge, the tube laid on that in
      color-dodge, so the tube lights up as in the mark. Every rule that takes the fill takes its blend
      too (--c-accent-fill-blend). The hover lets more of the glow through. Where one colour is needed
-     (text, a light, a selection, the caret) it is the glow's pink. Dark text where a label sits on the
-     fill: 5.2 or more. */
+     (text, a light, a selection, the caret) it is the glow's pink. What sits on the fill (a label, an
+     icon, a check, a switch's knob) is white, as the tube's core: the owner's choice, though on the
+     fill's nearly white middle it reads faintly. */
   --c-accent: var(--c-logo-glow-pink);
   --c-accent-fill: var(--c-logo-tube), var(--c-logo-glow-under), var(--c-logo-ground);
   --c-accent-fill-hover: var(--c-logo-tube), var(--c-logo-glow-under-hover), var(--c-logo-ground);
   --c-accent-fill-blend: color-dodge, color-dodge, normal;
-  --c-on-accent: var(--c-logo-ground-dark);
+  --c-on-accent: var(--c-light);
   /* The accent laid thin over a dark surface: the plate under an accent icon. */
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 
