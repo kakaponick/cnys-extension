@@ -1323,16 +1323,21 @@
     leaveButton.lastElementChild.textContent = inRoom ? 'Выйти' : 'Отменить'
   }
 
-  // The others' seats, redrawn only when their number changes; a seat that comes is the one that pops in.
-  let seatsDrawn = 0
-  function renderSeats(others) {
-    if (others === seatsDrawn) return
+  // A seat for each of the others, SEATS_SHOWN at most, the rest counted on the last: on the sheet, and on
+  // the card over the picture.
+  function seatsHtml(others) {
     const extra = others > SEATS_SHOWN ? others - SEATS_SHOWN + 1 : 0
     const persons = extra ? SEATS_SHOWN - 1 : others
     let html = ''
     for (let i = 0; i < persons; i++) html += `<span class="cnys-room__seat is-other" data-hue="${i % SEAT_HUES}"><span>${ICONS.person}</span></span>`
     if (extra) html += `<span class="cnys-room__seat is-more">+${extra}</span>`
-    otherSeats.innerHTML = html
+    return html
+  }
+  // The others' seats, redrawn only when their number changes; a seat that comes is the one that pops in.
+  let seatsDrawn = 0
+  function renderSeats(others) {
+    if (others === seatsDrawn) return
+    otherSeats.innerHTML = seatsHtml(others)
     const came = others > seatsDrawn
     seatsDrawn = others
     if (came) otherSeats.lastElementChild?.classList.add('is-new')
@@ -1435,13 +1440,18 @@
       card.className = 'cnys-room-card'
       card.innerHTML = `
         <div class="cnys-room-card__sheet" role="dialog" aria-labelledby="cnys-room-card-title" aria-describedby="cnys-room-card-text">
-          ${logo('cnys-room-card__logo')}
-          <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
-          <p class="cnys-room-card__room" hidden></p>
+          <div class="cnys-room-card__head">
+            ${logo('cnys-room-card__logo')}
+            <div class="cnys-room-card__words">
+              <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
+              <p class="cnys-room-card__room" hidden></p>
+            </div>
+          </div>
           <p class="cnys-room-card__text" id="cnys-room-card-text"></p>
           <div class="cnys-room-card__actions">
-            <button class="cnys-room-card__go" type="button"></button>
+            <span class="cnys-room__stack cnys-room-card__seats" role="img" hidden></span>
             <button class="cnys-room-card__later" type="button">Не сейчас</button>
+            <button class="cnys-room-card__go" type="button"></button>
           </div>
         </div>`
       // The card is not the player's: its presses do not reach Playerjs or the bar.
@@ -1489,7 +1499,8 @@
     card.hidden = false
     renderPeek()
     replay(card, 'is-shown')
-    card.querySelector('.cnys-room-card__go').focus({ preventScroll: true })
+    // The keyboard's Enter is the button's at once; the ring waits for a key (Tab), as after a click.
+    card.querySelector('.cnys-room-card__go').focus({ preventScroll: true, focusVisible: false })
     // The sheet's line says the film waits for this press.
     renderPanel()
   }
@@ -1510,17 +1521,22 @@
     parts.push(peekFilm.playing || pauseSaid ? clock(time) : `${clock(time)}, пауза`)
     return parts
   }
-  // In the room already (the card of a refused play), the pill counts the viewers: the line is the film alone.
+  // In the room already: the card of a play the browser refused.
   const joinedCard = () => cardKind === 'blocked' && cardShown()
+  // How many watch without this viewer: the card seats them, so its line is the film alone.
+  function peekOthers() {
+    if (!PEEK_ON) return 0
+    if (joinedCard()) return Math.max(0, size - 1)
+    return invited ? Math.max(0, peekSize) : 0
+  }
   function peekLine() {
     if (!PEEK_ON) return ''
     if (joinedCard()) return peekFilm ? filmParts(true).join(' · ') : ''
     if (!invited || peekSize < 0) return ''
     if (!peekSize) return 'Комната пуста'
-    const size = `${peekSize} ${plural(peekSize, 'участник', 'участника', 'участников')}`
-    return [size, ...(peekFilm ? filmParts(false) : [])].join(' · ')
+    return peekFilm ? filmParts(false).join(' · ') : ''
   }
-  // On the card; the time runs on while the room plays.
+  // On the card: the seats of those who watch, and where their film is; the time runs on while it plays.
   function renderPeek() {
     const line = peekLine()
     const cardLine = card?.querySelector('.cnys-room-card__room')
@@ -1529,6 +1545,14 @@
       cardLine.hidden = !shown
       cardLine.toggleAttribute('data-empty', joinedCard() ? !peekFilm?.playing : !peekSize)
       if (shown && cardLine.textContent !== line) cardLine.textContent = line
+      const seats = card.querySelector('.cnys-room-card__seats')
+      const others = peekOthers()
+      if (seats.dataset.others !== String(others)) {
+        seats.dataset.others = others
+        seats.innerHTML = seatsHtml(others)
+        seats.hidden = !others
+        seats.setAttribute('aria-label', `${others} ${plural(others, 'участник', 'участника', 'участников')}`)
+      }
     }
     clearTimeout(peekClock)
     if (line && peekFilm?.playing) peekClock = setTimeout(renderPeek, PEEK_CLOCK_MS)

@@ -202,12 +202,17 @@ html.cnys .cnys-room__pill.is-joined {
    friend needs under it, where an invitation comes next. Last the rows «Повторить» and «Выйти», as the
    settings' rows. */
 
-html.cnys .cnys-room__panel {
-  --sheet-width: 340px; /* the seats and «Копировать ссылку» in one row, the friend's line in one */
+/* What the sheet and the card over the picture share: the inset of their rows, and the seats. */
+html.cnys .cnys-room__panel,
+html.cnys .cnys-room-card__sheet {
   --sheet-inset: var(--s-3); /* rows and text in from the sheet's 8 px edge, as the settings' rows */
   --seat: 36px;
   --seat-overlap: 8px; /* the seats of a stack lie over one another by this much */
   --seat-ring: 2px; /* the others' ring in the logo's colours, the stack's parting ring */
+}
+
+html.cnys .cnys-room__panel {
+  --sheet-width: 340px; /* the seats and «Копировать ссылку» in one row, the friend's line in one */
   --row-height: 44px;
   position: absolute;
   right: 0;
@@ -708,7 +713,11 @@ html.cnys body #oframecdnplayer .cnys-room__panel {
   scrollbar-color: var(--c-surface-3) transparent;
 }
 
-/* ---------- Card over the picture ---------- */
+/* ---------- Card over the picture ----------
+   Asks for the viewer's one press: an invitation to accept, or a play the browser refused. Built as the
+   room's sheet: the same surface and 8 px edge, text from the left. At the top the extension's mark, the
+   state as the title and under it the room's light with where its film is. Then one row: the seats of
+   those who watch, and beside them the press itself, the one thing in the accent. */
 
 html.cnys .cnys-room-card {
   position: absolute;
@@ -728,98 +737,98 @@ html.cnys .cnys-room-card[hidden] {
 
 html.cnys .cnys-room-card__sheet {
   box-sizing: border-box;
-  width: min(400px, 100%);
-  padding: var(--s-6) var(--s-5) var(--s-5);
+  width: min(384px, 100%); /* the invitation's line of text in one row */
+  padding: var(--s-2);
   border-radius: var(--r-l);
   background: var(--c-float);
   -webkit-backdrop-filter: var(--float-blur);
   backdrop-filter: var(--float-blur);
   box-shadow: var(--shadow-float);
-  text-align: center;
+  text-align: left;
 }
 
 html.cnys .cnys-room-card.is-shown .cnys-room-card__sheet {
   animation: cnys-room-card 280ms var(--ease);
 }
 
-/* The extension's mark over the card's title, at the size of its file (48 px), not stretched past it. */
+html.cnys .cnys-room-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--sheet-inset) 0;
+}
+
+/* The extension's mark, the size of a seat: the seats under it stand in its column. */
 html.cnys .cnys-room-card__logo {
-  display: block;
-  width: 48px;
-  height: 48px;
-  margin: 0 auto var(--s-3);
+  flex: none;
+  width: var(--seat);
+  height: var(--seat);
   -webkit-user-drag: none;
+}
+
+html.cnys .cnys-room-card__words {
+  min-width: 0;
 }
 
 html.cnys .cnys-room-card__title {
   margin: 0;
   color: var(--c-text-1);
-  font: 650 20px/26px var(--font);
+  font: 650 18px/24px var(--font);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
-/* The invitation's room before the press (room.js, PEEK_ON): how many, which episode, what second. */
+/* Where the room's film is (room.js, PEEK_ON), with the room's light: lit while it plays. */
 html.cnys .cnys-room-card__room {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-2);
-  margin: var(--s-2) 0 0;
-  color: var(--c-text-1);
+  margin: 2px 0 0;
+  color: var(--c-text-2);
   font: var(--t-ui);
   font-variant-numeric: tabular-nums;
 }
 
 html.cnys .cnys-room-card__later[hidden],
-html.cnys .cnys-room-card__room[hidden] {
+html.cnys .cnys-room-card__room[hidden],
+html.cnys .cnys-room-card__seats[hidden],
+html.cnys .cnys-room-card__text[hidden] {
   display: none;
 }
 
 html.cnys .cnys-room-card__room::before {
   content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s-2) 1px 0;
   border-radius: var(--r-full);
   background: var(--c-accent);
-  box-shadow: 0 0 8px var(--c-accent);
+  vertical-align: middle;
 }
 
 html.cnys .cnys-room-card__room[data-empty]::before {
   background: var(--c-text-3);
-  box-shadow: none;
 }
 
 html.cnys .cnys-room-card__text {
-  margin: var(--s-2) 0 var(--s-5);
+  margin: var(--s-3) 0 0;
+  padding: 0 var(--sheet-inset);
   color: var(--c-text-2);
   font: var(--t-meta);
   text-wrap: pretty;
 }
 
-/* A card without the text (a viewer already in the room): the gap the text held stays above the button. */
-html.cnys .cnys-room-card__text[hidden] + .cnys-room-card__actions {
-  margin-top: var(--s-5);
-}
-
+/* The seats to the left, the press to the right; in a narrow player the buttons go under the seats. */
 html.cnys .cnys-room-card__actions {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-1);
+  justify-content: flex-end;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  padding: 0 var(--s-1) var(--s-1) var(--sheet-inset);
 }
 
-html.cnys .cnys-room-card__go {
-  height: 48px;
-  padding: 0 24px 0 20px;
-  border-radius: var(--r-full);
-  font-size: 15px;
-}
-
-html.cnys .cnys-room-card__later {
-  margin: 0;
-  color: var(--c-text-3);
+html.cnys .cnys-room-card__seats {
+  margin-right: auto;
 }
 
 /* ---------- The line at the top of the picture ---------- */

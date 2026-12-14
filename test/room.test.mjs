@@ -124,7 +124,9 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   assert.equal(await guest.card(), 'invite')
   // Before the press the card says who is in the room and where its film is: the host's seek and play,
   // heard while only peeking, move the line along.
-  await guest.waitFor(() => /^1 участник · 1 сезон, 1 серия · 12:[34]\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
+  await guest.waitFor(() => /^1 сезон, 1 серия · 12:[34]\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
+  // Who watches is seated on the card, not counted in its line.
+  assert.equal(await guest.page.locator('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').count(), 1)
   // Not in the room before the press: the host is still alone.
   await sleep(500)
   assert.equal(await host.state(), 'waiting')
@@ -553,6 +555,8 @@ test('a play the browser refuses: the card asks for a press, and the press start
   assert.equal(await guest.page.textContent('.cnys-room__text'), await guest.page.textContent('.cnys-room-card__title'))
   // Under the title, where the room's film is, running on.
   await guest.waitFor(() => /^1 сезон, 1 серия · \d+:\d\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
+  // The one who watches already has a seat beside the button.
+  assert.equal(await guest.page.locator('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').count(), 1)
   await guest.page.click('.cnys-room-card__go')
   await guest.waitFor(() => window.__fake.state.playing)
   await sleep(1500)
@@ -664,11 +668,12 @@ test('declining an invitation keeps the page as it was, with no connection open,
 
 test('an invitation whose sender left: the card says the room is empty before the press, and the room says so after it', async () => {
   const { host, guest } = await pair()
-  await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent.startsWith('1 участник'))
+  await guest.waitFor(() => document.querySelectorAll('.cnys-room-card__seats:not([hidden]) .cnys-room__seat').length === 1)
   await openSheet(host)
   await host.page.click('.cnys-room__leave')
   await host.waitState('off')
   await guest.waitFor(() => document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent === 'Комната пуста')
+  assert.equal(await guest.page.isVisible('.cnys-room-card__seats'), false)
   await guest.page.click('.cnys-room-card__go')
   await guest.waitState('waiting')
   await guest.waitToast('В комнате только вы')
