@@ -611,7 +611,7 @@ test('the connection lost between «join» and the server\'s answer: the room is
   await closeAll(host, guest)
 })
 
-test('leaving and opening the room again at once does not hang in «Подключаемся»', async () => {
+test('leaving and opening the room again at once does not hang in «Подключение»', async () => {
   const v = await b.viewer(freshPath())
   await v.pill().click()
   await v.waitState('waiting')
