@@ -69,11 +69,23 @@
   const seekStep = () => pref(SEEK_KEY, SEEK_STEPS, SEEK_DEFAULT)
   const hideDelay = () => pref(HIDE_KEY, HIDE_DELAYS, HIDE_DEFAULT)
 
-  // The stream's link: a row of the settings asks the site for the playlist (.m3u8) of what plays now (the
-  // voice-over, season, episode and quality chosen) and puts it on the clipboard, for another player. The
-  // CDN signs the link for about a day and serves it to any page. STREAM_COPY_ON = false drops the row.
-  const STREAM_COPY_ON = true
+  // The stream's link, a page of the settings («Ссылка на поток»).
+  // Copy: the site's playlists (.m3u8) of what is chosen now (voice-over, season, episode), one row a
+  // quality, for another player; the CDN signs a link for about a day and serves it to any page.
+  // Paste: a link put into the page's field, or pasted onto the player (Ctrl+V), plays in this player in
+  // place of the episode, apart from it: the site's saves, the extension's history and the room do not hear
+  // it, and «Вернуться к серии» brings the episode back where it stood. A switch of episode or voice-over
+  // ends it too. STREAM_ON = false leaves the player without the page, the paste and the gate.
+  const STREAM_ON = true
   const STREAM_ENDPOINT = '/ajax/get_cdn_series/'
+  const STREAM_CACHE_TTL = 10 * 60 * 1000 // ms a fetched list of links serves the same choice
+  const STREAM_LINK = /^https?:\/\/\S+\.m3u8(\?\S*)?$/i
+  const COPIED_SHOWN = 1600 // ms a copied row says so
+  const BACK_SEEK_WAIT = 8000 // ms to wait for the episode's length before putting it back where it stood
+  const FOREIGN = 'cnys-foreign' // on <html> while a pasted link plays
+  const FOREIGN_HEARD = new Set(['fullscreen', 'exitfullscreen']) // player events the page still hears then
+  const ROOM_BUSY = new Set(['connecting', 'waiting', 'live', 'lost']) // room states a paste waits out
+  const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
   // What the site's own switches send. The title's numbers stand in its inline call: initCDNSeriesEvents(id,
   // voice, season, episode…) or initCDNMoviesEvents(id, voice, camrip, ads, director…); the voice-over and the
   // episode chosen since are the active items.
@@ -97,28 +109,35 @@
     }
     return body
   }
-  // The answer's url lists the mirrors of each quality: "[360p]https://a/….m3u8 or https://b/….m3u8,[480p]…".
+  const isSeries = () => streamRequest()?.get('action') === 'get_stream'
+  // The site's answer for the choice, kept a while: the copy page opens again without a wait.
+  let streamCache = null
+  const streamAnswer = async () => {
+    const body = streamRequest()
+    if (!body) throw new Error('no title')
+    const key = body.toString()
+    if (streamCache?.key === key && Date.now() - streamCache.at < STREAM_CACHE_TTL) return streamCache.answer
+    const response = await fetch(`${STREAM_ENDPOINT}?t=${Date.now()}`, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    const answer = await response.json()
+    if (!answer?.success || !answer.url) throw new Error(answer?.message || 'no stream')
+    streamCache = { key, at: Date.now(), answer }
+    return answer
+  }
+  // The answer's url lists the mirrors of each quality, worst first: "[360p]https://a/….m3u8 or
+  // https://b/….m3u8,[480p]…". A label may carry the site's markup (a Premium mark): only its words stay.
   const streamLinks = text => {
-    const out = {}
-    for (const [, quality, mirrors] of String(text || '').matchAll(/\[([^\]]+)\]([^,[]+)/g)) {
+    const out = []
+    for (const [, label, mirrors] of String(text || '').matchAll(/\[([^\]]+)\]([^,[]+)/g)) {
       const link = mirrors
         .split(' or ')
         .map(s => s.trim())
-        .find(s => /^https:\/\/\S+\.m3u8$/.test(s))
-      if (link) out[quality] = link
+        .find(s => STREAM_LINK.test(s))
+      const quality = label.replace(/<[^>]*>/g, '').trim()
+      if (link && quality) out.push({ quality, link })
     }
     return out
   }
-  // The quality the player plays, else the best one the site gave.
-  const streamLink = async () => {
-    const body = streamRequest()
-    if (!body) throw new Error('no title')
-    const response = await fetch(`${STREAM_ENDPOINT}?t=${Date.now()}`, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-    const links = streamLinks((await response.json())?.url)
-    const qualities = Object.keys(links)
-    if (!qualities.length) throw new Error('no link')
-    return links[api('quality')] || links[qualities[qualities.length - 1]]
-  }
+  const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const copyText = async text => {
     try {
       await navigator.clipboard.writeText(text)
@@ -132,6 +151,80 @@
     const done = document.execCommand('copy')
     field.remove()
     if (!done) throw new Error('clipboard')
+  }
+
+  // A pasted link playing: where the episode stood and Playerjs's saved places as they were, to put back.
+  let foreign = null
+  let foreignChanged = () => {} // the bar of the moment redraws its sign (build sets it)
+  let ownFile = false // our own api('file'), told apart from the site's switch
+  const setFile = (...args) => {
+    ownFile = true
+    try {
+      return api(...args)
+    } finally {
+      ownFile = false
+    }
+  }
+  const roomBusy = () => ROOM_BUSY.has(document.querySelector('.cnys-room')?.dataset.state)
+  const savedPlaces = () => {
+    const out = {}
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (key?.startsWith(PLAYFROM)) out[key] = localStorage.getItem(key)
+      }
+    } catch {}
+    return out
+  }
+  const putPlacesBack = saved => {
+    try {
+      for (const key of Object.keys(savedPlaces())) if (!(key in saved)) localStorage.removeItem(key)
+      for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value)
+    } catch {}
+  }
+  const startForeign = link => {
+    foreign ||= { time: Number(api('time')) || 0, places: savedPlaces() }
+    foreign.link = link
+    root.classList.add(FOREIGN)
+    setFile('subtitle', '')
+    setFile('file', link)
+    api('play')
+    foreignChanged()
+  }
+  // The state alone: the site has already put a file of its own in (a switch), or the episode comes back.
+  const endForeign = () => {
+    if (!foreign) return
+    putPlacesBack(foreign.places)
+    foreign = null
+    root.classList.remove(FOREIGN)
+    foreignChanged()
+  }
+  // The episode back, as the site's own switch hands it over (file, subtitles, frames), where it stood.
+  const backToEpisode = async () => {
+    if (!foreign) return
+    const { time } = foreign
+    const answer = await streamAnswer()
+    endForeign()
+    setFile('file', answer.url)
+    if (answer.subtitle) setFile('subtitle', answer.subtitle)
+    if (answer.thumbnails) setFile('thumbnails', answer.thumbnails)
+    const until = Date.now() + BACK_SEEK_WAIT
+    const seek = () => {
+      if (foreign) return
+      if (Number(api('duration')) > 0) api('seek', time)
+      else if (Date.now() < until) setTimeout(seek, 200)
+    }
+    seek()
+  }
+  // While a pasted link plays, the page does not hear the player: the site would save its time as the
+  // episode's and start the next episode at its end, the room would send it. player.js comes last of the
+  // three page scripts (content.js), so this gate stands before cnys.js and room.js.
+  if (STREAM_ON) {
+    const heard = window.PlayerjsEvents
+    window.PlayerjsEvents = (event, id, data) => {
+      if (foreign && !FOREIGN_HEARD.has(event)) return
+      if (typeof heard === 'function') heard(event, id, data)
+    }
   }
 
   const svg = (body, size = 24) =>
@@ -150,6 +243,7 @@
     back: svg('<path d="M15 5.5 8.5 12l6.5 6.5"/>', 20),
     more: svg('<path d="M9.5 5.5 16 12l-6.5 6.5"/>', 18),
     check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18),
+    undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 18),
     link: svg('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>', 18),
     rewind: svg('<path d="M11 6.5 4.5 12l6.5 5.5v-11ZM20 6.5 13.5 12l6.5 5.5v-11Z" fill="currentColor" stroke="none"/>'),
     forward: svg('<path d="M13 6.5 19.5 12 13 17.5v-11ZM4 6.5 10.5 12 4 17.5v-11Z" fill="currentColor" stroke="none"/>'),
@@ -210,6 +304,7 @@
     el.innerHTML = `
       <div class="cnys-pl__scrim" aria-hidden="true"></div>
       <div class="cnys-pl__top"><b class="cnys-pl__title"></b><span class="cnys-pl__episode"></span></div>
+      ${STREAM_ON ? `<div class="cnys-pl__away" hidden>${ICONS.link}<span>Вставленная ссылка</span><button class="cnys-pl__away-back" type="button"></button></div>` : ''}
       <button class="cnys-pl__big" type="button" aria-label="Смотреть">${ICONS.play}</button>
       <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
       <div class="cnys-pl__spin" aria-hidden="true"></div>
@@ -274,6 +369,8 @@
       menu: $('.cnys-pl__menu'),
       title: $('.cnys-pl__title'),
       episode: $('.cnys-pl__episode'),
+      away: $('.cnys-pl__away'),
+      awayBack: $('.cnys-pl__away-back'),
     }
 
     // ---------- State ----------
@@ -496,19 +593,9 @@
       // As long as its animation (player.css): a calm fade is longer.
       flashTimer = setTimeout(() => ui.flash.classList.remove('is-shown'), calm.matches ? 900 : 700)
     }
-    // The settings' «Копировать ссылку на поток»: one request at a time, a sign for the outcome.
-    let copying = false
-    const copyStream = async () => {
-      if (copying) return
-      copying = true
-      try {
-        await copyText(await streamLink())
-        flash(ICONS.link, 'Скопировано', 'Ссылка на поток скопирована')
-      } catch {
-        flash(ICONS.link, 'Ошибка', 'Не удалось скопировать ссылку на поток')
-      } finally {
-        copying = false
-      }
+    const say = words => {
+      ui.live.textContent = ''
+      requestAnimationFrame(() => (ui.live.textContent = words))
     }
 
     // ---------- Actions ----------
@@ -613,7 +700,7 @@
     // a second one, so a double click sends the room neither a play nor a pause.
     let clickTimer = 0
     el.addEventListener('click', event => {
-      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
+      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
       if (dismiss || menuOpen) {
         if (menuOpen) closeMenu()
         return
@@ -626,7 +713,7 @@
       clickTimer = setTimeout(toggleShown, 220)
     })
     el.addEventListener('dblclick', event => {
-      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, button')) return
+      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
       clearTimeout(clickTimer)
       toggleFull()
     })
@@ -672,13 +759,16 @@
       const original = player.api
       const wrapped = function (name, value, ...rest) {
         if (name === 'thumbnails' && typeof value === 'string') loadPreviews(value)
+        // The site's own switch of episode or voice-over puts its file in over a pasted link.
+        if (name === 'file' && value !== undefined && !ownFile) endForeign()
         return original.call(this, name, value, ...rest)
       }
       wrapped.cnysWrapped = true
       player.api = wrapped
     }
     const paintFrame = time => {
-      const cues = previews.cues
+      // A pasted link has no frames of its own; the episode's are not its.
+      const cues = root.classList.contains(FOREIGN) ? [] : previews.cues
       const cue = cues.find(each => time >= each.start && time < each.end) || (cues.length && time >= cues[cues.length - 1].start ? cues[cues.length - 1] : null)
       set('has-still', !!cue)
       ui.still.hidden = !cue
@@ -786,6 +876,8 @@
     }
     let menuPage = ''
     const renderMenu = () => {
+      // The stream's page holds a field: a redraw would take the text being typed. Its rows redraw alone.
+      if (menuPage === 'stream') return
       // A redraw (the player answering a choice a moment later) keeps the focus on the same row: lost to
       // the page, it would let ↓ turn the volume down with the menu still open.
       const held = ui.menu.contains(document.activeElement) ? document.activeElement.dataset : null
@@ -795,15 +887,136 @@
           ? `[data-open="${held.open}"]`
           : held.toggle
             ? `[data-toggle="${held.toggle}"]`
-            : held.act
-              ? `[data-act="${held.act}"]`
-              : held.key
-                ? `[data-key="${held.key}"][data-value="${held.value}"]`
-                : '[data-back]')
+            : held.key
+              ? `[data-key="${held.key}"][data-value="${held.value}"]`
+              : '[data-back]')
       paintMenu()
       if (again) (ui.menu.querySelector(again) || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     }
+
+    // ---------- The stream's link ----------
+    // A page of the settings: the episode's links to copy, one row a quality; a field to paste a link into
+    // and watch it; while a pasted link plays, the way back. The rows of links redraw alone (the field keeps
+    // its text), from the site's answer kept for STREAM_CACHE_TTL.
+    let links = { state: 'idle', list: [], key: '' }
+    const backWords = () => (isSeries() ? 'Вернуться к серии' : 'Вернуться к фильму')
+    const PASTE_HINT = 'Или нажмите Ctrl+V прямо на плеере'
+    const paintStream = () => {
+      ui.menu.innerHTML = `
+        <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Ссылка на поток</span></button>
+        ${foreign ? `<button class="cnys-pl__item cnys-pl__return" type="button" data-act="return">${ICONS.undo}<span>${backWords()}</span></button>` : ''}
+        <p class="cnys-pl__caption" id="cnys-pl-copy">Копировать ссылку ${isSeries() ? 'на серию' : 'на фильм'}</p>
+        <div class="cnys-pl__links" role="group" aria-labelledby="cnys-pl-copy"></div>
+        <label class="cnys-pl__caption" for="cnys-pl-paste">Смотреть свою ссылку</label>
+        <form class="cnys-pl__paste" novalidate>
+          <input class="cnys-pl__field" id="cnys-pl-paste" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="cnys-pl-paste-note">
+          <button class="cnys-pl__go" type="submit">Смотреть</button>
+        </form>
+        <p class="cnys-pl__note" id="cnys-pl-paste-note">${PASTE_HINT}</p>`
+      const key = streamRequest()?.toString() || ''
+      if (links.state === 'ready' && links.key === key) paintLinks()
+      else loadLinks()
+    }
+    const paintLinks = () => {
+      const box = ui.menu.querySelector('.cnys-pl__links')
+      if (!box) return
+      const held = box.contains(document.activeElement)
+      if (links.state === 'loading') box.innerHTML = '<p class="cnys-pl__note">Получаю ссылки…</p>'
+      else if (links.state === 'error')
+        box.innerHTML = `<p class="cnys-pl__note is-error">Сайт не отдал ссылки</p><button class="cnys-pl__item" type="button" data-act="retry"><span>Попробовать ещё раз</span></button>`
+      else
+        box.innerHTML = links.list
+          .map(
+            (entry, i) =>
+              `<button class="cnys-pl__item cnys-pl__copy" type="button" data-copy="${i}"><span>${escape(entry.quality)}</span><span class="cnys-pl__value">${!foreign && entry.quality === api('quality') ? 'сейчас' : ''}</span>${ICONS.link}</button>`,
+          )
+          .join('')
+      if (held) (box.querySelector('button') || ui.menu.querySelector('[data-back]'))?.focus({ preventScroll: true })
+    }
+    const loadLinks = async () => {
+      const key = streamRequest()?.toString() || ''
+      links = { state: 'loading', list: [], key }
+      paintLinks()
+      try {
+        const list = streamLinks((await streamAnswer()).url).reverse()
+        if (!list.length) throw new Error('no link')
+        links = { state: 'ready', list, key }
+      } catch {
+        links = { state: 'error', list: [], key }
+      }
+      if (menuOpen && menuPage === 'stream') paintLinks()
+    }
+    // A copied row says so in place for a moment; the menu stays, so another quality is one press away.
+    const copyRow = async row => {
+      const entry = links.list[Number(row.dataset.copy)]
+      if (!entry) return
+      const value = row.querySelector('.cnys-pl__value')
+      const was = value.textContent
+      let done = true
+      try {
+        await copyText(entry.link)
+      } catch {
+        done = false
+      }
+      row.classList.toggle('is-done', done)
+      row.classList.toggle('is-failed', !done)
+      value.textContent = done ? 'Скопировано' : 'Не скопировалось'
+      say(done ? `Ссылка ${entry.quality} скопирована` : 'Ссылку не удалось скопировать')
+      clearTimeout(row.cnysTimer)
+      row.cnysTimer = setTimeout(() => {
+        row.classList.remove('is-done', 'is-failed')
+        value.textContent = was
+      }, COPIED_SHOWN)
+    }
+    // A link to watch, from the field or pasted onto the player. Wrong words or a room under way say why
+    // where the link came from: under the field, or in the middle of the player.
+    const watchLink = (text, field) => {
+      const wrong = !text
+        ? 'Вставьте ссылку на поток'
+        : !STREAM_LINK.test(text)
+          ? 'Нужна ссылка вида https://….m3u8'
+          : roomBusy()
+            ? 'Пока идёт совместный просмотр, своя ссылка не откроется'
+            : ''
+      if (wrong) {
+        if (field) {
+          const note = ui.menu.querySelector('#cnys-pl-paste-note')
+          field.setAttribute('aria-invalid', 'true')
+          note.textContent = wrong
+          note.classList.add('is-error')
+          field.focus({ preventScroll: true })
+        } else flash(ICONS.link, 'Не открыть', wrong)
+        return
+      }
+      if (menuOpen) closeMenu()
+      // The focus left in a closed menu goes; given to a button of the bar, it would hold the bar up.
+      if (el.contains(document.activeElement)) document.activeElement.blur()
+      startForeign(text)
+      flash(ICONS.link, 'Своя ссылка', 'Играет вставленная ссылка')
+    }
+    const goBack = () => {
+      if (menuOpen) closeMenu()
+      backToEpisode().catch(() => flash(ICONS.link, 'Ошибка', 'Сайт не отдал серию, попробуйте ещё раз'))
+    }
+    const paintAway = () => {
+      if (!ui.away) return
+      ui.away.hidden = !foreign
+      ui.awayBack.textContent = backWords()
+    }
+    foreignChanged = () => {
+      paintAway()
+      if (menuOpen && menuPage === 'stream') paintStream()
+    }
+    paintAway()
+    ui.awayBack?.addEventListener('click', event => {
+      if (event.detail > 0) ui.awayBack.blur()
+      goBack()
+    })
+
     const paintMenu = () => {
+      // The stream's page is a small form, not a menu of choices.
+      ui.menu.setAttribute('role', menuPage === 'stream' ? 'dialog' : 'menu')
+      if (menuPage === 'stream') return paintStream()
       const list = sections()
       const page = list.find(section => section.key === menuPage)
       if (!page) {
@@ -811,8 +1024,8 @@
         const light = AMBIENT_ON
           ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Режим подсветки</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
           : ''
-        const link = STREAM_COPY_ON
-          ? `<button class="cnys-pl__item" type="button" role="menuitem" data-act="stream"><span>Копировать ссылку на поток</span>${ICONS.link}</button>`
+        const link = STREAM_ON
+          ? `<button class="cnys-pl__item" type="button" role="menuitem" data-open="stream"><span>Ссылка на поток</span><span class="cnys-pl__value">${foreign ? 'своя' : ''}</span>${ICONS.more}</button>`
           : ''
         ui.menu.innerHTML =
           light +
@@ -862,13 +1075,11 @@
         item.setAttribute('aria-checked', String(ambientLit()))
         return
       }
-      // The menu closes at once; the sign in the middle tells how the copy went a moment later.
-      if (item.dataset.act === 'stream') {
-        closeMenu()
-        if (event.detail === 0) ui.gear.focus({ preventScroll: true })
-        copyStream()
-        return
-      }
+      // The stream's page: its rows act and stay; the field's button is the form's to submit.
+      if (item.dataset.copy !== undefined) return copyRow(item)
+      if (item.dataset.act === 'retry') return loadLinks()
+      if (item.dataset.act === 'return') return goBack()
+      if (item.type === 'submit') return
       if (item.dataset.open) menuPage = item.dataset.open
       else if (item.dataset.back !== undefined) menuPage = ''
       else if (item.dataset.key) {
@@ -883,6 +1094,29 @@
         : ui.menu.querySelector(`[data-open="${from}"]`)
       ;(target || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     })
+    // The field: Enter or «Смотреть» opens the link; a link pasted into it opens at once; typing clears the
+    // complaint under it.
+    ui.menu.addEventListener('submit', event => {
+      event.preventDefault()
+      const field = ui.menu.querySelector('.cnys-pl__field')
+      if (field) watchLink(field.value.trim(), field)
+    })
+    ui.menu.addEventListener('paste', event => {
+      const field = event.target.closest?.('.cnys-pl__field')
+      const text = event.clipboardData?.getData('text')?.trim()
+      if (!field || !text || !STREAM_LINK.test(text)) return
+      event.preventDefault()
+      field.value = text
+      watchLink(text, field)
+    })
+    ui.menu.addEventListener('input', event => {
+      const field = event.target.closest?.('.cnys-pl__field')
+      const note = ui.menu.querySelector('#cnys-pl-paste-note')
+      if (!field || !note?.classList.contains('is-error')) return
+      field.removeAttribute('aria-invalid')
+      note.classList.remove('is-error')
+      note.textContent = PASTE_HINT
+    })
     // Out of a list of values, one step back to the settings; out of the settings, the menu closes.
     const menuBack = () => {
       if (!menuPage) return false
@@ -896,15 +1130,23 @@
     // ← and Backspace go back from one.
     ui.menu.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      // The field keeps the keys of its text; ↑ ↓ leave it, Escape steps back out of the page.
+      if (event.target.closest('.cnys-pl__field')) {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          return menuBack()
+        }
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      }
       const row = event.target.closest('button')
       if (event.key === 'ArrowRight' && row?.dataset.open) {
         event.preventDefault()
         return row.click()
       }
       if ((event.key === 'ArrowLeft' || event.key === 'Backspace') && menuBack()) return event.preventDefault()
-      const items = [...ui.menu.querySelectorAll('button')]
+      const items = [...ui.menu.querySelectorAll('button, .cnys-pl__field')]
       if (!items.length) return
-      const at = items.indexOf(event.target.closest('button'))
+      const at = items.indexOf(event.target.closest('button, .cnys-pl__field'))
       const last = items.length - 1
       const to = {
         ArrowDown: at < 0 || at === last ? 0 : at + 1,
@@ -928,6 +1170,17 @@
     // Alt + Enter (full screen) stay with cnys.js. Fields, the deck and the room keep their own keys.
     const engaged = () =>
       fullscreen() || root.classList.contains('cnys-stage-on') || el.matches(':hover') || el.contains(document.activeElement)
+    // Ctrl+V on the player: a stream's link plays at once. The paste event hands the text over without the
+    // clipboard's permission; anything else pasted is not ours, and fields keep their own pastes.
+    if (STREAM_ON)
+      document.addEventListener('paste', event => {
+        // The pointer over the picture hovers the frame (the layer lets the video have it), so the frame is asked.
+        if (!(engaged() || frame.matches(':hover')) || event.target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return
+        const text = event.clipboardData?.getData('text')?.trim()
+        if (!text || !STREAM_LINK.test(text)) return
+        event.preventDefault()
+        watchLink(text)
+      })
     // Playerjs acts on some keys as they come up (F leaves full screen a second time and throws), so a key
     // taken on the way down is taken on the way up too.
     const taken = new Set()

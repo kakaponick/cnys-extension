@@ -107,7 +107,8 @@ html.cnys body .cnys-pl.is-idle {
 
 html.cnys body .cnys-pl.is-idle .cnys-pl__scrim,
 html.cnys body .cnys-pl.is-idle .cnys-pl__bar,
-html.cnys body .cnys-pl.is-idle .cnys-pl__top {
+html.cnys body .cnys-pl.is-idle .cnys-pl__top,
+html.cnys body .cnys-pl.is-idle .cnys-pl__away {
   opacity: 0;
   pointer-events: none;
 }
@@ -142,6 +143,60 @@ html.cnys body .cnys-pl__episode {
 
 html.cnys body .cnys-pl__episode:empty {
   display: none;
+}
+
+/* ---------- A pasted link playing ----------
+   A sign in the upper right corner (the title holds the left one in full screen): what plays is not the
+   episode, and the way back to it. It comes and goes with the bar. */
+
+html.cnys body .cnys-pl__away {
+  position: absolute;
+  top: var(--pad-x);
+  right: var(--pad-x);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: calc(100% - 2 * var(--pad-x));
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-radius: var(--r-full);
+  background: var(--c-float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  box-shadow: var(--shadow-float);
+  color: rgb(255 255 255 / 0.72);
+  font: var(--row-font);
+  white-space: nowrap;
+  transition: opacity 320ms var(--ease);
+}
+
+html.cnys body .cnys-pl__away[hidden] {
+  display: none;
+}
+
+html.cnys body .cnys-pl__away > svg {
+  flex: none;
+  color: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__away-back {
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-full);
+  background: var(--c-tint-3);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__away-back:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+html.cnys body .cnys-pl__away-back:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* ---------- Middle: the first play, the loading ring, the sign of the last action ---------- */
@@ -731,6 +786,108 @@ html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
   translate: 16px 0;
   background: var(--c-on-accent);
+}
+
+/* ---------- The stream's link: a page of the settings ----------
+   Captions over two groups: the episode's links, one row a quality (a press copies, the row says so), and a
+   field with its button to watch a link of one's own. Under the field a hint, or what is wrong. */
+
+html.cnys body .cnys-pl__caption {
+  display: block;
+  margin: var(--s-3) 0 var(--s-1);
+  padding: 0 var(--s-3);
+  color: rgb(255 255 255 / 0.64);
+  font: var(--t-micro);
+}
+
+html.cnys body .cnys-pl__return {
+  margin-bottom: var(--s-1);
+  color: #fff;
+}
+
+html.cnys body .cnys-pl__return svg {
+  color: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__copy.is-done .cnys-pl__value,
+html.cnys body .cnys-pl__copy.is-done svg {
+  color: var(--c-accent);
+}
+
+html.cnys body .cnys-pl__copy.is-failed .cnys-pl__value {
+  color: var(--c-rate-low);
+}
+
+html.cnys body .cnys-pl__paste {
+  display: flex;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0 var(--s-1);
+}
+
+html.cnys body .cnys-pl__field {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-m);
+  background: var(--c-tint-1);
+  box-shadow: none;
+  color: var(--c-text-1);
+  font: var(--t-ui);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__field::placeholder {
+  color: rgb(255 255 255 / 0.4);
+}
+
+html.cnys body .cnys-pl__field:hover {
+  background: var(--c-tint-2);
+}
+
+html.cnys body .cnys-pl__field:focus {
+  border-color: rgb(255 255 255 / 0.4);
+  background: var(--c-tint-2);
+  outline: none;
+}
+
+html.cnys body .cnys-pl__field[aria-invalid="true"] {
+  border-color: var(--c-rate-low);
+}
+
+html.cnys body .cnys-pl__go {
+  flex: none;
+  height: 40px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-m);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  font: var(--t-ui);
+  font-weight: 600;
+  transition: background-color var(--fast) var(--ease);
+}
+
+html.cnys body .cnys-pl__go:hover {
+  background: var(--c-accent-hover);
+}
+
+html.cnys body .cnys-pl__go:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+html.cnys body .cnys-pl__note {
+  margin: var(--s-2) 0 var(--s-1);
+  padding: 0 var(--s-3);
+  color: rgb(255 255 255 / 0.56);
+  font: var(--t-micro);
+}
+
+html.cnys body .cnys-pl__note.is-error {
+  color: var(--c-rate-low);
 }
 
 /* ---------- Subtitles ----------
