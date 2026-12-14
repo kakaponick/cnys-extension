@@ -278,7 +278,7 @@ test('a stall of anyone\'s film, a newcomer\'s too, pauses the room until its da
   await guest.page.evaluate(() => window.__fake.stall(3000))
   await host.waitFor(() => !window.__fake.state.playing, null, 2500)
   // The pause says why: the creator did not press it.
-  await host.waitToast('Пауза до загрузки видео у участника')
+  await host.waitToast('Участник загружает видео')
   const held = await host.time()
   await sleep(500)
   assert.ok(Math.abs((await host.time()) - held) < 0.05, 'the paused film moved')
@@ -341,7 +341,7 @@ test('an episode switched by one is switched for the other, both ways, and the r
   await sleep(1500)
   const held = await host.time()
   await sleep(1000)
-  await host.waitToast('Пауза до загрузки видео у участника')
+  await host.waitToast('Участник загружает видео')
   assert.ok(held < 1 && (await host.time()) - held < 0.05, `the host ran on alone: ${held.toFixed(1)} → ${(await host.time()).toFixed(1)}`)
   await host.waitFor(() => window.__fake.state.playing, null, 3000)
   await guest.waitFor(() => window.__fake.state.playing && !window.__fake.state.loading)

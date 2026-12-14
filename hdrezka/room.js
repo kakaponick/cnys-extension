@@ -30,7 +30,7 @@
   // A line said in more than one place: one state or event, one wording.
   const RECONNECTED_NOTE = 'Подключение к комнате восстановлено' // the network back, or the page back in its room
   const ALONE_NOTE = 'В комнате только вы'
-  const WAIT_NOTE = 'Пауза до загрузки видео у участника' // another viewer's player stopped the room for its data
+  const WAIT_NOTE = 'Участник загружает видео' // another viewer's player stopped the room for its data
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
   const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
 
