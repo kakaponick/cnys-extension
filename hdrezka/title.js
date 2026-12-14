@@ -9,17 +9,10 @@ const TITLE = {
 // is built, so the resume label stands in the first frame and the buttons after it do not move.
 const TITLE_RECORD = TITLE_URL.test(location.pathname) ? History.get(pagePath()) : null
 
-// An invitation to watch together (room.js), offered on the first screen too: the card on the player is
-// a screen below where the viewer lands. false leaves the invitation to the player's card and pill.
-const INVITE_HERO_ON = true
-// The link's form: #cnys=<code> (room.js's ROOM_HASH); #cnys= with anything else is a link cut short.
-const INVITE_LINK = /^#cnys=[\w-]{16,64}$/
-const CUT_INVITE_LINK = /^#cnys=/
-// The room's state as room.js keeps it on <html> (its STATE_MARK): 'invite' while the invitation waits.
-const ROOM_STATE_ATTR = 'data-cnys-room'
-// The invitation's room in one line, as room.js heard it before the press (its PEEK_MARK).
-const ROOM_PEEK_ATTR = 'data-cnys-room-peek'
-const INVITE_WORDS = 'Приглашение в комнату'
+// A page opened by a link to watch together (an invitation, #cnys=<code>, or the home page's bare #cnys)
+// opens at the player, where the room's card and pill are. false leaves it at the top.
+const INVITE_OPENS_PLAYER_ON = true
+const ROOM_LINK_HASH = /^#cnys(=|$)/
 
 // The watch stage: #player, one window tall, with the choice rows and the video (title.css).
 const stageNode = () => $('#player.b-player')
@@ -35,6 +28,25 @@ function scrollToPlayer() {
   if (top == null) return
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
+}
+
+// At once, without a glide: the viewer came to watch together, not to read the page. The page is aligned
+// again once its images are in and once the player is built (the content above moves the stage), unless
+// the viewer has scrolled or pressed something meanwhile.
+function openPlayerForRoomLink() {
+  if (!INVITE_OPENS_PLAYER_ON || !ROOM_LINK_HASH.test(location.hash)) return
+  const align = () => {
+    const top = watchScrollTop()
+    if (top != null && top !== window.scrollY) window.scrollTo({ top, behavior: 'instant' })
+  }
+  align()
+  let touched = false
+  const touch = event => event.isTrusted && (touched = true)
+  for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(type, touch, { capture: true, once: true, passive: true })
+  const realign = () => touched || align()
+  if (document.readyState === 'complete') realign()
+  else window.addEventListener('load', realign, { once: true })
+  document.addEventListener('cnys-player-ready', realign, { once: true })
 }
 
 function infoRows() {
@@ -150,7 +162,6 @@ function buildFirstScreen() {
   })
 
   const actions = h('div', { class: 'cnys-title__actions' }, [watch, together])
-  const invite = INVITE_HERO_ON ? inviteOnFirstScreen(watch, together) : null
 
   const trailer = $('.b-sidelinks__link.show-trailer')
   if (trailer) {
@@ -178,7 +189,6 @@ function buildFirstScreen() {
     $('.b-post__origtitle'),
     facts.childNodes.length ? facts : null,
     rates.childNodes.length ? rates : null,
-    invite,
     actions,
     description,
   ])
@@ -221,42 +231,6 @@ function buildFirstScreen() {
         : ''
     if (label) $('span', watch).textContent = label
   })
-}
-
-// The line above the actions for a page opened by an invitation. While it waits, «Присоединиться» takes
-// the place and the fill of «Смотреть»; once the viewer joins or declines (room.js's state), the actions
-// are as on any page. The line names the room as room.js heard it («Приглашение в комнату · 2 участника ·
-// 12:30»; its time runs, so the line is no live region). A link cut short says so: it opens no room.
-// Returns the line, or null when the address carries no invitation.
-function inviteOnFirstScreen(watch, together) {
-  const hash = location.hash
-  if (!CUT_INVITE_LINK.test(hash)) return null
-  const cut = !INVITE_LINK.test(hash)
-  const line = h('p', {
-    class: 'cnys-title__invite',
-    'data-tone': cut ? 'warn' : null,
-    text: cut ? 'Ссылка-приглашение неполная' : INVITE_WORDS,
-  })
-  if (cut) return line
-
-  const label = $('span', together)
-  const usual = label.textContent
-  const root = document.documentElement
-  // Until room.js says otherwise (it runs once the player is built), the address is the invitation.
-  const show = () => {
-    const waiting = (root.getAttribute(ROOM_STATE_ATTR) || 'invite') === 'invite'
-    const peek = root.getAttribute(ROOM_PEEK_ATTR)
-    line.hidden = !waiting
-    line.textContent = peek ? `${INVITE_WORDS} · ${peek}` : INVITE_WORDS
-    label.textContent = waiting ? 'Присоединиться' : usual
-    together.classList.toggle('cnys-btn--primary', waiting)
-    together.classList.toggle('cnys-btn--ghost', !waiting)
-    watch.classList.toggle('cnys-btn--primary', !waiting)
-    watch.classList.toggle('cnys-btn--ghost', waiting)
-  }
-  show()
-  new MutationObserver(show).observe(root, { attributes: true, attributeFilter: [ROOM_STATE_ATTR, ROOM_PEEK_ATTR] })
-  return line
 }
 
 function joinNodes(nodes, separator = ', ') {
@@ -848,6 +822,7 @@ if (document.documentElement.classList.contains('cnys')) {
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
     titleStep('сцена', setupStage)
+    titleStep('ссылка в комнату', openPlayerForRoomLink)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
   else finish()

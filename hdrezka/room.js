@@ -91,13 +91,9 @@
   const refusedPage = document.documentElement.classList.contains('cnys-refused')
   // The site's player frame (Playerjs builds it; player.js draws the bar in it).
   const PLAYER_FRAME = '#oframecdnplayer'
-  // The pill's state, kept on <html> as data-cnys-room for the first screen (title.js, the other world):
-  // an invitation is offered there too, above the fold, where the viewer lands.
-  const STATE_MARK = 'cnysRoom'
-  // The invitation's room in one line («2 участника · 1 сезон, 2 серия · 12:30»), kept as
-  // data-cnys-room-peek for the first screen, and shown on the card.
-  const PEEK_MARK = 'cnysRoomPeek'
-  const PEEK_CLOCK_MS = 1000 // the line's time runs on while the room plays
+  // The invitation's room in one line on its card («2 участника · 1 сезон, 2 серия · 12:30»): its time runs
+  // on while the room plays.
+  const PEEK_CLOCK_MS = 1000
 
   // ---------- The player ----------
   const api = (...args) => {
@@ -1067,7 +1063,6 @@
   function render() {
     const state = stateOf()
     roomBar.dataset.state = state
-    document.documentElement.dataset[STATE_MARK] = state
     const { word, tip } = STATES[state]
     pillStatus.textContent = word
     pill.title = tip
@@ -1258,13 +1253,9 @@
     }
     return parts.join(' · ')
   }
-  // On <html> for the first screen, and on the invitation's card; the time runs on while the room plays.
+  // On the invitation's card; the time runs on while the room plays.
   function renderPeek() {
     const line = peekLine()
-    const root = document.documentElement
-    if (line) {
-      if (root.dataset[PEEK_MARK] !== line) root.dataset[PEEK_MARK] = line
-    } else delete root.dataset[PEEK_MARK]
     const cardLine = card?.querySelector('.cnys-room-card__room')
     if (cardLine) {
       const shown = cardKind === 'invite' && !!line

@@ -114,20 +114,14 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   await host.api('play')
   assert.equal(await guest.state(), 'invite')
   assert.equal(await guest.card(), 'invite')
-  // The first screen (title.js) offers «Присоединиться» by this mark, and stops once the guest is in.
-  const mark = v => v.page.evaluate(() => document.documentElement.dataset.cnysRoom)
-  assert.equal(await mark(guest), 'invite')
-  // Before the press the card, and the first screen by its mark, say who is in the room and where its film
-  // is: the host's seek and play, heard while only peeking, move the line along.
+  // Before the press the card says who is in the room and where its film is: the host's seek and play,
+  // heard while only peeking, move the line along.
   await guest.waitFor(() => /^1 участник · 1 сезон, 1 серия · 12:[34]\d$/.test(document.querySelector('.cnys-room-card__room:not([hidden])')?.textContent))
-  assert.match(await guest.page.evaluate(() => document.documentElement.dataset.cnysRoomPeek), /^1 участник · 1 сезон, 1 серия · 12:[34]\d$/)
   // Not in the room before the press: the host is still alone.
   await sleep(500)
   assert.equal(await host.state(), 'waiting')
 
   await accept(guest)
-  assert.equal(await mark(guest), 'live')
-  assert.equal(await guest.page.evaluate(() => document.documentElement.dataset.cnysRoomPeek), undefined)
   await host.waitState('live')
   assert.equal(await host.count(), '2')
   await host.waitToast('Новый участник')
