@@ -28,11 +28,9 @@ html.cnys body #oframecdnplayer > .cnys-pl {
   --chip: 36px; /* a button inside a sign (the pasted link's way back): its hit area still grows to --btn */
   --icon: clamp(22px, 1.9cqw, 30px);
   --row-font: 500 clamp(13px, 1.05cqw, 17px) / 1 var(--font);
-  /* The big button's exit on the first play, and its resume line's. */
-  --big-exit: 320ms;
-  --big-exit-scale: 1.5;
-  --resume-exit: 180ms;
-  --resume-exit-drop: 6px;
+  /* The exit of the big button and its resume line on the first play. */
+  --start-exit: 200ms;
+  --start-exit-scale: 0.8;
   position: absolute !important;
   inset: 0;
   z-index: 20;
@@ -258,32 +256,21 @@ html.cnys body .cnys-pl__big:active {
   scale: 0.97;
 }
 
-/* The exit on the first play: the button swells and dissolves where it stands (player.js freezes it under
-   the pointer), the resume line fades a little sooner and sinks. Visibility goes last, at the end of the
-   fade: until then the button is only seen, never pressed again. A layer built over a film already
-   started gets the class with its first style and shows no exit. With less motion it is a plain cut
-   (the reduced-motion block at the end). */
+/* The exit on the first play: the button and its resume line shrink and fade together where they stand
+   (player.js freezes them under the pointer). Visibility goes last, at the end of the fade: until then the
+   button is only seen, never pressed again. A layer built over a film already started gets the class with
+   its first style and shows no exit. With less motion it is a plain cut (the reduced-motion block at the
+   end). */
 html.cnys body .cnys-pl.is-started .cnys-pl__big,
 html.cnys body .cnys-pl.is-started .cnys-pl__resume {
   opacity: 0;
+  scale: var(--start-exit-scale);
   visibility: hidden;
   pointer-events: none;
-}
-
-html.cnys body .cnys-pl.is-started .cnys-pl__big {
-  scale: var(--big-exit-scale);
   transition:
-    opacity var(--big-exit) var(--ease),
-    scale var(--big-exit) var(--ease),
-    visibility 0s linear var(--big-exit);
-}
-
-html.cnys body .cnys-pl.is-started .cnys-pl__resume {
-  transform: translateY(var(--resume-exit-drop));
-  transition:
-    opacity var(--resume-exit) var(--ease),
-    transform var(--resume-exit) var(--ease),
-    visibility 0s linear var(--resume-exit);
+    opacity var(--start-exit) var(--ease),
+    scale var(--start-exit) var(--ease),
+    visibility 0s linear var(--start-exit);
 }
 
 /* The button under the pointer (player.js follows it): a click anywhere on the picture starts the film. */

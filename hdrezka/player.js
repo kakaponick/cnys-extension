@@ -791,10 +791,14 @@
       started = started || on || api('started') === true
       set('is-playing', on)
       set('is-started', started)
-      const from = started ? 0 : current()
-      ui.resume.hidden = from < 5
-      ui.resume.textContent = from < 5 ? '' : `Продолжить с ${clock(from)}`
-      ui.big.setAttribute('aria-label', from < 5 ? 'Смотреть' : `Продолжить с ${clock(from)}`)
+      // Once started, the button and the line keep their last words: they fade out with them (player.css,
+      // the exit), and a line hidden here would drop out at once instead.
+      if (!started) {
+        const from = current()
+        ui.resume.hidden = from < 5
+        ui.resume.textContent = from < 5 ? '' : `Продолжить с ${clock(from)}`
+        ui.big.setAttribute('aria-label', from < 5 ? 'Смотреть' : `Продолжить с ${clock(from)}`)
+      }
       ui.play.innerHTML = on ? ICONS.pause : ICONS.play
       ui.play.setAttribute('aria-label', on ? 'Пауза' : 'Смотреть')
       ui.play.title = on ? 'Пауза · K' : 'Смотреть · K'
