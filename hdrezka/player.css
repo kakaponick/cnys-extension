@@ -227,7 +227,9 @@ html.cnys body .cnys-pl__big {
   place-items: center;
   width: clamp(64px, 7cqw, 96px);
   aspect-ratio: 1;
-  translate: -50% -50%;
+  /* --follow-x/y: where player.js glides it after the pointer. In translate, which comes before scale:
+     the hover's scale does not stretch the offset. */
+  translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
   background: var(--c-accent) !important;
   color: var(--c-on-accent) !important;
@@ -256,12 +258,17 @@ html.cnys body .cnys-pl.is-started .cnys-pl__resume {
   display: none;
 }
 
+/* The button under the pointer (player.js follows it): a click anywhere on the picture starts the film. */
+html.cnys body #oframecdnplayer > .cnys-pl.is-following:not(.is-started) {
+  cursor: pointer;
+}
+
 /* Under the big button, when Playerjs has kept a place: where the film goes on from. */
 html.cnys body .cnys-pl__resume {
   position: absolute;
   top: calc(50% + clamp(32px, 3.5cqw, 48px) + var(--s-4));
   left: 50%;
-  translate: -50% 0;
+  translate: calc(-50% + var(--follow-x, 0px)) var(--follow-y, 0px);
   padding: 6px 14px;
   border-radius: var(--r-full);
   background: rgb(0 0 0 / 0.62);

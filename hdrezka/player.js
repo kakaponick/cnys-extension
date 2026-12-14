@@ -66,6 +66,13 @@
       else localStorage.setItem(key, String(value))
     } catch {}
   }
+  // The big button before the first play follows a mouse over the picture (followPointer, below), its
+  // resume line with it: the whole picture reads as the button. FOLLOW_ON = false keeps it in the middle.
+  const FOLLOW_ON = true
+  const FOLLOW_LAG = 70 // ms: the time constant of its glide after the pointer
+  const FOLLOW_MARGIN = 12 // px it keeps from the frame's edges and from the bar
+  const FOLLOW_SETTLE = 0.5 // px from its aim where the glide stops
+  const FOLLOW_AWAY = '.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__away' // over these it goes back to the middle
   const seekStep = () => pref(SEEK_KEY, SEEK_STEPS, SEEK_DEFAULT)
   const hideDelay = () => pref(HIDE_KEY, HIDE_DELAYS, HIDE_DEFAULT)
 
@@ -1051,6 +1058,76 @@
       clearTimeout(clickTimer)
       toggleFull()
     })
+
+    // The big button follows the mouse (FOLLOW_ON): before the first play its centre glides after the
+    // pointer over the picture, kept inside the frame and above the bar, the resume line under it; over the
+    // bar, the menu or off the player it glides back to the middle. A finger or a pen, and a viewer who
+    // asked for less motion, leave it in the middle. The offset goes to the two nodes, not the layer: a
+    // custom property set on the layer would restyle all of it every frame.
+    if (FOLLOW_ON) {
+      const follow = { x: 0, y: 0, aimX: 0, aimY: 0, frame: 0, last: 0 }
+      const followable = () => !calm.matches && !started && !bare() && !root.classList.contains(SWITCHING)
+      const paintFollow = () => {
+        for (const node of [ui.big, ui.resume]) {
+          node.style.setProperty('--follow-x', `${follow.x}px`)
+          node.style.setProperty('--follow-y', `${follow.y}px`)
+        }
+      }
+      const glide = now => {
+        const step = Math.min(64, now - (follow.last || now - 16))
+        follow.last = now
+        const part = 1 - Math.exp(-step / FOLLOW_LAG)
+        follow.x += (follow.aimX - follow.x) * part
+        follow.y += (follow.aimY - follow.y) * part
+        const settled = Math.abs(follow.aimX - follow.x) < FOLLOW_SETTLE && Math.abs(follow.aimY - follow.y) < FOLLOW_SETTLE
+        if (settled) {
+          follow.x = follow.aimX
+          follow.y = follow.aimY
+          follow.frame = 0
+          follow.last = 0
+        } else follow.frame = requestAnimationFrame(glide)
+        paintFollow()
+      }
+      const aim = (x, y) => {
+        follow.aimX = x
+        follow.aimY = y
+        if (!followable()) {
+          // Hidden or held still: no glide to watch, the button is simply back in the middle. Once there,
+          // the moves of a whole film write nothing.
+          if (!follow.frame && follow.x === x && follow.y === y) return
+          cancelAnimationFrame(follow.frame)
+          Object.assign(follow, { x, y, frame: 0, last: 0 })
+          return paintFollow()
+        }
+        if (!follow.frame) follow.frame = requestAnimationFrame(glide)
+      }
+      const home = () => {
+        set('is-following', false)
+        aim(0, 0)
+      }
+      el.addEventListener('pointermove', event => {
+        if (event.pointerType !== 'mouse' || !followable() || event.target.closest(FOLLOW_AWAY)) return home()
+        // Measured at rest (the offset taken back out): the button with the resume line under it, against
+        // the frame and the top of the bar. Sizes follow the player, so they are read on every move.
+        const box = el.getBoundingClientRect()
+        const big = ui.big.getBoundingClientRect()
+        const line = ui.resume.hidden ? big : ui.resume.getBoundingClientRect()
+        const middleX = box.left + box.width / 2
+        const middleY = box.top + box.height / 2
+        const half = Math.max(big.width, line.width) / 2
+        const above = middleY - (big.top - follow.y)
+        const below = Math.max(big.bottom, line.bottom) - follow.y - middleY
+        const floor = Math.min(box.bottom, ui.bar.getBoundingClientRect().top)
+        const clamp = (value, low, high) => (low > high ? 0 : Math.min(high, Math.max(low, value)))
+        set('is-following', true)
+        aim(
+          clamp(event.clientX - middleX, box.left + FOLLOW_MARGIN + half - middleX, box.right - FOLLOW_MARGIN - half - middleX),
+          clamp(event.clientY - middleY, box.top + FOLLOW_MARGIN + above - middleY, floor - FOLLOW_MARGIN - below - middleY),
+        )
+      })
+      el.addEventListener('pointerleave', home)
+      calm.addEventListener('change', home)
+    }
 
     // ---------- Frames over the track ----------
     // The site gives the player a WebVTT list of tiles — a frame every half minute, cut out of sprites
