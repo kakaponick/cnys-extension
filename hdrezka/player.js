@@ -91,7 +91,7 @@
   const QUALITY_PAGE = 'quality' // the settings' page of qualities, their links and the field for one's own
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
-  const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
+  const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + V' : 'Ctrl + V'} над плеером`
   // A title the site refuses in this region: refused.js built the player without a file, and puts this
   // class on <html> first. Until a link plays, the player is bare: the bar without play, and the site's word
   // with the field for a link in the middle. Every file here is a link, pasted or handed over by the room
@@ -398,7 +398,7 @@
     el.innerHTML = `
       <div class="cnys-pl__scrim" aria-hidden="true"></div>
       <div class="cnys-pl__top"><b class="cnys-pl__title"></b><span class="cnys-pl__episode"></span></div>
-      ${STREAM_ON ? `<div class="cnys-pl__away" hidden>${ICONS.link}<span>Вставленная ссылка</span><button class="cnys-pl__away-back" type="button"></button></div>` : ''}
+      ${STREAM_ON ? `<div class="cnys-pl__away" hidden>${ICONS.link}<span>Поток по ссылке</span><button class="cnys-pl__away-back" type="button"></button></div>` : ''}
       <button class="cnys-pl__big" type="button" aria-label="Смотреть">${ICONS.play}</button>
       <span class="cnys-pl__resume" aria-hidden="true" hidden></span>
       <div class="cnys-pl__spin" aria-hidden="true"></div>
@@ -425,7 +425,7 @@
             <button class="cnys-pl__btn cnys-pl__next" type="button" title="Следующая серия" hidden>${ICONS.next}</button>
             <button class="cnys-pl__btn cnys-pl__cc" type="button" title="Субтитры · C" aria-label="Субтитры" aria-pressed="false" hidden>${ICONS.subtitles}</button>
             <button class="cnys-pl__btn cnys-pl__gear" type="button" title="Настройки" aria-label="Настройки" aria-haspopup="menu" aria-controls="cnys-pl-menu" aria-expanded="false">${ICONS.settings}</button>
-            <button class="cnys-pl__btn cnys-pl__full" type="button" aria-label="На весь экран">${ICONS.expand}</button>
+            <button class="cnys-pl__btn cnys-pl__full" type="button" aria-label="Во весь экран">${ICONS.expand}</button>
           </div>
         </div>
       </div>
@@ -433,11 +433,11 @@
       ${
         refused
           ? `<div class="cnys-pl__bare">
-              <p class="cnys-pl__bare-title">В вашем регионе сайт не показывает это видео</p>
-              <label class="cnys-pl__bare-text" for="${BARE_FIELD}">Его можно смотреть по своей ссылке на поток</label>
+              <p class="cnys-pl__bare-title">Это видео недоступно в вашем регионе</p>
+              <label class="cnys-pl__bare-text" for="${BARE_FIELD}">Его можно открыть по ссылке на поток</label>
               <form class="cnys-pl__paste" novalidate>
-                <input class="cnys-pl__field" id="${BARE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="${BARE_NOTE}">
-                <button class="cnys-pl__go" type="submit">Смотреть</button>
+                <input class="cnys-pl__field" id="${BARE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/playlist.m3u8" aria-describedby="${BARE_NOTE}">
+                <button class="cnys-pl__go" type="submit">Открыть</button>
               </form>
               <p class="cnys-pl__note" id="${BARE_NOTE}">${PASTE_HINT}</p>
             </div>`
@@ -569,8 +569,8 @@
       const on = fullscreen()
       set('is-fs', on)
       ui.full.innerHTML = on ? ICONS.collapse : ICONS.expand
-      ui.full.setAttribute('aria-label', on ? 'Выйти из полноэкранного режима' : 'На весь экран')
-      ui.full.title = on ? 'Выйти из полноэкранного режима · F' : 'На весь экран · F'
+      ui.full.setAttribute('aria-label', on ? 'Выйти из полноэкранного режима' : 'Во весь экран')
+      ui.full.title = on ? 'Выйти из полноэкранного режима · F' : 'Во весь экран · F'
     }
 
     // What is on: for the title in full screen and the next-episode button.
@@ -952,7 +952,7 @@
       // With the stream's link the page is there always: it holds the copy buttons, a pasted link and the
       // field for one's own. Its rows are drawn by paintQualities; options serve only the plain list.
       if (STREAM_ON)
-        out.push({ key: QUALITY_PAGE, name: 'Качество', value: foreign ? 'Своя ссылка' : api('quality') || '', options: [] })
+        out.push({ key: QUALITY_PAGE, name: 'Качество', value: foreign ? 'По ссылке' : api('quality') || '', options: [] })
       else if (qualities.length > 1)
         out.push({ key: QUALITY_PAGE, name: 'Качество', value: api('quality'), options: qualities.map((q, i) => ({ label: q, value: i, on: q === api('quality') })).reverse() })
       const speeds = speedList()
@@ -1011,8 +1011,10 @@
     // ---------- Quality and the stream's link ----------
     // One page of the settings, «Качество»: each quality is a row to choose it and, at its right edge, a button
     // that copies its link (.m3u8) for another player. While a pasted link plays it stands as the one chosen
-    // row, «Своя ссылка», with its own copy button, and the way back heads the page. Under the list a field
-    // takes a link to watch. The page is drawn once as it opens; after that the way back and the rows redraw
+    // row, «Поток по ссылке», with its own copy button, and the way back heads the page. Under the list a
+    // field, «Открыть по ссылке», takes a link to watch.
+    // Words: what a pasted link plays is «поток по ссылке» everywhere (short: «По ссылке»), the action that
+    // starts it «Открыть», the copy «Копировать ссылку»; «Смотреть» stays the play button's alone. The page is drawn once as it opens; after that the way back and the rows redraw
     // alone, so the field keeps its text and the focus.
     const backWords = () => (isSeries() ? 'Вернуться к серии' : 'Вернуться к фильму')
     // A field for a link: the page's own, or the bare player's. Its hint (or complaint) is the node it names.
@@ -1022,10 +1024,10 @@
         <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Качество</span></button>
         <div class="cnys-pl__return-slot"></div>
         <div class="cnys-pl__qualities"></div>
-        <label class="cnys-pl__caption" for="${PASTE_FIELD}">Смотреть свою ссылку</label>
+        <label class="cnys-pl__caption" for="${PASTE_FIELD}">Открыть по ссылке</label>
         <form class="cnys-pl__paste" novalidate>
-          <input class="cnys-pl__field" id="${PASTE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="${PASTE_NOTE}">
-          <button class="cnys-pl__go" type="submit">Смотреть</button>
+          <input class="cnys-pl__field" id="${PASTE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/playlist.m3u8" aria-describedby="${PASTE_NOTE}">
+          <button class="cnys-pl__go" type="submit">Открыть</button>
         </form>
         <p class="cnys-pl__note" id="${PASTE_NOTE}">${PASTE_HINT}</p>`
       paintReturn()
@@ -1040,12 +1042,13 @@
       const box = ui.menu.querySelector('.cnys-pl__qualities')
       if (!box || box.querySelector('.cnys-pl__qcopy.is-done, .cnys-pl__qcopy.is-failed, .cnys-pl__qcopy.is-busy')) return
       const held = box.contains(document.activeElement) ? document.activeElement.dataset : null
-      const copy = (quality, name) =>
-        `<button class="cnys-pl__qcopy" type="button" data-copy="${escape(quality)}" aria-label="Копировать ссылку: ${escape(name)}" title="Копировать ссылку">${ICONS.link}</button>`
+      // Named by what it copies: «Копировать ссылку на 720p», or on the stream itself for a pasted link.
+      const copy = quality =>
+        `<button class="cnys-pl__qcopy" type="button" data-copy="${escape(quality)}" aria-label="${quality ? `Копировать ссылку на ${escape(quality)}` : 'Копировать ссылку на поток'}" title="Копировать ссылку">${ICONS.link}</button>`
       const row = (quality, name, on, chooses) =>
-        `<div class="cnys-pl__qrow"><button class="cnys-pl__item cnys-pl__option" type="button" role="menuitemradio" aria-checked="${on}"${chooses}><span>${escape(name)}</span>${on ? ICONS.check : ''}</button>${copy(quality, name)}</div>`
+        `<div class="cnys-pl__qrow"><button class="cnys-pl__item cnys-pl__option" type="button" role="menuitemradio" aria-checked="${on}"${chooses}><span>${escape(name)}</span>${on ? ICONS.check : ''}</button>${copy(quality)}</div>`
       box.innerHTML = foreign
-        ? row('', 'Своя ссылка', true, '')
+        ? row('', 'Поток по ссылке', true, '')
         : qualityList()
             .map((quality, i) => ({ quality, i }))
             .reverse()
@@ -1100,7 +1103,6 @@
     const copyQuality = async button => {
       if (button.classList.contains('is-busy')) return
       const quality = button.dataset.copy
-      const name = quality || 'своя ссылка'
       button.classList.add('is-busy')
       let done = true
       try {
@@ -1114,7 +1116,7 @@
       button.classList.toggle('is-done', done)
       button.classList.toggle('is-failed', !done)
       button.innerHTML = done ? ICONS.copied : ICONS.link
-      say(done ? `Ссылка скопирована: ${name}` : `Ссылку не удалось скопировать: ${name}`)
+      say(done ? (quality ? `Ссылка на ${quality} скопирована` : 'Ссылка на поток скопирована') : 'Не удалось скопировать ссылку')
       clearTimeout(button.cnysTimer)
       button.cnysTimer = setTimeout(() => {
         button.classList.remove('is-done', 'is-failed')
@@ -1128,9 +1130,9 @@
       const wrong = !text
         ? 'Вставьте ссылку на поток'
         : !isStreamLink(text)
-          ? 'Нужна ссылка вида https://….m3u8'
+          ? 'Нужна ссылка на плейлист .m3u8'
           : roomBusy() && !refused
-            ? 'Пока идёт совместный просмотр, своя ссылка не откроется'
+            ? 'Чтобы открыть ссылку, выйдите из совместного просмотра'
             : ''
       if (wrong) {
         if (field) {
@@ -1141,7 +1143,7 @@
           field.focus({ preventScroll: true })
           // Focus already in the field reads nothing anew: the complaint is said.
           say(wrong)
-        } else flash(ICONS.link, 'Не открыть', wrong)
+        } else flash(ICONS.link, 'Недоступно', wrong)
         return
       }
       if (menuOpen) closeMenu()
@@ -1152,17 +1154,17 @@
       if (refused && roomTogether()) {
         loadForeign(text)
         document.dispatchEvent(new Event(ROOM_LINK_EVENT))
-        return flash(ICONS.link, 'Своя ссылка', 'Ссылка открыта у всех в комнате')
+        return flash(ICONS.link, 'По ссылке', 'Поток открыт у всех в комнате')
       }
       startForeign(text)
-      flash(ICONS.link, 'Своя ссылка', 'Играет вставленная ссылка')
+      flash(ICONS.link, 'По ссылке', 'Открыт поток по ссылке')
     }
     // The way back closes what holds it (the menu, the sign). Pressed from the keyboard, the focus goes on to
     // the play button rather than out of the page.
     const goBack = fromKeys => {
       if (menuOpen) closeMenu()
       if (fromKeys) ui.play.focus({ preventScroll: true })
-      backToEpisode().catch(() => flash(ICONS.link, 'Ошибка', 'Сайт не отдал серию, попробуйте ещё раз'))
+      backToEpisode().catch(() => flash(ICONS.link, 'Не удалось', `Не удалось загрузить ${isSeries() ? 'серию' : 'фильм'}. Попробуйте ещё раз`))
     }
     // On a refused title everything that plays is a pasted link: no sign says so, and there is no way back.
     const paintAway = () => {
@@ -1461,7 +1463,7 @@
             if (ui.cc.hidden) return
             return run(() => {
               const now = toggleSubtitles()
-              flash(ICONS.subtitles, now || 'Выкл.', `Субтитры: ${now || 'выключены'}`)
+              flash(ICONS.subtitles, now || 'Выключены', `Субтитры: ${now || 'выключены'}`)
             }, true)
           case 'Escape':
             if (menuOpen) return run(closeMenu)
