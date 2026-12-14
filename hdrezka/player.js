@@ -1223,7 +1223,7 @@
       const wrong = !text
         ? 'Ссылка не указана'
         : !isStreamLink(text)
-          ? 'Требуется ссылка на плейлист .m3u8'
+          ? 'Требуется плейлист .m3u8'
           : roomBusy() && !refused
             ? 'Поток по ссылке недоступен в комнате'
             : ''
@@ -1247,7 +1247,7 @@
       if (refused && roomTogether()) {
         loadForeign(text)
         document.dispatchEvent(new Event(ROOM_LINK_EVENT))
-        return flash(ICONS.link, 'По ссылке', 'Поток открыт у всех участников комнаты')
+        return flash(ICONS.link, 'По ссылке', 'Поток открыт у всех участников')
       }
       startForeign(text)
       flash(ICONS.link, 'По ссылке', 'Открыт поток по ссылке')

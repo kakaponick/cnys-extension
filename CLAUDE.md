@@ -10,8 +10,10 @@ Before changing, testing or releasing anything here, load the `cnys-extension` s
   - **Event** (toast, flash, status line): one whole statement of one fact, what and what became of it: «Подключение к комнате восстановлено», «Участник вышел из комнаты», «Ссылка скопирована». The pill, the dot or the icon beside it carries the rest.
   - **Error**: what failed, in the same form: «Не удалось открыть комнату». What to do next is the following line's or the button's («Повторить»).
   - **Pill, button, badge**: a word or two, a state as a noun or participle («Подключение», «Нет связи», «Вместе»), an action as a bare verb («Пригласить», «Выйти»). A label that needs a second word to make sense is replaced, not lengthened.
-  - **Tooltip, sheet line**: one plain sentence, what is or what a press does («Повторить подключение к комнате»).
+  - **Tooltip, sheet line**: one plain sentence, what is or what a press does («Повторить подключение»).
   - **Terms**: one thing, state or event keeps one wording wherever it shows: before writing a line, grep the other texts for the same state and take its words.
 
-  Done when each new or changed line, read alone by someone who has not seen the screen, says what happened to what.
+  A line carries only what its place leaves unsaid. On the room's pill, sheet and card the room goes unnamed («Связь потеряна, переподключение…», «Комната на паузе»); a toast shows alone and names its subject («Подключение к комнате восстановлено»). A process under way ends in «…» («Подключение к комнате…»).
+
+  Done when each new or changed line, read in its place on the screen by someone seeing it for the first time, says what happened to what, and no word of it repeats its place.
 - **Tests earn their place.** A room test guards one trap, named in its title. A new trap first goes to the test that already reaches its setup and press, as one more assertion; a new test is for a trap no test reaches. A wait on room.js's own clock (ticks, heartbeat, a viewer's return) that would outlast the slowest test runs on a shortened clock through the harness, as the heartbeat test does. A change to a behaviour updates its tests in the same commit: a trap that is gone takes its test along, and two tests left with one setup and press become one. Done when each new assertion has been seen red once (break the line of room.js it guards, run the test by its title with `--test-name-pattern`), `npm test` is green, and no test in its run outlasts the slowest one before the change.

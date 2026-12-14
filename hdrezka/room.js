@@ -915,11 +915,11 @@
         if (leaving.has(id)) {
           clearTimeout(leaving.get(id))
           leaving.delete(id)
-        } else toast('Участник вошёл в комнату')
+        } else toast('Участник присоединился')
       }
       for (const id of known) {
         if (id === viewerId || present.has(id) || leaving.has(id)) continue
-        const gone = () => toast('Участник вышел из комнаты')
+        const gone = () => toast('Участник вышел')
         if (room.change === 'drop' && room.who === id) {
           leaving.set(
             id,
@@ -1131,12 +1131,12 @@
 
   const STATES = {
     off: { word: 'Смотреть вместе', tip: 'Пауза, перемотка, серия и озвучка станут общими' },
-    connecting: { word: 'Подключение', tip: 'Выполняется подключение к комнате' },
-    failed: { word: 'Нет связи', tip: 'Повторить подключение к комнате' },
+    connecting: { word: 'Подключение', tip: 'Подключение к комнате…' },
+    failed: { word: 'Нет связи', tip: 'Повторить подключение' },
     invite: { word: 'Присоединиться', tip: 'Приглашение в комнату' },
     waiting: { word: 'Пригласить', tip: ALONE_NOTE },
-    live: { word: 'Вместе', tip: 'Пригласить участников или выйти из комнаты' },
-    lost: { word: 'Нет связи', tip: 'Связь с комнатой потеряна, выполняется переподключение' },
+    live: { word: 'Вместе', tip: 'Пригласить участников или выйти' },
+    lost: { word: 'Нет связи', tip: 'Связь потеряна, переподключение…' },
   }
 
   function render() {
@@ -1166,7 +1166,7 @@
         `В комнате ${size} ${plural(size, 'участник', 'участника', 'участников')}`,
         'Пауза, перемотка, серия и озвучка общие для всех.',
       ],
-      lost: ['Нет связи', 'Выполняется переподключение, затем просмотр синхронизируется с комнатой.'],
+      lost: ['Нет связи', 'После переподключения просмотр синхронизируется.'],
       connecting: ['Подключение', 'Ожидание ответа сервера.'],
       failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.'],
       off: ['Смотреть вместе', SHARED_BY_LINK_NOTE],
@@ -1296,8 +1296,8 @@
     cardRoom = room
     const texts = {
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', 'Присоединиться'],
-      blocked: ['В комнате идёт просмотр', PRESS_NEEDED_NOTE, 'Смотреть'],
-      paused: ['В комнате пауза', PRESS_NEEDED_NOTE, `Перейти к ${clock(room.time)}`],
+      blocked: ['Комната смотрит', PRESS_NEEDED_NOTE, 'Смотреть'],
+      paused: ['Комната на паузе', PRESS_NEEDED_NOTE, `Перейти к ${clock(room.time)}`],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title
