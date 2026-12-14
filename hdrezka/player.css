@@ -748,13 +748,13 @@ html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl.is-idle) > [data-cnys-subs]
 }
 
 /* Over the controls' scrim (the layer is z-index 20), so they stay white with the bar shown; under the
-   menu, a sheet of the deck and the track's frame while those are open. */
+   menu, a sheet of the deck, the room's sheet and the track's frame while those are open. */
 html.cnys-pl-on body #oframecdnplayer > [data-cnys-subs] {
   z-index: 21 !important;
   pointer-events: none !important;
 }
 
-html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl:is(.is-menu, .is-dragging), .cnys-pick.is-open, .cnys-pl__track:hover) > [data-cnys-subs] {
+html.cnys-pl-on body #oframecdnplayer:has(> .cnys-pl:is(.is-menu, .is-dragging), .cnys-pick.is-open, .cnys-room.is-open, .cnys-pl__track:hover) > [data-cnys-subs] {
   z-index: 19 !important;
 }
 

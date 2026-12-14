@@ -1,0 +1,585 @@
+// Watching together, end to end: room.js in real Chromium pages against the sync server run locally.
+// Each test is one trap that has bitten, or would bite, people watching together.
+// Run: npm test (needs the server's repo next to this one, ../cnys, or CNYS_SERVER_DIR).
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { bench } from './harness.mjs'
+
+let b
+let seq = 0
+const freshPath = (query = '') => `/series/test/${Date.now()}-${++seq}.html${query}`
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const near = (a, b, within) => Math.abs(a - b) <= within
+
+before(async () => {
+  b = await bench()
+})
+after(async () => {
+  await b?.close()
+})
+
+// The host opens a room with a press; the link it copied takes the guest to the card; the guest accepts.
+async function pair({ hostQuery = '?started=1', guestQuery = '', guestOptions = {} } = {}) {
+  const path = freshPath(hostQuery)
+  const host = await b.viewer(path)
+  await host.pill().click()
+  await host.waitState('waiting')
+  const link = await host.clipboard()
+  const url = new URL(link)
+  const guest = await b.viewer(url.pathname + (guestQuery || '') + url.hash, guestOptions)
+  return { host, guest, link }
+}
+async function accept(guest) {
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitState('live')
+}
+// The sheet, open whatever it was before.
+async function openSheet(v) {
+  if (!(await v.panelOpen())) await v.pill().click()
+  await v.waitFor(() => !document.querySelector('.cnys-room__panel').hidden)
+}
+const closeAll = (...viewers) => Promise.all(viewers.map(v => v.close()))
+const noErrors = (...viewers) => viewers.forEach(v => assert.deepEqual(v.errors.map(String), []))
+
+test('a page merely looked at opens no connection to the server', async () => {
+  const v = await b.viewer(freshPath())
+  await sleep(800)
+  assert.equal(await v.state(), 'off')
+  assert.equal((await v.sent()).length, 0)
+  const sockets = await v.page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.startsWith('ws')).length)
+  assert.equal(sockets, 0)
+  await v.close()
+})
+
+test('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
+  const host = await b.viewer(freshPath())
+  await host.pill().click()
+  await host.waitState('waiting')
+  assert.equal(await host.panelOpen(), true)
+  const link = await host.clipboard()
+  assert.match(link, /\/series\/test\/.+\.html#cnys=[0-9a-f]{32}$/)
+  assert.equal(await host.page.inputValue('.cnys-room__url'), link)
+  assert.match(await host.page.textContent('.cnys-room__copy'), /Скопировано/)
+  assert.equal(await host.page.textContent('.cnys-room__title'), 'Комната открыта')
+  assert.equal(await host.page.evaluate(() => document.activeElement?.className), 'cnys-room__copy is-done')
+  assert.equal(await host.page.getAttribute('.cnys-room__pill', 'aria-expanded'), 'true')
+  noErrors(host)
+  await host.close()
+})
+
+test('an invitation: the guest is asked first; accepting joins both, clears the address and syncs', async () => {
+  const { host, guest } = await pair()
+  await host.api('seek', 754)
+  await host.api('play')
+  assert.equal(await guest.state(), 'invite')
+  assert.equal(await guest.card(), 'invite')
+  // Not in the room before the press: the host is still alone.
+  await sleep(500)
+  assert.equal(await host.state(), 'waiting')
+
+  await accept(guest)
+  await host.waitState('live')
+  assert.equal(await host.count(), '2')
+  await host.waitToast('Друг присоединился')
+  await guest.waitToast('Вы смотрите вместе')
+  assert.equal(new URL(guest.page.url()).hash, '')
+  await guest.waitFor(() => window.__fake.state.playing && window.__fake.state.time > 754)
+  assert.ok(near(await guest.time(), await host.time(), 1.5))
+  noErrors(host, guest)
+  await closeAll(host, guest)
+})
+
+test('a newcomer takes a paused room as it is: the time, and no play', async () => {
+  const { host, guest } = await pair()
+  await host.api('seek', 300)
+  await accept(guest)
+  await guest.waitFor(() => window.__fake.state.time >= 299 && window.__fake.state.time <= 301)
+  await sleep(500)
+  assert.equal(await guest.playing(), false)
+  assert.equal(await host.playing(), false)
+  // Nobody was paused or moved for the newcomer.
+  assert.equal(await host.time(), 300)
+  await closeAll(host, guest)
+})
+
+test('a pause meets the frame: the paused players stand at the same second', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing && window.__fake.state.time > 3)
+  // The guest runs a second and a half behind (a slow buffer), under DRIFT_MAX_S; then pauses.
+  await guest.page.evaluate(() => (window.__fake.state.time -= 1.5))
+  await guest.api('pause')
+  await host.waitFor(() => !window.__fake.state.playing)
+  await sleep(500)
+  assert.ok(near(await host.time(), await guest.time(), 0.8), `host ${(await host.time()).toFixed(1)}, guest ${(await guest.time()).toFixed(1)}`)
+  await closeAll(host, guest)
+})
+
+test('play, pause and seek reach the other viewer, both ways, and come back to nobody', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.clearSent()
+  await guest.clearSent()
+
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await guest.waitToast('Друг включил видео')
+  await guest.api('pause')
+  await host.waitFor(() => !window.__fake.state.playing)
+  await host.waitToast('Друг поставил на паузу')
+  await host.api('seek', 1500)
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 1500) < 1)
+  await guest.waitToast('Друг перемотал на 25:00')
+  await sleep(1500)
+
+  const actions = list => list.filter(m => m.e === 'state').map(m => m.d.action)
+  assert.deepEqual(actions(await host.sent()), ['play', 'seek'])
+  assert.deepEqual(actions(await guest.sent()), ['pause'])
+  noErrors(host, guest)
+  await closeAll(host, guest)
+})
+
+test('the room\'s play on a player already playing does not swallow the next press of one\'s own', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await guest.api('play')
+  await host.waitFor(() => window.__fake.state.playing)
+  await sleep(300)
+  // Both play; the host presses play once more (no event on the guest), then the guest pauses at once.
+  await host.page.evaluate(() => window.PlayerjsEvents('play', 'cdnplayer'))
+  await sleep(100)
+  await guest.api('pause')
+  await host.waitFor(() => !window.__fake.state.playing, null, 4000)
+  await closeAll(host, guest)
+})
+
+test('a drag on the track sends a few seeks, and the other viewer ends where the drag ended', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.clearSent()
+  await host.page.evaluate(async () => {
+    for (let t = 100; t <= 600; t += 10) {
+      window.CDNPlayer.api('seek', t)
+      await new Promise(r => setTimeout(r, 10))
+    }
+  })
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 600) < 1)
+  const seeks = (await host.sent()).filter(m => m.d?.action === 'seek').length
+  assert.ok(seeks >= 1 && seeks <= 10, `${seeks} seeks sent for one drag`)
+  await closeAll(host, guest)
+})
+
+test('drift: a follower whose film runs fast or slow is pulled back by the leader', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await guest.waitToast('Друг включил видео')
+  // The follower's film jumps 8 s ahead without a word (a stall, a skip): the leader's next tick brings
+  // it back, in silence.
+  await guest.clearToasts()
+  await guest.page.evaluate(() => (window.__fake.state.time += 8))
+  await sleep(7000)
+  const [h, g] = [await host.time(), await guest.time()]
+  assert.ok(near(h, g, 1), `host ${h.toFixed(1)}, guest ${g.toFixed(1)}`)
+  assert.deepEqual(await guest.toasts(), [])
+  // A drift under DRIFT_MAX_S is left alone: no seek every few seconds for a fraction of a second.
+  await guest.clearSent()
+  await guest.page.evaluate(() => (window.__fake.state.time += 1))
+  await sleep(6000)
+  const g2 = await guest.time()
+  const h2 = await host.time()
+  assert.ok(g2 - h2 > 0.6, `a small drift was corrected: host ${h2.toFixed(1)}, guest ${g2.toFixed(1)}`)
+  await closeAll(host, guest)
+})
+
+test('an episode switched by one is switched for the other, both ways', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+
+  await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
+  await guest.waitFor(() => window.__fake.choice().episode === '3')
+  await guest.waitToast('Друг включил 3-ю серию')
+
+  await guest.page.click('.b-simple_season__item[data-tab_id="2"]')
+  await guest.page.click('.b-simple_episode__item[data-season_id="2"][data-episode_id="2"]')
+  await host.waitFor(() => window.__fake.choice().season === '2' && window.__fake.choice().episode === '2')
+  await host.waitToast('Друг включил 2-й сезон, 2-ю серию')
+  // No switch bounced back and forth.
+  await sleep(2500)
+  assert.deepEqual(await host.page.evaluate(() => window.__fake.choice()), { translator: '56', season: '2', episode: '2' })
+  assert.deepEqual(await guest.page.evaluate(() => window.__fake.choice()), { translator: '56', season: '2', episode: '2' })
+  const switches = v => v.sent().then(list => list.filter(m => m.d?.action === 'switch').length)
+  assert.equal(await switches(host), 1)
+  assert.equal(await switches(guest), 1)
+  // The new file's own seek to 0 went to nobody.
+  const seeks = v => v.sent().then(list => list.filter(m => m.d?.action === 'seek').length)
+  assert.equal(await seeks(host), 0)
+  assert.equal(await seeks(guest), 0)
+  assert.equal((await guest.toasts()).some(line => line.includes('перемотал')), false)
+  await closeAll(host, guest)
+})
+
+test('a voice-over switched by one is switched for the other, the season and episode kept', async () => {
+  const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.page.click('.b-translator__item[data-translator_id="111"]')
+  await guest.waitFor(() => window.__fake.choice().translator === '111')
+  await guest.waitToast('Друг выбрал озвучку «LostFilm»')
+  await sleep(1500)
+  assert.deepEqual(await guest.page.evaluate(() => window.__fake.choice()), { translator: '111', season: '1', episode: '4' })
+  const switches = (await guest.sent()).filter(m => m.d?.action === 'switch').length
+  assert.equal(switches, 0, 'the follower told the room of a switch it was told to make')
+  await closeAll(host, guest)
+})
+
+test('a newcomer on another episode is taken to the room\'s episode and time', async () => {
+  const { host, guest } = await pair({ hostQuery: '?started=1&s=2&e=3', guestQuery: '?s=1&e=1' })
+  await host.api('seek', 200)
+  await accept(guest)
+  await guest.waitFor(() => window.__fake.choice().season === '2' && window.__fake.choice().episode === '3')
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 200) < 1.5, null, 12000)
+  assert.equal(await host.page.evaluate(() => window.__fake.choice().episode), '3')
+  await closeAll(host, guest)
+})
+
+test('a voice-over the other viewer does not have: said once, the viewer stays on their own, nothing bounces', async () => {
+  const { host, guest } = await pair({ hostQuery: '?started=1&voices=56,111,999' })
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.page.click('.b-translator__item[data-translator_id="999"]')
+  await guest.waitToast('У вас нет озвучки, которую выбрал друг')
+  await host.api('play')
+  // Ticks come and go: no second word, no switch either way.
+  await sleep(11000)
+  const said = (await guest.toasts()).filter(line => line.includes('нет озвучки'))
+  assert.equal(said.length, 1)
+  assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '56')
+  assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '999')
+  assert.equal((await guest.sent()).filter(m => m.d?.action === 'switch').length, 0)
+  // Play and time still go together.
+  assert.equal(await guest.playing(), true)
+  assert.ok(near(await guest.time(), await host.time(), 2.5))
+  await closeAll(host, guest)
+})
+
+test('rooms are private: a viewer of the same page without the invitation is in a room of their own', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  const stranger = await b.viewer(new URL(guest.page.url()).pathname)
+  await stranger.pill().click()
+  await stranger.waitState('waiting')
+  await host.api('seek', 999)
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 999) < 1)
+  await sleep(800)
+  assert.equal(await stranger.time(), 0)
+  assert.equal(await stranger.state(), 'waiting')
+  await closeAll(host, guest, stranger)
+})
+
+test('leaving: the sheet\'s button leaves, the other hears it, and nothing reaches the one who left', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await openSheet(guest)
+  await guest.page.click('.cnys-room__leave')
+  await guest.waitState('off')
+  await host.waitState('waiting')
+  await host.waitToast('Друг вышел из комнаты')
+  await host.api('seek', 1234)
+  await sleep(800)
+  assert.ok((await guest.time()) < 1234)
+  assert.equal(await guest.panelOpen(), false)
+  await closeAll(host, guest)
+})
+
+test('a reload brings the viewer back into the room and in step', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.api('seek', 640)
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 640) < 1)
+  await guest.page.reload()
+  await guest.waitState('live')
+  // The fresh page started at 0 and never played: the room's time reaches it all the same.
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 640) < 1.5, null, 12000)
+  assert.equal(await guest.card(), '')
+  await closeAll(host, guest)
+})
+
+test('a lost connection: the pill says so, the room is entered again, and the player catches up', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await host.waitToast('Друг присоединился')
+  await host.clearToasts()
+  // The guest's network goes for a few seconds; the host seeks meanwhile.
+  guest.net.block(true)
+  await guest.net.drop()
+  await guest.waitState('lost')
+  assert.equal(await guest.page.textContent('.cnys-room__status'), 'Нет связи')
+  await host.api('seek', 900)
+  await sleep(3000)
+  guest.net.block(false)
+  // Tried again with a growing pause: the next try comes within a few seconds.
+  await guest.waitState('live', 20000)
+  await guest.waitFor(() => window.__fake.state.time > 899, null, 8000)
+  assert.ok(near(await guest.time(), await host.time(), 1.5))
+  await guest.waitToast('Связь восстановлена')
+  // For the host the guest was away and came back: neither is said.
+  await sleep(1000)
+  const said = await host.toasts()
+  assert.equal(said.some(t => t.includes('вышел') || t.includes('присоединился')), false, said.join(' | '))
+  await closeAll(host, guest)
+})
+
+test('a viewer whose page closed is reported as gone once the wait for a return is over', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.waitToast('Друг присоединился')
+  await host.clearToasts()
+  await guest.close()
+  await host.waitState('waiting')
+  await sleep(2000)
+  assert.deepEqual(await host.toasts(), [])
+  await host.waitToast('Друг вышел из комнаты', 12000)
+  await host.close()
+})
+
+test('a play the browser refuses: the card asks for a press, and the press starts the film in step', async () => {
+  const { host, guest } = await pair({ guestQuery: '?block=1' })
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  // Reloaded, the page has no press of the viewer: its play is refused.
+  await guest.page.reload()
+  await guest.waitState('live')
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.kind === 'blocked', null, 12000)
+  assert.equal(await guest.playing(), false)
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await sleep(1500)
+  assert.ok(near(await guest.time(), await host.time(), 1.5), 'the guest started in step')
+  assert.equal(await guest.card(), '')
+  // The press did not send the guest's old position to the room.
+  assert.ok((await host.time()) > 3)
+  await closeAll(host, guest)
+})
+
+test('the server down: the pill says so, the sheet offers to try again', async () => {
+  const v = await b.viewer(freshPath(), { deadServer: true })
+  await v.pill().click()
+  await v.waitState('failed', 15000)
+  assert.equal(await v.panelOpen(), true)
+  assert.equal(await v.page.isVisible('.cnys-room__retry'), true)
+  assert.equal(await v.page.textContent('.cnys-room__title'), 'Сервер комнат не отвечает')
+  // The link is ready all the same: it can be sent while the server comes back.
+  assert.match(await v.page.inputValue('.cnys-room__url'), /#cnys=/)
+  await v.page.click('.cnys-room__leave')
+  await v.waitState('off')
+  await v.close()
+})
+
+test('no clipboard: opening still works, the copy button selects the link and says how', async () => {
+  const v = await b.viewer(freshPath(), { clipboard: false })
+  await v.page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'))
+  })
+  await v.pill().click()
+  await v.waitState('waiting')
+  assert.match(await v.page.textContent('.cnys-room__copy'), /Копировать/)
+  await v.page.click('.cnys-room__copy')
+  await v.waitToast('ссылка выделена')
+  const selected = await v.page.evaluate(() => {
+    const input = document.querySelector('.cnys-room__url')
+    return document.activeElement === input && input.selectionEnd - input.selectionStart === input.value.length
+  })
+  assert.equal(selected, true)
+  await v.close()
+})
+
+test('the sheet: Escape closes it and gives the focus back to the pill; a press outside closes it', async () => {
+  const v = await b.viewer(freshPath())
+  await v.pill().click()
+  await v.waitState('waiting')
+  await v.page.keyboard.press('Escape')
+  assert.equal(await v.panelOpen(), false)
+  assert.equal(await v.page.evaluate(() => document.activeElement?.classList.contains('cnys-room__pill')), true)
+  await v.pill().click()
+  assert.equal(await v.panelOpen(), true)
+  await v.page.mouse.click(40, 40)
+  assert.equal(await v.panelOpen(), false)
+  await v.close()
+})
+
+test('the leader leaves a room of three: the next one leads, and keeps the last one in step', async () => {
+  const { host, guest, link } = await pair()
+  await accept(guest)
+  const url = new URL(link)
+  const third = await b.viewer(url.pathname + url.hash)
+  await accept(third)
+  await host.waitFor(() => document.querySelector('.cnys-room__count').textContent === '3')
+  await host.api('play')
+  await third.waitFor(() => window.__fake.state.playing)
+  await openSheet(host)
+  await host.page.click('.cnys-room__leave')
+  await guest.waitFor(() => document.querySelector('.cnys-room__count').textContent === '2')
+  await third.page.evaluate(() => (window.__fake.state.time += 8))
+  await sleep(7000)
+  const [g, t] = [await guest.time(), await third.time()]
+  assert.ok(near(g, t, 1), `guest ${g.toFixed(1)}, third ${t.toFixed(1)}`)
+  await closeAll(host, guest, third)
+})
+
+test('a bare #cnys (the home page\'s button) opens a room of one\'s own with its sheet', async () => {
+  const v = await b.viewer(freshPath() + '#cnys')
+  await v.waitState('waiting')
+  assert.equal(await v.panelOpen(), true)
+  assert.equal(new URL(v.page.url()).hash, '')
+  await v.close()
+})
+
+test('the title\'s «Смотреть вместе» (a message from title.js) opens the room', async () => {
+  const v = await b.viewer(freshPath())
+  await v.page.evaluate(() => window.postMessage({ cnys: 'room-on' }, location.origin))
+  await v.waitState('waiting')
+  assert.equal(await v.panelOpen(), true)
+  await v.close()
+})
+
+test('declining an invitation keeps the page as it was, and the pill still offers to join', async () => {
+  const { host, guest } = await pair()
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.page.click('.cnys-room-card__later')
+  assert.equal(await guest.card(), '')
+  assert.equal(await guest.state(), 'invite')
+  await sleep(500)
+  assert.equal(await host.state(), 'waiting')
+  await guest.pill().click()
+  await guest.waitState('live')
+  await closeAll(host, guest)
+})
+
+// ---------- Traps found by review ----------
+
+test('a third viewer joining: the leader answers the newcomer only, the others hear just «joined»', async () => {
+  const { host, guest, link } = await pair()
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await guest.clearToasts()
+  const url = new URL(link)
+  const third = await b.viewer(url.pathname + url.hash)
+  await accept(third)
+  await third.waitToast('Вы смотрите вместе')
+  await sleep(1500)
+  assert.deepEqual(await guest.toasts(), ['Друг присоединился'])
+  await closeAll(host, guest, third)
+})
+
+test('a follower\'s voice-over the leader lacks is not undone by the leader\'s ticks', async () => {
+  const { host, guest } = await pair({ guestQuery: '?voices=56,111,999' })
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.api('play')
+  await guest.page.click('.b-translator__item[data-translator_id="999"]')
+  await host.waitToast('У вас нет озвучки, которую выбрал друг')
+  await sleep(12000)
+  assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '999')
+  assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '56')
+  await closeAll(host, guest)
+})
+
+test('the connection lost between «join» and the server\'s answer: the room is entered when it comes back', async () => {
+  const { host, guest } = await pair()
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  // The invitee's socket is already open; its «join» never reaches the server.
+  guest.net.dropOnJoin = true
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitState('live', 15000)
+  await host.waitState('live')
+  await closeAll(host, guest)
+})
+
+test('leaving and opening the room again at once does not hang in «Подключаемся»', async () => {
+  const v = await b.viewer(freshPath())
+  await v.pill().click()
+  await v.waitState('waiting')
+  await v.page.click('.cnys-room__leave')
+  await v.pill().click()
+  await v.waitState('waiting', 8000)
+  await v.close()
+})
+
+test('the room\'s season and episode for a voice-over switch do not stay on the voice-over', async () => {
+  const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
+  await accept(guest)
+  await guest.waitToast('Вы смотрите вместе')
+  await host.page.click('.b-translator__item[data-translator_id="111"]')
+  await guest.waitFor(() => window.__fake.choice().translator === '111')
+  await sleep(1500)
+  const left = await guest.page.evaluate(() => document.querySelectorAll('[data-cnys_season], [data-cnys_episode]').length)
+  assert.equal(left, 0)
+  await closeAll(host, guest)
+})
+
+test('a newer state wins over an older one still waiting for the first frame', async () => {
+  const { host, guest } = await pair({ guestQuery: '?startDelay=2500' })
+  await host.api('seek', 300)
+  await host.api('play')
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitState('live')
+  // The sync (playing) waits for the slow first frame; the host pauses meanwhile.
+  await sleep(600)
+  await host.api('pause')
+  await sleep(4500)
+  assert.equal(await guest.playing(), false, 'the old sync started the film after the room paused')
+  assert.equal(await host.playing(), false)
+  await closeAll(host, guest)
+})
+
+test('a paused room and a refused start: the card says so and its press brings the film to the room\'s second', async () => {
+  const { host, guest } = await pair({ guestQuery: '?block=1' })
+  await accept(guest)
+  await host.api('seek', 777)
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1)
+  await guest.page.reload()
+  await guest.waitState('live')
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.variant === 'paused', null, 12000)
+  assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'Комната на паузе')
+  assert.match(await guest.page.textContent('.cnys-room-card__go'), /Перейти к 12:57/)
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1.5)
+  await sleep(800)
+  assert.equal(await guest.playing(), false)
+  assert.equal(await guest.card(), '')
+  await closeAll(host, guest)
+})
+
+test('an invitation put off keeps no connection open; joining later opens one', async () => {
+  const { host, guest } = await pair()
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.page.click('.cnys-room-card__later')
+  await sleep(800)
+  assert.equal(guest.net.open, 0)
+  await guest.pill().click()
+  await guest.waitState('live')
+  await closeAll(host, guest)
+})
+
+test('a link that dies without a word (no close, no answer) is noticed by the heartbeat and replaced', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  guest.net.silence()
+  // A ping every 30 s, its answer awaited 10 s: within about 40 s the guest knows and comes back.
+  await guest.waitState('lost', 45000)
+  await guest.waitState('live', 20000)
+  await host.api('seek', 1111)
+  await guest.waitFor(() => Math.abs(window.__fake.state.time - 1111) < 1)
+  await closeAll(host, guest)
+})

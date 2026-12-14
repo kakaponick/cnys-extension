@@ -1,6 +1,6 @@
 // Dev browser: Playwright Chromium with the extension loaded and a persistent profile.
 // Usage: npm run browser [-- <url>]
-// Env: CNYS_SOCKET_URL — sync server URL to use instead of the one in hdrezka/cnys.js
+// Env: CNYS_SOCKET_URL — sync server URL to use instead of the one in hdrezka/room.js
 //      CNYS_CDP_PORT   — remote debugging port for dev/probe.mjs (default 9333)
 import { chromium } from 'playwright'
 import { cpSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -23,10 +23,10 @@ for (const entry of ['manifest.json', 'hdrezka', 'images']) {
 }
 
 if (process.env.CNYS_SOCKET_URL) {
-  const file = join(extDir, 'hdrezka', 'cnys.js')
+  const file = join(extDir, 'hdrezka', 'room.js')
   const src = readFileSync(file, 'utf8')
-  const patched = src.replace(/const socketUrl = '[^']*'/, `const socketUrl = '${process.env.CNYS_SOCKET_URL}'`)
-  if (patched === src) throw new Error('socketUrl line not found in hdrezka/cnys.js')
+  const patched = src.replace(/const SYNC_SERVER = '[^']*'/, `const SYNC_SERVER = '${process.env.CNYS_SOCKET_URL}'`)
+  if (patched === src) throw new Error('SYNC_SERVER line not found in hdrezka/room.js')
   writeFileSync(file, patched)
 }
 

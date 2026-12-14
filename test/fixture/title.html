@@ -1,0 +1,56 @@
+<!doctype html>
+<html class="cnys" lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>CNYS room fixture</title>
+  <!-- A title page of the site as far as room.js sees it: the lists of voice-overs, seasons and episodes,
+       the player's frame with the bar's slot for the room, and a stand-in Playerjs (fake-player.js). -->
+  <link rel="stylesheet" href="/hdrezka/tokens.css">
+  <link rel="stylesheet" href="/hdrezka/cnys.css">
+  <style>
+    body { margin: 0; padding: 24px; background: #0d0e10; color: #ecedee; font: 14px/1.4 system-ui, sans-serif; }
+    #oframecdnplayer { position: relative; width: 1280px; height: 720px; background: linear-gradient(135deg, #39424e, #1b1f24 60%, #0d0e10); overflow: hidden; container: cnys-player / size; }
+    .cnys-pl { position: absolute; inset: 0; z-index: 20; --btn: 48px; --row-font: 500 15px / 1 var(--font); --pad-x: 24px; }
+    .cnys-pl__bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 24px; background: linear-gradient(transparent, rgb(0 0 0 / 0.7)); }
+    .cnys-pl__row { display: flex; justify-content: space-between; align-items: center; }
+    .cnys-pl__group { display: flex; align-items: center; gap: 4px; }
+    .fake-btn { width: 48px; height: 48px; border-radius: 999px; display: inline-grid; place-items: center; color: #fff; opacity: 0.9; }
+    .fake-time { color: #fff; font: 500 15px/1 system-ui; margin-left: 8px; }
+    .lists { display: flex; gap: 24px; margin-top: 16px; }
+    .lists ul { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0; }
+    .lists li { padding: 4px 8px; background: #1f2226; border-radius: 6px; cursor: pointer; }
+    .lists li.active { background: #c6f24e; color: #10140a; }
+    .lists ul[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div id="cdnplayer">
+    <div id="oframecdnplayer">
+      <div class="cnys-pl">
+        <div class="cnys-pl__bar">
+          <div class="cnys-pl__row">
+            <div class="cnys-pl__group">
+              <span class="fake-btn">▶</span><span class="fake-time" id="fake-time">0:00</span>
+            </div>
+            <div class="cnys-pl__group">
+              <div class="cnys-pl__room"></div>
+              <span class="fake-btn">⚙</span>
+              <span class="fake-btn">⛶</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lists">
+    <ul id="translators-list"></ul>
+    <ul id="simple-seasons-tabs"></ul>
+    <div id="simple-episodes-tabs"></div>
+  </div>
+
+  <script src="/fixture/fake-player.js"></script>
+  <script src="/hdrezka/room.js"></script>
+  <script>document.dispatchEvent(new Event('cnys-player-ready'))</script>
+</body>
+</html>

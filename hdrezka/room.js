@@ -1,0 +1,1119 @@
+// Watching together. Runs in the page's own world (injected by content.js): it drives the site's player
+// through window.CDNPlayer and hears it through window.PlayerjsEvents.
+//
+// A room is private: the page plus a random code that only the invitation link carries (#cnys=<code>).
+// The sync server (repo kakaponick/cnys) relays one kind of message, the state of a player: its time,
+// play or pause, voice-over, season and episode, and the action that produced it. Each viewer moves its
+// own player to the state it hears, and says nothing back for what it was told to do (the echo):
+//   play, pause, seek, switch   someone did it; the others do the same
+//   sync                        the leader's answer to a newcomer (and to a «want» after a refused play)
+//   tick                        the leader's regular state: the others come back in step when they drift
+// The leader is whoever has been in the room the longest; the server names it.
+//
+// What the viewer sees: a pill in the player's bar (the state of the room in a word), a sheet over it
+// with the invitation and the way out, a card over the picture when a press of the viewer is needed (an
+// invitation to accept, a play the browser refused), and a line at the top of the picture for what the
+// others did.
+;(() => {
+  // ---------- Options ----------
+  // The sync server. The domain is ours, so the server can move to another host without a new version.
+  const SYNC_SERVER = 'wss://cnys.xn--c6t.net/ws'
+  // Features over the room's foundation: false leaves the room without them.
+  const FOLLOW_SWITCH_ON = true // a voice-over or an episode switched by one is switched for everyone
+  const DRIFT_SYNC_ON = true // the leader's regular state pulls the others back in step
+  const AUTO_COPY_ON = true // opening a room copies its invitation
+  const STORE_URL = 'https://chromewebstore.google.com/detail/aoccggejlccnodmfimkkfmpdkpgfonbb'
+
+  const TICK_MS = 5000 // the leader's regular state
+  const DRIFT_MAX_S = 2 // playing further apart than this: the follower seeks
+  const SEEK_TOLERANCE_S = 0.75 // a seek, or a newcomer's sync, closer than this is not repeated
+  const ACTION_GRACE_MS = 2500 // after a play, pause, seek or switch, the leader's ticks are not applied
+  const ECHO_MS = 1500 // a player event this soon after the room's command is that command coming back
+  const PLAY_CHECK_MS = 1200 // a play that has not started by then was refused by the browser
+  const START_WAIT_MS = 5000 // for the first frame of a video that never played
+  const SWITCH_WAIT_MS = 10000 // for a voice-over or an episode the room switched to
+  const OWN_CLICK_MS = 1000 // a click on a voice-over or an episode this soon after a press is the viewer's
+  const CHOICE_SETTLE_MS = 1200 // a choice of one's own goes to the room once it stands this long
+  const CHOICE_POLL_MS = 400
+  const SEEK_SEND_MS = 150 // a drag on the track sends at most this often
+  // Playerjs seeks by itself as a new file loads (to 0, or to the position it saved): such a seek this
+  // soon after the voice-over or episode changed is the file's, not the viewer's.
+  const FILE_SEEK_MS = 4000
+  const SYNC_RETRY_MS = 3000 // a newcomer that heard no state asks once more
+  const TOAST_MS = 2600
+  const COPIED_MS = 2000
+  const RECONNECT_FIRST_MS = 1000
+  const RECONNECT_MAX_MS = 30000
+  const RECONNECT_NOTE_MS = 3000 // a break shorter than this is not reported when the link comes back
+  // A viewer whose connection dropped and is back within this is not reported as gone: a few seconds
+  // without the network and the growing pause between tries (1 + 2 + 4 s) fit in it.
+  const LEAVE_NOTE_MS = 10000
+  // Cloudflare closes a WebSocket that is silent for 100 seconds; the server answers the ping by itself.
+  const HEARTBEAT_MS = 30000
+  const HEARTBEAT_PING = 'ping'
+  const HEARTBEAT_PONG = 'pong'
+  // A ping unanswered for this long: the link is dead without having said so; it is closed and tried again.
+  const PONG_WAIT_MS = 10000
+
+  // The invitation ends with #cnys=<code>. A bare #cnys (the «Смотреть вместе» button of the home page)
+  // opens a room of one's own.
+  const ROOM_HASH = /^#cnys(?:=([\w-]{16,64}))?$/
+  const ROOM_CODE_BYTES = 16
+  // Kept for the tab: a reload comes back to the same room, and into it if the viewer was in it.
+  const ROOM_CODE_KEY = `cnys-room:${location.pathname}`
+  const ROOM_ON_KEY = `cnys-room-on:${location.pathname}`
+  // The tab's own id in a room: the same across reconnections and a reload, so the others see a viewer
+  // come back, not a stranger come.
+  const VIEWER_KEY = 'cnys-viewer'
+  const VIEWER_BYTES = 12
+  // The site's ids of a voice-over, a season and an episode. What a room sends is used only in this form.
+  const PLAYER_ID = /^\d{1,6}$/
+  const MAX_SEEK_SECONDS = 1e6
+
+  // ---------- The player ----------
+  const api = (...args) => {
+    try {
+      return window.CDNPlayer?.api(...args)
+    } catch {
+      return undefined
+    }
+  }
+  const $ = selector => document.querySelector(selector)
+  const playerTime = () => Number(api('time')) || 0
+  const isPlaying = () => api('playing') === true
+  const isStarted = () => !!api('started')
+  // The voice-over, season and episode on screen. The season is the playing episode's: the season tabs
+  // only turn the page of episodes.
+  const choice = () => {
+    const episode = $('.b-simple_episode__item.active')
+    return {
+      translator: $('.b-translator__item.active')?.dataset.translator_id || '',
+      season: episode?.dataset.season_id || '',
+      episode: episode?.dataset.episode_id || '',
+    }
+  }
+  const sameChoice = (a, b) => a.translator === b.translator && a.season === b.season && a.episode === b.episode
+  // What another viewer's player is on, in the form this page can look up; a part it does not name is
+  // taken as this page's own.
+  const toPlayerId = value => (PLAYER_ID.test(String(value ?? '')) ? String(value) : '')
+  const toSeekTime = value => {
+    const time = Number(value)
+    return Number.isFinite(time) && time >= 0 && time <= MAX_SEEK_SECONDS ? time : null
+  }
+  // What this page can switch to of another viewer's choice. A voice-over this viewer does not have (a
+  // Premium one), or an episode its list lacks, stays this viewer's own, and is said once.
+  const missingNoted = new Set()
+  function wanted(state, mine) {
+    const translator = toPlayerId(state.translator)
+    const season = toPlayerId(state.season) || mine.season
+    const episode = toPlayerId(state.episode) || mine.episode
+    const target = { translator: translator || mine.translator, season, episode }
+    if (translator && !$(`.b-translator__item[data-translator_id="${translator}"]`)) {
+      note(`voice:${translator}`, 'У вас нет озвучки, которую выбрал друг: смотрите на своей озвучке')
+      target.translator = mine.translator
+    }
+    // On the same voice-over the list on the page says whether the episode is there; after a switch of
+    // voice-over the site builds the list anew, and the switch's own wait finds out.
+    if (target.translator === mine.translator && !$(`.b-simple_episode__item[data-season_id="${season}"][data-episode_id="${episode}"]`)) {
+      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'У вас в списке нет серии, которую включил друг: остаётесь на своей')
+      target.season = mine.season
+      target.episode = mine.episode
+    }
+    return target
+  }
+  function note(key, message) {
+    if (missingNoted.has(key)) return
+    missingNoted.add(key)
+    toast(message)
+  }
+
+  const clock = seconds => {
+    const total = Math.max(0, Math.floor(seconds))
+    const hrs = Math.floor(total / 3600)
+    const min = Math.floor((total % 3600) / 60)
+    const pad = n => String(n).padStart(2, '0')
+    return hrs ? `${hrs}:${pad(min)}:${pad(total % 60)}` : `${min}:${pad(total % 60)}`
+  }
+  const plural = (n, one, few, many) => {
+    const mod10 = n % 10
+    const mod100 = n % 100
+    if (mod10 === 1 && mod100 !== 11) return one
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+    return many
+  }
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const until = async (test, ms, step = 100) => {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+      if (test()) return true
+      await sleep(step)
+    }
+    return test()
+  }
+
+  // ---------- The connection ----------
+  // One WebSocket per page, opened only for a room: a page merely looked at tells the server nothing.
+  // 'connect' comes once the server has named the socket; a lost connection is tried again, sooner first,
+  // then every RECONNECT_MAX_MS. rtt is the last heartbeat's round trip.
+  function roomSocket(url) {
+    const handlers = new Map()
+    let ws = null
+    let want = false
+    let retryTimer = 0
+    let retryDelay = RECONNECT_FIRST_MS
+    let heartbeat = 0
+    let pingAt = 0
+    let pongTimer = 0
+
+    const fire = (event, data) => handlers.get(event)?.forEach(fn => fn(data))
+    function open() {
+      clearTimeout(retryTimer)
+      const current = new WebSocket(url)
+      ws = current
+      current.onmessage = ({ data }) => {
+        if (data === HEARTBEAT_PONG) {
+          if (pingAt) socket.rtt = Date.now() - pingAt
+          clearTimeout(pongTimer)
+          return
+        }
+        let packet
+        try {
+          packet = JSON.parse(data)
+        } catch {
+          return
+        }
+        if (typeof packet?.e !== 'string') return
+        if (packet.e !== 'hello') return fire(packet.e, packet.d)
+        socket.id = String(packet.d)
+        socket.connected = true
+        retryDelay = RECONNECT_FIRST_MS
+        const beat = () => {
+          pingAt = Date.now()
+          current.send(HEARTBEAT_PING)
+          clearTimeout(pongTimer)
+          pongTimer = setTimeout(() => current.close(), PONG_WAIT_MS)
+        }
+        beat()
+        heartbeat = setInterval(beat, HEARTBEAT_MS)
+        fire('connect')
+      }
+      current.onclose = () => {
+        if (ws !== current) return
+        ws = null
+        clearInterval(heartbeat)
+        clearTimeout(pongTimer)
+        const was = socket.connected
+        socket.connected = false
+        socket.id = ''
+        fire(was ? 'disconnect' : 'connect_error')
+        if (!want) return
+        retryTimer = setTimeout(open, retryDelay)
+        retryDelay = Math.min(retryDelay * 2, RECONNECT_MAX_MS)
+      }
+    }
+    const socket = {
+      id: '',
+      connected: false,
+      rtt: 0,
+      on(event, fn) {
+        if (!handlers.has(event)) handlers.set(event, new Set())
+        handlers.get(event).add(fn)
+      },
+      emit(event, data) {
+        if (socket.connected) ws.send(JSON.stringify(data === undefined ? { e: event } : { e: event, d: data }))
+      },
+      // At once: a press on «Нет связи» does not wait for the next try.
+      connect() {
+        want = true
+        retryDelay = RECONNECT_FIRST_MS
+        if (!ws) open()
+      },
+      // At once: a join right after it goes on a new socket, not on the closing one.
+      disconnect() {
+        want = false
+        clearTimeout(retryTimer)
+        clearInterval(heartbeat)
+        clearTimeout(pongTimer)
+        const old = ws
+        ws = null
+        socket.connected = false
+        socket.id = ''
+        if (old) {
+          old.onmessage = old.onclose = null
+          old.close()
+        }
+      },
+    }
+    return socket
+  }
+
+  // ---------- The room's state ----------
+  const pageName = location.pathname
+  const hashRoom = location.hash.match(ROOM_HASH)
+  const store = {
+    get: key => {
+      try {
+        return sessionStorage.getItem(key) || ''
+      } catch {
+        return ''
+      }
+    },
+    set: (key, value) => {
+      try {
+        value ? sessionStorage.setItem(key, value) : sessionStorage.removeItem(key)
+      } catch {}
+    },
+  }
+  let roomCode = hashRoom?.[1] || store.get(ROOM_CODE_KEY)
+  // Invited: the link carries a room this tab is not in yet. Its viewer joins with a press (the card).
+  let invited = !!hashRoom?.[1] && !(hashRoom[1] === store.get(ROOM_CODE_KEY) && store.get(ROOM_ON_KEY))
+  // In a room, as far as this viewer is concerned: kept across a lost connection, and across a reload.
+  let inRoom = false
+  const returning = !invited && !!store.get(ROOM_ON_KEY)
+  // A bare #cnys opens a room of one's own, with its sheet.
+  let openOnJoin = !invited && hashRoom?.[0] === '#cnys'
+  let wantRoom = returning || openOnJoin
+  let joining = false // asked to join, the server not yet answered
+  let size = 0 // viewers in the room, this one included
+  let leaderId = ''
+  let lostAt = 0 // when the connection went, while in a room
+  let failed = false // the server could not be reached for a press of the viewer
+  let graceUntil = 0
+  let pendingChoice = null // { target, until } while a switch the room asked for is under way
+  let resyncAfterSwitch = false
+  let playDuringSwitch = null // the room's play (true) or pause (false) heard while a switch was under way
+  let stateSeq = 0 // the room's states in order: a newer one ends the work of an older one
+  let applying = 0 // states being applied (a start or a switch is awaited)
+  let lastChoice = choice()
+  let choiceSince = Date.now()
+  let fileChangedAt = 0
+  let sentChoice = lastChoice
+  let shouldPlay = false // what the room last asked of the player
+  let syncTimer = 0
+  let playCheck = 0
+
+  function ensureRoomCode() {
+    if (!roomCode) {
+      const bytes = crypto.getRandomValues(new Uint8Array(ROOM_CODE_BYTES))
+      roomCode = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+    }
+    store.set(ROOM_CODE_KEY, roomCode)
+    return roomCode
+  }
+  // Kept across a reload only: a duplicated tab gets a copy of the tab's storage, and is another viewer.
+  const viewerId = (() => {
+    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+    let id = reloaded ? store.get(VIEWER_KEY) : ''
+    if (!/^[0-9a-f]{24}$/.test(id)) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(VIEWER_BYTES)), byte => byte.toString(16).padStart(2, '0')).join('')
+      store.set(VIEWER_KEY, id)
+    }
+    return id
+  })()
+  const leaving = new Map() // viewer id → the timer of its «вышел»
+  let known = new Set() // the viewers of the room as last heard
+  const inviteUrl = () => `${location.origin}${location.pathname}#cnys=${ensureRoomCode()}`
+  const isLeader = () => !!socket.id && socket.id === leaderId
+
+  const socket = roomSocket(`${SYNC_SERVER}?page=${encodeURIComponent(pageName)}`)
+
+  // The echo: the player's events that answer what the room told it to do.
+  const expected = []
+  function expect(event, ms = ECHO_MS, time = null) {
+    expected.push({ event, until: Date.now() + ms, time })
+  }
+  // A switch's long wait for its play ends with the switch: a play after it is the viewer's again.
+  function settleSwitch() {
+    pendingChoice = null
+    const end = Date.now() + ECHO_MS
+    for (const item of expected) if (item.event === 'play' && item.until > end) item.until = end
+    // The room's season and episode were for content.js on this one switch: a later voice-over switch of
+    // the viewer's own must not bring them back.
+    document.querySelectorAll('.b-translator__item[data-cnys_season], .b-translator__item[data-cnys_episode]').forEach(voice => {
+      delete voice.dataset.cnys_season
+      delete voice.dataset.cnys_episode
+    })
+  }
+  function isEcho(event, time) {
+    const now = Date.now()
+    for (let i = expected.length - 1; i >= 0; i--) if (expected[i].until < now) expected.splice(i, 1)
+    const found = expected.findIndex(
+      item => item.event === event && (event !== 'seek' || item.time === null || time == null || Math.abs(item.time - time) < 1.5),
+    )
+    if (found < 0) return false
+    expected.splice(found, 1)
+    return true
+  }
+
+  function snapshot(action, time = playerTime(), playing = isPlaying()) {
+    return { time: Math.max(0, Number(time) || 0), playing, ...choice(), action }
+  }
+  // to: the socket the state is for (the leader's sync for the one who asked); else the whole room.
+  function sendState(action, time, playing, to) {
+    if (!inRoom || !socket.connected) return
+    socket.emit('state', to ? { ...snapshot(action, time, playing), to } : snapshot(action, time, playing))
+  }
+
+  // ---------- What the viewer does ----------
+  let seekTimer = 0
+  let seekTime = null
+  function onPlayerEvent(event, data) {
+    if (!inRoom || !socket.connected) return
+    if (event === 'play' || event === 'pause') {
+      if (isEcho(event)) return
+      shouldPlay = event === 'play'
+      if (shouldPlay) hideCard('blocked')
+      graceUntil = Date.now() + ACTION_GRACE_MS
+      return sendState(event, playerTime(), event === 'play')
+    }
+    if (event === 'seek') {
+      const time = toSeekTime(data)
+      if (isEcho('seek', time)) return
+      if (pendingChoice || switching() || Date.now() - fileChangedAt < FILE_SEEK_MS || !sameChoice(choice(), lastChoice)) return
+      graceUntil = Date.now() + ACTION_GRACE_MS
+      seekTime = time ?? playerTime()
+      if (seekTimer) return
+      seekTimer = setTimeout(() => {
+        seekTimer = 0
+        sendState('seek', seekTime)
+      }, SEEK_SEND_MS)
+    }
+  }
+  const previousEvents = window.PlayerjsEvents
+  window.PlayerjsEvents = (event, id, data) => {
+    if (typeof previousEvents === 'function') previousEvents(event, id, data)
+    try {
+      onPlayerEvent(event, data)
+    } catch (error) {
+      console.warn('[CNYS] room:', error)
+    }
+  }
+
+  // A voice-over or an episode chosen here goes to the room once it stands: the site passes through other
+  // choices on the way (a new voice-over starts at its first episode before content.js brings the season
+  // and episode back), and only the last one is news.
+  setInterval(() => {
+    const now = choice()
+    if (!sameChoice(now, lastChoice)) {
+      // A change from one file to another (not the lists' first build as the page loads).
+      if (lastChoice.translator || lastChoice.episode) fileChangedAt = Date.now()
+      lastChoice = now
+      choiceSince = Date.now()
+    }
+    if (pendingChoice) {
+      if (sameChoice(now, pendingChoice.target) && !switching()) {
+        settleSwitch()
+        sentChoice = now
+        // A play or pause the room asked for while the new file loaded holds over the file's own play.
+        if (playDuringSwitch !== null) {
+          setPlaying(playDuringSwitch)
+          playDuringSwitch = null
+        }
+        if (resyncAfterSwitch) {
+          resyncAfterSwitch = false
+          socket.emit('want')
+        }
+      } else if (Date.now() > pendingChoice.until) {
+        settleSwitch()
+        sentChoice = now
+        toast('Не получилось включить то же, что у друга. Выберите серию или озвучку вручную')
+      }
+      return
+    }
+    // Outside a room a choice is nobody's news; a newcomer takes the room's choice, not the other way.
+    if (!FOLLOW_SWITCH_ON || !inRoom || !socket.connected || joining) {
+      sentChoice = now
+      return
+    }
+    if (sameChoice(now, sentChoice) || Date.now() - choiceSince < CHOICE_SETTLE_MS || switching()) return
+    sentChoice = now
+    graceUntil = Date.now() + ACTION_GRACE_MS
+    sendState('switch')
+  }, CHOICE_POLL_MS)
+  // The viewer's own pick, made while the room's switch is still under way, wins over it: the room's
+  // switch is let go, and the pick goes to the room as it would have. The room's own clicks and the ones
+  // content.js makes come with no press of the viewer just before them.
+  let lastPress = 0
+  for (const type of ['pointerdown', 'keydown']) {
+    window.addEventListener(type, event => event.isTrusted && (lastPress = Date.now()), true)
+  }
+  document.addEventListener(
+    'click',
+    event => {
+      if (!pendingChoice || Date.now() - lastPress > OWN_CLICK_MS) return
+      if (!event.target.closest?.('.b-translator__item, .b-simple_episode__item')) return
+      settleSwitch()
+      resyncAfterSwitch = false
+    },
+    true,
+  )
+  // title.js marks a switch under way while the new file loads.
+  const switching = () => document.documentElement.classList.contains('cnys-switching')
+
+  // ---------- What the room says ----------
+  // Starts a video that never played, so a seek has a frame to land on; paused again if the room is
+  // paused. False when the browser refused to play without a press of the viewer.
+  async function ensureStarted(playing) {
+    if (isStarted()) return true
+    expect('play', START_WAIT_MS)
+    api('play')
+    const started = await until(isPlaying, START_WAIT_MS)
+    if (started && !playing) {
+      expect('pause')
+      api('pause')
+    }
+    return started
+  }
+
+  function seekTo(time) {
+    expect('seek', ECHO_MS, time)
+    api('seek', time)
+  }
+
+  function setPlaying(playing) {
+    shouldPlay = playing
+    if (playing === isPlaying()) return false
+    expect(playing ? 'play' : 'pause')
+    api(playing ? 'play' : 'pause')
+    if (playing) {
+      clearTimeout(playCheck)
+      playCheck = setTimeout(() => {
+        if (inRoom && shouldPlay && !isPlaying()) showCard('blocked')
+      }, PLAY_CHECK_MS)
+    }
+    return true
+  }
+
+  // Switches to what another viewer is on. True when a switch began.
+  async function switchChoice(target) {
+    const mine = choice()
+    if (sameChoice(target, mine)) return false
+    pendingChoice = { target, until: Date.now() + SWITCH_WAIT_MS }
+    // A play that comes with the new file (title.js plays a chosen episode) is the room's, not news.
+    expect('play', SWITCH_WAIT_MS)
+    if (target.translator && target.translator !== mine.translator) {
+      const voice = $(`.b-translator__item[data-translator_id="${target.translator}"]`)
+      if (voice) {
+        // content.js brings this season and episode back once the site has rebuilt the lists.
+        if (target.season) voice.dataset.cnys_season = target.season
+        if (target.episode) voice.dataset.cnys_episode = target.episode
+        voice.click()
+        return true
+      }
+    }
+    const episode = $(`.b-simple_episode__item[data-season_id="${target.season}"][data-episode_id="${target.episode}"]`)
+    if (!episode) {
+      pendingChoice.until = 0
+      return true
+    }
+    $(`.b-simple_season__item[data-tab_id="${target.season}"]:not(.active)`)?.click()
+    await until(() => !episode.classList.contains('disabled'), START_WAIT_MS)
+    // The viewer picked something else meanwhile: their pick stands.
+    if (pendingChoice?.target !== target) return true
+    episode.click()
+    return true
+  }
+
+  // Half the heartbeat's round trip, in seconds: how far a playing film has gone while its state travelled.
+  const latency = () => Math.min(socket.rtt, 2000) / 2 / 1000
+  const cardShown = () => !!card && !card.hidden
+
+  async function onState(state) {
+    if (!inRoom || !state) return
+    const action = state.action
+    const time = toSeekTime(state.time)
+    if (time === null) return
+    const tick = action === 'tick'
+    const isSync = action === 'sync'
+    const mine = choice()
+    // A choice of one's own not yet told to the room: the leader's tick does not undo it.
+    const unsent = !sameChoice(mine, sentChoice)
+    // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
+    if (tick && (!DRIFT_SYNC_ON || Date.now() < graceUntil || pendingChoice || switching() || unsent || cardShown() || applying)) return
+    if (!tick) graceUntil = Date.now() + ACTION_GRACE_MS
+    if (isSync) clearTimeout(syncTimer)
+    // States are applied in order: one that waits (a start, a switch) gives way to a newer one.
+    const seq = ++stateSeq
+    const stale = () => seq !== stateSeq || !inRoom
+
+    // The voice-over and the episode first: the time belongs to them. Only a switch and the newcomer's
+    // sync decide them; the leader's tick and a play, a pause or a seek of another episode move none.
+    const target = wanted(state, mine)
+    if (!sameChoice(target, mine)) {
+      if (pendingChoice) {
+        // The file is still loading: the time is asked for again once it plays, the play or pause held.
+        resyncAfterSwitch = true
+        if (!tick) playDuringSwitch = state.playing
+        return
+      }
+      if (tick) return
+      if ((isSync || (action === 'switch' && FOLLOW_SWITCH_ON)) && (await switchChoice(target))) {
+        resyncAfterSwitch = isSync
+        if (!isSync) playDuringSwitch = null
+        toast(switchNote(target, mine))
+        return
+      }
+      if (action === 'switch') return
+      // Another episode: its time means nothing here, its play or pause does.
+      if (setPlaying(state.playing)) toast(state.playing ? 'Друг включил видео' : 'Друг поставил на паузу')
+      return
+    }
+    if (action === 'switch') return
+
+    applying++
+    try {
+      // A video that never played is started first (and paused again for a paused room). Refused without
+      // a press of the viewer: the card asks for one, worded for a room that plays or one that waits.
+      let started = false
+      if (!isStarted() && (state.playing || time > 1)) {
+        started = state.playing
+        const ok = await ensureStarted(state.playing)
+        if (stale()) return
+        if (!ok) {
+          shouldPlay = state.playing
+          return showCard('blocked', { playing: state.playing, time })
+        }
+      }
+      if (cardKind === 'blocked') hideCard('blocked')
+      const targetTime = time + (state.playing ? latency() : 0)
+      // A seek, a newcomer's sync and a paused room are met to the frame; a playing room within DRIFT_MAX_S.
+      const tolerance = action === 'seek' || isSync || !state.playing ? SEEK_TOLERANCE_S : DRIFT_MAX_S
+      let moved = false
+      if (Math.abs(playerTime() - targetTime) > tolerance) {
+        seekTo(targetTime)
+        moved = true
+      }
+      const played = setPlaying(state.playing) || started
+
+      // The leader's tick corrects in silence; what a person did is said.
+      if (tick) return
+      if (isSync) return toast(`Вы смотрите вместе, с ${clock(time)}`)
+      if (action === 'seek' && moved) return toast(`Друг перемотал на ${clock(time)}`)
+      if (played) toast(state.playing ? 'Друг включил видео' : 'Друг поставил на паузу')
+    } finally {
+      applying--
+    }
+  }
+
+  function switchNote(target, mine) {
+    if (target.translator !== mine.translator) {
+      const name = $(`.b-translator__item[data-translator_id="${target.translator}"]`)?.getAttribute('title')
+      return name ? `Друг выбрал озвучку «${name}»` : 'Друг выбрал другую озвучку'
+    }
+    if (target.season !== mine.season) return `Друг включил ${target.season}-й сезон, ${target.episode}-ю серию`
+    return `Друг включил ${target.episode}-ю серию`
+  }
+
+  socket.on('connect', () => {
+    failed = false
+    if (inRoom || wantRoom) join()
+    if (lostAt && Date.now() - lostAt > RECONNECT_NOTE_MS) toast('Связь восстановлена')
+    lostAt = 0
+    render()
+  })
+  socket.on('disconnect', () => {
+    if (inRoom) lostAt = Date.now()
+    size = 0
+    render()
+  })
+  socket.on('connect_error', () => {
+    if (wantRoom && !inRoom) failed = true
+    render()
+  })
+
+  socket.on('room', room => {
+    if (!room) return
+    const was = size
+    size = Math.max(0, Number(room.size) || 0)
+    const present = new Set(Array.isArray(room.viewers) ? room.viewers.map(String) : [])
+    leaderId = String(room.leader || '')
+    if (joining && room.who === viewerId) {
+      joining = false
+      const first = !inRoom
+      inRoom = true
+      wantRoom = false
+      store.set(ROOM_ON_KEY, '1')
+      lastChoice = sentChoice = choice()
+      if (size > 1) {
+        // The leader was asked by the server; once more if its answer does not come.
+        clearTimeout(syncTimer)
+        syncTimer = setTimeout(() => socket.emit('want'), SYNC_RETRY_MS)
+      } else if (first && returning && !panelOpen()) {
+        toast('Вы снова в комнате. Друга пока нет')
+      }
+      if (openOnJoin) {
+        openOnJoin = false
+        openPanel()
+      }
+    } else if (inRoom) {
+      // Who came and who went, from the list: a viewer back on a new socket is the same viewer. Gone after
+      // a dropped connection and back within LEAVE_NOTE_MS is neither news.
+      for (const id of present) {
+        if (id === viewerId || known.has(id)) continue
+        if (leaving.has(id)) {
+          clearTimeout(leaving.get(id))
+          leaving.delete(id)
+        } else toast('Друг присоединился')
+      }
+      for (const id of known) {
+        if (id === viewerId || present.has(id) || leaving.has(id)) continue
+        const gone = () => toast(size > 1 ? 'Один из зрителей вышел из комнаты' : 'Друг вышел из комнаты')
+        if (room.change === 'drop' && room.who === id) {
+          leaving.set(
+            id,
+            setTimeout(() => {
+              leaving.delete(id)
+              if (inRoom) gone()
+            }, LEAVE_NOTE_MS),
+          )
+        } else gone()
+      }
+    }
+    known = present
+    if (inRoom && size > 1 && was <= 1) replay(pill, 'is-joined')
+    render()
+  })
+
+  socket.on('want', asker => {
+    if (inRoom && typeof asker === 'string') sendState('sync', undefined, undefined, asker)
+  })
+  socket.on('state', state => onState(state).catch(error => console.warn('[CNYS] room:', error)))
+
+  // The leader keeps the others in step.
+  setInterval(() => {
+    // Not while its own player is not where it says: refused, starting, switching, or just acted on.
+    if (!inRoom || !socket.connected || size < 2 || !isLeader()) return
+    if (pendingChoice || switching() || applying || cardShown() || Date.now() < graceUntil) return
+    if (!sameChoice(choice(), sentChoice)) return
+    sendState('tick')
+  }, TICK_MS)
+
+  // The back/forward cache keeps a page only without open connections: the socket closes as the page is
+  // left and opens again if the page comes back from the cache; the room is entered again.
+  window.addEventListener('pagehide', () => socket.disconnect())
+  window.addEventListener('pageshow', event => event.persisted && (inRoom || wantRoom || invited) && socket.connect())
+  // The network back, or the tab shown again: tried at once, not at the end of the pause between tries.
+  const retryNow = () => (inRoom || wantRoom) && !socket.connected && socket.connect()
+  window.addEventListener('online', retryNow)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && retryNow())
+
+  function join() {
+    // Kept until the server answers: a connection lost before that joins again when it comes back.
+    wantRoom = true
+    if (!socket.connected) {
+      socket.connect()
+      return render()
+    }
+    joining = true
+    socket.emit('join', { code: ensureRoomCode(), viewer: viewerId })
+    // The invitation is accepted: the address no longer carries it, a reload comes back by the tab's
+    // memory instead.
+    if (hashRoom && location.hash) history.replaceState(history.state, '', location.pathname + location.search)
+    render()
+  }
+
+  function leave() {
+    const was = inRoom
+    socket.emit('leave')
+    // Without a room the page keeps no connection.
+    socket.disconnect()
+    inRoom = false
+    wantRoom = false
+    joining = false
+    size = 0
+    lostAt = 0
+    shouldPlay = false
+    pendingChoice = null
+    known = new Set()
+    leaving.forEach(timer => clearTimeout(timer))
+    leaving.clear()
+    store.set(ROOM_ON_KEY, '')
+    failed = false
+    hideCard()
+    closePanel()
+    render()
+    if (was) toast('Вы вышли из комнаты')
+  }
+
+  // A press on the pill, the title's «Смотреть вместе», or the card's «Присоединиться».
+  function openRoom({ copy = AUTO_COPY_ON } = {}) {
+    invited = false
+    hideCard('invite')
+    failed = false
+    if (copy) copyLink(true)
+    join()
+    openPanel()
+  }
+
+  async function copyLink(auto = false) {
+    const url = inviteUrl()
+    linkInput.value = url
+    try {
+      await navigator.clipboard.writeText(url)
+      copied = true
+      clearTimeout(copiedTimer)
+      copiedTimer = setTimeout(() => {
+        copied = false
+        renderPanel()
+      }, COPIED_MS)
+    } catch {
+      // Without the clipboard the link stands selected in its field, for Ctrl + C.
+      if (!auto) {
+        linkInput.focus()
+        linkInput.select()
+        toast('Не удалось скопировать: ссылка выделена, нажмите Ctrl + C (на Mac ⌘ + C)')
+      }
+    }
+    renderPanel()
+  }
+  let copied = false
+  let copiedTimer = 0
+
+  // ---------- The interface ----------
+  const icon = (body, size = 20) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+  const ICONS = {
+    together: icon('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>'),
+    togetherLarge: icon('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>', 28),
+    copy: icon('<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5v-2a2.5 2.5 0 0 0-2.5-2.5H6a2.5 2.5 0 0 0-2.5 2.5V13A2.5 2.5 0 0 0 6 15.5h2.5"/>', 16),
+    check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 16),
+    leave: icon('<path d="M14.5 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/>', 16),
+    play: icon('<path d="M7 4.75v14.5a.75.75 0 0 0 1.14.64l11.6-7.25a.75.75 0 0 0 0-1.28L8.14 4.11A.75.75 0 0 0 7 4.75Z" fill="currentColor" stroke="none"/>', 18),
+  }
+
+  // The outline of the aurora: a five-armed blot, 100 × 100.
+  const blobClip = `
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="cnys-blob">
+      <path d="M51.9952 0.624025C64.7244 0.624024 68.6052 42.0559 82.6784 23.3454C96.7517 4.6349 103.788 35.5881 99.2562 47.3688C94.7242 59.1494 77.5501 49.6787 82.6784 63.7693C87.8068 77.8599 89.7151 110.892 72.2159 97.4873C54.7166 84.0826 56.0906 72.3824 44.2793 91.5217C32.468 110.661 20.303 88.4857 26.5386 70.8406C32.7741 53.1956 0.738132 76.981 0.6243 56.6085C0.541804 41.8443 18.6333 41.5939 14.0396 29.1429C9.44599 16.6918 13.0278 -8.76274 29.7451 17.3105C46.4624 43.3837 39.2661 0.624026 51.9952 0.624025Z" />
+    </clipPath>
+  </defs>
+</svg>`
+
+  const roomBar = document.createElement('div')
+  roomBar.className = 'cnys-room'
+  roomBar.dataset.state = 'off'
+  roomBar.innerHTML = `
+    <button class="cnys-room__pill" type="button" aria-haspopup="dialog" aria-controls="cnys-room-panel" aria-expanded="false">
+      ${blobClip}
+      <span class="cnys-room__icon">${ICONS.together}</span>
+      <i class="cnys-room__dot" aria-hidden="true"></i>
+      <span class="cnys-room__status"></span>
+      <b class="cnys-room__count" aria-hidden="true"></b>
+      <span class="cnys-room__aura" aria-hidden="true"><i class="cnys-room__blob"></i></span>
+    </button>
+    <div class="cnys-room__panel" id="cnys-room-panel" role="dialog" aria-labelledby="cnys-room-title" hidden>
+      <div class="cnys-room__head">
+        <i class="cnys-room__dot" aria-hidden="true"></i>
+        <h2 class="cnys-room__title" id="cnys-room-title"></h2>
+      </div>
+      <p class="cnys-room__text"></p>
+      <div class="cnys-room__link">
+        <input class="cnys-room__url" type="text" readonly spellcheck="false" aria-label="Ссылка-приглашение">
+        <button class="cnys-room__copy" type="button"></button>
+      </div>
+      <p class="cnys-room__need">Другу понадобится <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
+      <div class="cnys-room__foot">
+        <button class="cnys-room__retry" type="button" hidden>Подключиться снова</button>
+        <button class="cnys-room__leave" type="button">${ICONS.leave}<span>Выйти из комнаты</span></button>
+      </div>
+    </div>
+    <span class="cnys-room__live" role="status" aria-live="polite"></span>
+  `
+  document.body.append(roomBar)
+
+  const pill = roomBar.querySelector('.cnys-room__pill')
+  const pillStatus = roomBar.querySelector('.cnys-room__status')
+  const pillCount = roomBar.querySelector('.cnys-room__count')
+  const panel = roomBar.querySelector('.cnys-room__panel')
+  const panelTitle = roomBar.querySelector('.cnys-room__title')
+  const panelText = roomBar.querySelector('.cnys-room__text')
+  const linkInput = roomBar.querySelector('.cnys-room__url')
+  const copyButton = roomBar.querySelector('.cnys-room__copy')
+  const retryButton = roomBar.querySelector('.cnys-room__retry')
+  const leaveButton = roomBar.querySelector('.cnys-room__leave')
+  const live = roomBar.querySelector('.cnys-room__live')
+
+  // Into the player's bar (player.js leaves a slot), and back to the body if the player is rebuilt.
+  const frame = () => $('#oframecdnplayer')
+  const placeRoom = () => {
+    const slot = $('#oframecdnplayer .cnys-pl__room')
+    if (slot) {
+      if (roomBar.parentNode !== slot) slot.append(roomBar)
+    } else if (!roomBar.isConnected) {
+      document.body.append(roomBar)
+    }
+    if (card && frame() && card.parentNode !== frame()) frame().append(card)
+  }
+  document.addEventListener('cnys-player-ready', placeRoom)
+  const playerHolder = $('#cdnplayer')
+  if (playerHolder) new MutationObserver(placeRoom).observe(playerHolder, { childList: true })
+
+  // One-shot motion: the class is taken off and put back, so the animation starts again.
+  function replay(node, name) {
+    node.classList.remove(name)
+    void node.offsetWidth
+    node.classList.add(name)
+  }
+
+  // The state in one word on the pill; the sheet says the rest.
+  function stateOf() {
+    if (inRoom && !socket.connected) return 'lost'
+    if (inRoom) return size > 1 ? 'live' : 'waiting'
+    if (failed) return 'failed'
+    if (wantRoom || joining) return 'connecting'
+    if (invited) return 'invite'
+    return 'off'
+  }
+
+  const STATES = {
+    off: { word: 'Смотреть вместе', tip: 'Смотреть вместе: пауза, перемотка, серия и озвучка станут общими' },
+    connecting: { word: 'Подключаемся', tip: 'Подключаемся к серверу комнат' },
+    failed: { word: 'Нет связи', tip: 'Сервер комнат не отвечает. Нажмите, чтобы попробовать снова' },
+    invite: { word: 'Присоединиться', tip: 'Вас пригласили в комнату. Нажмите, чтобы смотреть вместе' },
+    waiting: { word: 'Ждём друга', tip: 'Комната открыта, вы в ней одни. Нажмите, чтобы пригласить друга' },
+    live: { word: 'Вместе', tip: 'Вы смотрите вместе. Нажмите, чтобы пригласить ещё или выйти' },
+    lost: { word: 'Нет связи', tip: 'Связь с комнатой потеряна, переподключаемся' },
+  }
+
+  function render() {
+    const state = stateOf()
+    const was = roomBar.dataset.state
+    roomBar.dataset.state = state
+    const { word, tip } = STATES[state]
+    pillStatus.textContent = word
+    pill.title = tip
+    const count = state === 'live' ? String(size) : ''
+    if (pillCount.textContent !== count) {
+      const first = !pillCount.textContent || !count
+      pillCount.textContent = count
+      if (!first) replay(pillCount, 'is-changed')
+    }
+    const viewers = state === 'live' ? `, ${size} ${plural(size, 'зритель', 'зрителя', 'зрителей')}` : ''
+    pill.setAttribute('aria-label', word + viewers)
+    pill.setAttribute('aria-description', tip)
+    renderPanel()
+  }
+
+  function renderPanel() {
+    const state = stateOf()
+    const texts = {
+      waiting: ['Комната открыта', 'Вы пока одни. Отправьте ссылку: пауза, перемотка, серия и озвучка станут общими.'],
+      live: [
+        `Вместе: ${size} ${plural(size, 'зритель', 'зрителя', 'зрителей')}`,
+        'Что делает один, видят все. Пригласить ещё можно той же ссылкой.',
+      ],
+      lost: ['Нет связи с комнатой', 'Переподключаемся. Когда связь вернётся, плеер догонит остальных.'],
+      connecting: ['Подключаемся к серверу комнат', 'Комната откроется, как только сервер ответит.'],
+      failed: ['Сервер комнат не отвечает', 'Попробуйте подключиться снова. Ссылка останется той же.'],
+      off: ['Смотреть вместе', 'Откройте комнату и отправьте ссылку другу.'],
+      invite: ['Вас пригласили', 'Нажмите «Присоединиться», чтобы смотреть вместе.'],
+    }
+    const [title, text] = texts[state]
+    panelTitle.textContent = title
+    panelText.textContent = text
+    panel.dataset.state = state
+    if (roomCode && !linkInput.value.endsWith(roomCode)) linkInput.value = inviteUrl()
+    const copyLabel = copied ? `${ICONS.check}<span>Скопировано</span>` : `${ICONS.copy}<span>Копировать</span>`
+    if (copyButton.innerHTML !== copyLabel) copyButton.innerHTML = copyLabel
+    copyButton.classList.toggle('is-done', copied)
+    retryButton.hidden = state !== 'failed'
+    leaveButton.hidden = !(inRoom || wantRoom || joining || failed)
+    leaveButton.lastElementChild.textContent = inRoom ? 'Выйти из комнаты' : 'Отменить подключение'
+  }
+
+  // ---------- The sheet ----------
+  const panelOpen = () => !panel.hidden
+  function openPanel() {
+    renderPanel()
+    if (panelOpen()) return
+    panel.hidden = false
+    roomBar.classList.add('is-open')
+    pill.setAttribute('aria-expanded', 'true')
+    replay(panel, 'is-shown')
+    // The bar stays while the sheet is open (player.js holds it for .cnys-room.is-open).
+    document.dispatchEvent(new Event('cnys-player-wake'))
+    copyButton.focus({ preventScroll: true })
+  }
+  function closePanel({ focus = false } = {}) {
+    if (!panelOpen()) return
+    panel.hidden = true
+    roomBar.classList.remove('is-open')
+    pill.setAttribute('aria-expanded', 'false')
+    if (focus) pill.focus({ preventScroll: true })
+  }
+
+  pill.addEventListener('click', () => {
+    const state = stateOf()
+    if (state === 'off' || state === 'failed') {
+      if (state === 'failed') socket.connect()
+      return openRoom()
+    }
+    if (state === 'invite') return acceptInvite()
+    panelOpen() ? closePanel() : openPanel()
+  })
+  copyButton.addEventListener('click', () => copyLink())
+  linkInput.addEventListener('focus', () => linkInput.select())
+  leaveButton.addEventListener('click', () => {
+    leave()
+    pill.focus({ preventScroll: true })
+  })
+  retryButton.addEventListener('click', () => {
+    failed = false
+    wantRoom = true
+    socket.connect()
+    render()
+  })
+  // Escape closes the sheet; the keys pressed inside it are its own, not the player's.
+  roomBar.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && panelOpen()) {
+      event.preventDefault()
+      closePanel({ focus: true })
+    }
+    if (panel.contains(event.target)) event.stopPropagation()
+  })
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      if (panelOpen() && !roomBar.contains(event.target)) closePanel()
+    },
+    true,
+  )
+  // Tab out of the sheet closes it, as the deck's sheets do.
+  panel.addEventListener('focusout', event => {
+    if (event.relatedTarget && !roomBar.contains(event.relatedTarget)) closePanel()
+  })
+
+  // ---------- The card over the picture ----------
+  // Asks for a press: to accept an invitation, or to start the film the room is playing when the browser
+  // refused to start it alone.
+  let card = null
+  let cardKind = ''
+  let cardRoom = { playing: true, time: 0 }
+  // room: for «blocked», the room's { playing, time }.
+  function showCard(kind, room = { playing: true, time: 0 }) {
+    const host = frame()
+    if (!host) return
+    if (!card) {
+      card = document.createElement('div')
+      card.className = 'cnys-room-card'
+      card.innerHTML = `
+        <div class="cnys-room-card__sheet" role="dialog" aria-labelledby="cnys-room-card-title" aria-describedby="cnys-room-card-text">
+          <span class="cnys-room-card__icon">${ICONS.togetherLarge}</span>
+          <h2 class="cnys-room-card__title" id="cnys-room-card-title"></h2>
+          <p class="cnys-room-card__text" id="cnys-room-card-text"></p>
+          <div class="cnys-room-card__actions">
+            <button class="cnys-room-card__go" type="button"></button>
+            <button class="cnys-room-card__later" type="button">Не сейчас</button>
+          </div>
+        </div>`
+      // The card is not the player's: its presses do not reach Playerjs or the bar.
+      for (const type of ['click', 'pointerdown', 'mousedown', 'dblclick', 'keydown']) {
+        card.addEventListener(type, event => event.stopPropagation())
+      }
+      card.querySelector('.cnys-room-card__go').addEventListener('click', () => (cardKind === 'invite' ? acceptInvite() : resumeTogether()))
+      const later = () => {
+        hideCard()
+        // An invitation put off keeps no connection open; «Присоединиться» on the pill opens one again.
+        if (!inRoom && !wantRoom) socket.disconnect()
+      }
+      card.querySelector('.cnys-room-card__later').addEventListener('click', later)
+      card.addEventListener('keydown', event => event.key === 'Escape' && later())
+    }
+    const variant = kind === 'blocked' && !room.playing ? 'paused' : kind
+    const again = !card.hidden && card.dataset.variant === variant
+    cardKind = kind
+    cardRoom = room
+    const texts = {
+      invite: ['Вас пригласили посмотреть вместе', 'Пауза, перемотка, серия и озвучка станут общими для всех в комнате.', 'Присоединиться'],
+      blocked: ['Друг уже смотрит', 'Браузер не запускает видео сам: нужно ваше нажатие.', 'Включить видео'],
+      paused: ['Комната на паузе', `Браузер не даёт перейти к ${clock(room.time)} без вашего нажатия.`, `Перейти к ${clock(room.time)}`],
+    }
+    const [title, text, go] = texts[variant]
+    card.querySelector('.cnys-room-card__title').textContent = title
+    card.querySelector('.cnys-room-card__text').textContent = text
+    card.querySelector('.cnys-room-card__go').innerHTML = `${ICONS.play}<span>${go}</span>`
+    card.dataset.kind = kind
+    card.dataset.variant = variant
+    if (card.parentNode !== host) host.append(card)
+    // The same card again only changes its words: no second entrance, no focus taken twice.
+    if (again) return
+    card.hidden = false
+    replay(card, 'is-shown')
+    card.querySelector('.cnys-room-card__go').focus({ preventScroll: true })
+  }
+  function hideCard(kind) {
+    if (!card || card.hidden || (kind && cardKind !== kind)) return
+    const hadFocus = card.contains(document.activeElement)
+    card.hidden = true
+    if (hadFocus) pill.focus({ preventScroll: true })
+  }
+
+  function acceptInvite() {
+    invited = false
+    hideCard('invite')
+    join()
+    render()
+  }
+
+  // The viewer's press starts the player; the leader is asked where the film is now.
+  // A room that plays: the film starts; one that waits: the film is made ready (started and paused) so
+  // that the room's second can be reached. Either way the leader is then asked where the film is now, and
+  // this press sends the room nothing of its own.
+  async function resumeTogether() {
+    hideCard('blocked')
+    if (cardRoom.playing) {
+      expect('play')
+      api('play')
+      shouldPlay = true
+    } else {
+      await ensureStarted(false)
+    }
+    if (!isLeader()) socket.emit('want')
+  }
+
+  // ---------- The line at the top of the picture ----------
+  let toastNode = null
+  let toastTimer = 0
+  let liveTimer = 0
+  function toast(message) {
+    // For a screen reader: emptied first, so the same words twice are said twice.
+    live.textContent = ''
+    clearTimeout(liveTimer)
+    liveTimer = setTimeout(() => (live.textContent = message), 50)
+
+    const host = document.fullscreenElement || frame()
+    if (!host) return
+    if (!toastNode) {
+      toastNode = document.createElement('div')
+      toastNode.className = 'cnys-room-toast'
+      toastNode.setAttribute('aria-hidden', 'true')
+    }
+    if (toastNode.parentNode !== host) host.append(toastNode)
+    toastNode.textContent = message
+    replay(toastNode, 'is-shown')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => toastNode.classList.remove('is-shown'), TOAST_MS)
+  }
+
+  // Buttons on the first screen of the page (title.js, the extension's own world) talk through messages.
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'room-on') return
+    const state = stateOf()
+    if (state === 'off' || state === 'failed') openRoom()
+    else if (state === 'invite') acceptInvite()
+    else openPanel()
+  })
+
+  placeRoom()
+  render()
+  // Back into the room after a reload, or ready for the invitation's press.
+  if (wantRoom || invited) socket.connect()
+  // The invitation waits for the viewer's press; the player may not be built yet.
+  if (invited) {
+    const offer = () => frame() && !inRoom && invited && showCard('invite')
+    if (frame()) offer()
+    else document.addEventListener('cnys-player-ready', offer, { once: true })
+  }
+})()

@@ -350,7 +350,7 @@
     const held = () =>
       menuOpen ||
       dragging ||
-      !!el.querySelector('.cnys-pick.is-open') ||
+      !!el.querySelector('.cnys-pick.is-open, .cnys-room.is-open') ||
       ui.bar.matches(':hover') ||
       (tabbing && el.contains(document.activeElement))
     const rest = delay => {
@@ -364,6 +364,8 @@
     }
     el.addEventListener('pointermove', moved)
     el.addEventListener('pointerdown', wake)
+    // room.js opens its sheet from outside the bar too (the title's «Смотреть вместе»): the bar comes back.
+    document.addEventListener('cnys-player-wake', wake)
     el.addEventListener('focusin', wake)
     el.addEventListener('keydown', wake)
     el.addEventListener('pointerleave', () => rest(LEAVE_HIDE))
@@ -377,7 +379,7 @@
     el.addEventListener(
       'pointerdown',
       event => {
-        dismiss = menuOpen || !!el.querySelector('.cnys-pick.is-open')
+        dismiss = menuOpen || !!el.querySelector('.cnys-pick.is-open, .cnys-room.is-open')
         wasIdle = el.classList.contains('is-idle')
         pointerKind = event.pointerType || 'mouse'
       },

@@ -1,0 +1,181 @@
+// A stand-in for the site's Playerjs and for the site's lists of voice-overs, seasons and episodes, as
+// room.js uses them. Its behaviour follows the real ones where room.js depends on it:
+//   - window.CDNPlayer.api(command, value): play, pause, seek, time, playing, started, duration;
+//   - window.PlayerjsEvents(event, id, data) is called a moment later for play, pause and seek;
+//   - a seek before the first play is ignored (there is no file to seek in yet);
+//   - with ?block=1 the browser's autoplay rule holds in its strict form: no play before a press of the
+//     viewer on this page (Chromium itself may carry a press across a reload; a test needs the strict case);
+//   - a click on an episode marks it active and loads its file from 0; a click on a voice-over rebuilds
+//     the lists, and the season and episode come back from data-cnys_season / data-cnys_episode as
+//     content.js brings them back on the site (from the room's data, else the ones on screen);
+//   - ?voices=56,111 lists the voice-overs this viewer has (a Premium one may be missing).
+//   - ?startDelay=<ms>: the first play takes this long to start (a slow first frame).
+// The page's address sets the start: ?t=56&s=1&e=1&time=0&block=0&rate=1&started=0&voices=56,111
+;(() => {
+  const params = new URLSearchParams(location.search)
+  const CATALOG = {
+    56: { 1: 5, 2: 3 },
+    111: { 1: 5 }, // LostFilm has no second season
+    999: { 1: 5, 2: 3 }, // a Premium voice-over: not every viewer has it
+  }
+  const NAMES = { 56: 'Дубляж', 111: 'LostFilm', 999: 'Премиум' }
+  const STEP_MS = 100
+  const EVENT_DELAY_MS = 30
+  const FILE_LOAD_MS = 300
+
+  const state = {
+    playing: false,
+    time: Number(params.get('time') || 0),
+    started: params.get('started') === '1',
+    block: params.get('block') === '1',
+    rate: Number(params.get('rate') || 1),
+    startDelay: Number(params.get('startDelay') || 0),
+    starting: false,
+    plays: 0,
+  }
+  let pressed = false
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => (pressed = true), true)
+  const emit = (event, data) => setTimeout(() => window.PlayerjsEvents?.(event, 'cdnplayer', data), EVENT_DELAY_MS)
+  const timeNode = () => document.getElementById('fake-time')
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+  window.PlayerjsEvents = function () {}
+  window.CDNPlayer = {
+    api(command, value) {
+      switch (command) {
+        case 'play':
+          if (state.playing) return
+          if (state.block && !pressed) return
+          if (!state.started && state.startDelay) {
+            if (state.starting) return
+            state.starting = true
+            setTimeout(() => {
+              state.starting = false
+              state.playing = true
+              state.started = true
+              state.plays++
+              emit('play')
+            }, state.startDelay)
+            return
+          }
+          state.playing = true
+          state.started = true
+          state.plays++
+          emit('play')
+          return
+        case 'pause':
+          if (!state.playing) return
+          state.playing = false
+          emit('pause')
+          return
+        case 'seek':
+          if (!state.started) return
+          state.time = Math.max(0, Number(value) || 0)
+          emit('seek', state.time)
+          return
+        case 'time':
+          return state.time
+        case 'playing':
+          return state.playing
+        case 'started':
+          return state.started
+        case 'duration':
+          return 3600
+      }
+    },
+  }
+  setInterval(() => {
+    if (state.playing) state.time += (STEP_MS / 1000) * state.rate
+    const node = timeNode()
+    if (node) node.textContent = clock(state.time)
+  }, STEP_MS)
+
+  // ---------- The site's lists ----------
+  let translator = params.get('t') || '56'
+  let season = params.get('s') || '1'
+  let episode = params.get('e') || '1'
+
+  function buildVoices() {
+    const voices = (params.get('voices') || '56,111').split(',')
+    document.getElementById('translators-list').innerHTML = voices
+      .map(id => `<li class="b-translator__item${id === translator ? ' active' : ''}" data-translator_id="${id}" title="${NAMES[id]}">${NAMES[id]}</li>`)
+      .join('')
+  }
+
+  function build() {
+    const seasons = document.getElementById('simple-seasons-tabs')
+    const episodes = document.getElementById('simple-episodes-tabs')
+    const plan = CATALOG[translator]
+    seasons.innerHTML = Object.keys(plan)
+      .map(s => `<li class="b-simple_season__item${s === season ? ' active' : ''}" data-tab_id="${s}">Сезон ${s}</li>`)
+      .join('')
+    episodes.innerHTML = Object.entries(plan)
+      .map(
+        ([s, count]) =>
+          `<ul class="b-simple_episodes__list" id="simple-episodes-list-${s}"${s === season ? '' : ' hidden'}>` +
+          Array.from({ length: count }, (_, i) => {
+            const e = String(i + 1)
+            const active = s === season && e === episode ? ' active' : ''
+            return `<li class="b-simple_episode__item${active}" data-season_id="${s}" data-episode_id="${e}">Серия ${e}</li>`
+          }).join('') +
+          '</ul>',
+      )
+      .join('')
+  }
+
+  function loadFile() {
+    // A new file: from its beginning; a film that was playing goes on playing. Playerjs reports a seek
+    // of its own as the file starts.
+    state.time = 0
+    emit('new')
+    if (state.started) emit('seek', 0)
+  }
+
+  document.addEventListener('click', event => {
+    const voice = event.target.closest('.b-translator__item')
+    if (voice && !voice.classList.contains('active')) {
+      document.querySelectorAll('.b-translator__item').forEach(node => node.classList.toggle('active', node === voice))
+      translator = voice.dataset.translator_id
+      const plan = CATALOG[translator]
+      const wantSeason = voice.dataset.cnys_season || season
+      const wantEpisode = voice.dataset.cnys_episode || episode
+      delete voice.dataset.cnys_season
+      delete voice.dataset.cnys_episode
+      season = '1'
+      episode = '1'
+      build()
+      setTimeout(() => {
+        if (wantSeason && plan[wantSeason] && Number(wantEpisode) <= plan[wantSeason]) {
+          season = wantSeason
+          episode = wantEpisode
+          build()
+        }
+        loadFile()
+      }, FILE_LOAD_MS)
+      return
+    }
+    const tab = event.target.closest('.b-simple_season__item')
+    if (tab) {
+      document.querySelectorAll('.b-simple_season__item').forEach(node => node.classList.toggle('active', node === tab))
+      document.querySelectorAll('.b-simple_episodes__list').forEach(list => (list.hidden = list.id !== `simple-episodes-list-${tab.dataset.tab_id}`))
+      return
+    }
+    const item = event.target.closest('.b-simple_episode__item')
+    if (item && !item.classList.contains('active')) {
+      document.querySelectorAll('.b-simple_episode__item').forEach(node => node.classList.toggle('active', node === item))
+      season = item.dataset.season_id
+      episode = item.dataset.episode_id
+      setTimeout(loadFile, FILE_LOAD_MS)
+    }
+  })
+
+  window.__fake = {
+    state,
+    setRate: rate => (state.rate = rate),
+    choice: () => ({ translator, season, episode }),
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    buildVoices()
+    build()
+  })
+})()

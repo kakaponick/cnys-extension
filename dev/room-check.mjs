@@ -1,7 +1,7 @@
-// Checks the room button and the sync between two viewers without the site's player.
+// Checks the room pill and the sync between two viewers without the site's player.
 // The player is refused in some regions («видео не доступно в вашем регионе»); then content.js never loads
-// hdrezka/cnys.js and the room cannot be tried by hand. This script puts a stand-in player on the page:
-// an #oframecdnplayer node, window.CDNPlayer with the api() calls cnys.js uses, and PlayerjsEvents.
+// hdrezka/room.js and the room cannot be tried by hand. This script puts a stand-in player on the page:
+// an #oframecdnplayer node, window.CDNPlayer with the api() calls room.js uses, and PlayerjsEvents.
 //
 // Usage: npm run browser (in another terminal), then npm run room-check -- <title page url>
 // Prints the state of the button for both viewers and exits with 1 when the sync did not happen.
@@ -51,7 +51,7 @@ const bar = page =>
     state: document.querySelector('.cnys-room')?.dataset.state,
     status: document.querySelector('.cnys-room__status')?.textContent,
     count: document.querySelector('.cnys-room__count')?.textContent,
-    note: document.querySelector('.cnys-room__note')?.textContent,
+    line: document.querySelector('.cnys-room-toast')?.textContent,
     time: window.__standIn?.time,
   }))
 const waitState = (page, states) =>
@@ -67,7 +67,7 @@ const first = await viewer(url, 754)
 await waitState(first, ['off', 'invite'])
 console.log('первый зритель, один на странице:', await bar(first))
 
-await first.click('.cnys-room__tile')
+await first.click('.cnys-room__pill')
 await waitState(first, ['waiting', 'live'])
 console.log('первый открыл комнату:', await bar(first))
 
@@ -76,9 +76,13 @@ const outsider = await viewer(`${url}#cnys`, 99)
 await waitState(outsider, ['waiting', 'live'])
 expect('зритель без приглашения остался в своей комнате один', (await bar(outsider)).state === 'waiting')
 
-// The second viewer comes by the link the bar copies: it ends with #cnys=<code> and joins at once.
+// The second viewer comes by the link the bar copies: it ends with #cnys=<code>, and the card over the
+// player asks for the press that joins.
 const code = await first.evaluate(() => sessionStorage.getItem(`cnys-room:${location.pathname}`))
 const second = await viewer(`${url}#cnys=${code}`, 10)
+await second.waitForSelector('.cnys-room-card:not([hidden]) .cnys-room-card__go', { timeout: 60000 })
+expect('второму зрителю предложено присоединиться', (await bar(second)).state === 'invite')
+await second.click('.cnys-room-card__go')
 await waitState(second, ['live'])
 await second.waitForTimeout(2500)
 const joined = await bar(second)

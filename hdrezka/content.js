@@ -1,20 +1,27 @@
 // Runs at document_idle: by then the site has built the player.
 // Layout and page furniture live in shell.js, cards.js, home.js, title.js and account.js.
 
-// The site's ids of a voice-over, a season and an episode (the same form cnys.js accepts from a room).
+// The site's ids of a voice-over, a season and an episode (the same form room.js accepts from a room).
 const PLAYER_ID = /^\d{1,6}$/
+// An invitation to watch together (room.js): #cnys=<code>, or a bare #cnys.
+const INVITE_HASH = /^#cnys(=|$)/
+const INVITE_NOTE_MS = 9000
 
 // Title page with Playerjs
 if ($('#oframecdnplayer')) {
   run('player scripts', initCnysScripts)
+} else if (INVITE_HASH.test(location.hash)) {
+  run('invitation without a player', noteInviteWithoutPlayer)
 }
 
 run('controls', fixMovieControls)
 run('year navigation', initYearNavigation)
 
 function initCnysScripts() {
-  // cnys.js: rooms; player.js: the player's controls (player.css).
-  const scripts = ['hdrezka/cnys.js', 'hdrezka/player.js']
+  // cnys.js: the player's keys, poster and position; room.js: watching together; player.js: the
+  // player's controls (player.css). In this order: room.js hears the player after cnys.js, and is ready
+  // for the bar player.js builds.
+  const scripts = ['hdrezka/cnys.js', 'hdrezka/room.js', 'hdrezka/player.js']
 
   scripts.forEach(script => {
     const s = document.createElement('script')
@@ -22,6 +29,18 @@ function initCnysScripts() {
     s.async = false
     document.head.appendChild(s)
   })
+}
+
+// An invitation opened where the site gives no player (the region's stub): watching together cannot
+// start, and the viewer is told why instead of waiting for a room that never comes.
+function noteInviteWithoutPlayer() {
+  const restricted = $('.b-player__restricted')
+  const text = restricted
+    ? 'Вас пригласили посмотреть вместе, но в вашем регионе сайт не показывает это видео.'
+    : 'Вас пригласили посмотреть вместе, но на этой странице нет плеера.'
+  const note = h('div', { class: 'cnys-room-notice', role: 'status', text })
+  document.body.append(note)
+  setTimeout(() => note.remove(), INVITE_NOTE_MS)
 }
 
 // Keeps the season and the episode when the voice-over changes (the site resets them),
