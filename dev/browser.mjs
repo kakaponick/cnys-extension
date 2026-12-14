@@ -18,7 +18,7 @@ const url = process.argv[2] || 'https://rezka.ag/'
 // with "_" (node_modules has them), so load a copy of the extension files only.
 rmSync(extDir, { recursive: true, force: true })
 mkdirSync(extDir, { recursive: true })
-for (const entry of ['manifest.json', 'hdrezka', 'images', 'socket.io.min.js']) {
+for (const entry of ['manifest.json', 'hdrezka', 'images']) {
   cpSync(join(root, entry), join(extDir, entry), { recursive: true })
 }
 

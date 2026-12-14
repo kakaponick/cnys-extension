@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const extDir = join(root, '.dev', 'ext')
 const port = process.env.CNYS_CDP_PORT || '9333'
 
-for (const entry of ['manifest.json', 'hdrezka', 'images', 'socket.io.min.js']) {
+for (const entry of ['manifest.json', 'hdrezka', 'images']) {
   cpSync(join(root, entry), join(extDir, entry), { recursive: true, force: true })
 }
 

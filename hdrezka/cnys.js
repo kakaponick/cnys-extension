@@ -1,8 +1,16 @@
 // Runs in the page's own world (injected by content.js): it needs the site's player object.
-// The server counts everyone with the extension on this page. A room is private: its key is the page path
-// plus a random code that only the invitation link carries. The room button opens a room or joins the
-// invited one, and turns on the exchange of play, pause and seek for this viewer.
-const socketUrl = 'https://cnys.fly.dev/'
+// The server counts everyone with the extension on this page. A room is private: the page plus a random
+// code that only the invitation link carries. The room button opens a room or joins the invited one, and
+// turns on the exchange of play, pause and seek for this viewer.
+// The sync server (repo kakaponick/cnys): a WebSocket per page, JSON messages {"e": event, "d": data}.
+// The domain is ours, so the server can move to another host without a new version of the extension.
+const socketUrl = 'wss://cnys.xn--c6t.net/ws'
+const RECONNECT_FIRST_MS = 1000
+const RECONNECT_MAX_MS = 30000
+// Cloudflare closes a WebSocket that is silent for 100 seconds; the server answers the ping by itself.
+const HEARTBEAT_MS = 30000
+const HEARTBEAT_PING = 'ping'
+const HEARTBEAT_PONG = 'pong'
 const logging = true
 // The link the bar copies ends with #cnys=<code>. A bare #cnys (the «Смотреть вместе» button of the home
 // page) opens a room of one's own.
@@ -118,7 +126,7 @@ function renderRoom() {
   if (!socket.connected && !connectFailed) {
     state = 'connecting'
     status = 'Подключение'
-    tip = 'Подключаемся к комнате: сервер отвечает не сразу, до полминуты'
+    tip = 'Подключаемся к серверу комнат'
   } else if (!socket.connected) {
     state = 'offline'
     status = 'Нет связи'
@@ -194,8 +202,93 @@ function announce(message) {
   setTimeout(() => toast.remove(), 2200)
 }
 
-const socket = io(socketUrl)
+// The connection to the sync server, with the few calls of a Socket.IO client this file uses: on, once,
+// off, onAny, emit, connect, disconnect, connected and id. 'connect' comes once the server has named the
+// socket; a lost connection is tried again, sooner first, then every RECONNECT_MAX_MS.
+function roomSocket(url) {
+  const handlers = new Map()
+  const anyHandlers = []
+  let ws = null
+  let wanted = true
+  let retryTimer = 0
+  let retryDelay = RECONNECT_FIRST_MS
+  let heartbeat = 0
+
+  const listen = (event, fn, once) => {
+    if (!handlers.has(event)) handlers.set(event, new Set())
+    handlers.get(event).add({ fn, once })
+    return socket
+  }
+  const fire = (event, data, fromServer) => {
+    if (fromServer) anyHandlers.forEach(fn => fn(event, data))
+    const set = handlers.get(event)
+    if (!set) return
+    for (const handler of [...set]) {
+      if (handler.once) set.delete(handler)
+      handler.fn(data)
+    }
+  }
+
+  function open() {
+    clearTimeout(retryTimer)
+    const current = new WebSocket(url)
+    ws = current
+    current.onmessage = ({ data }) => {
+      if (data === HEARTBEAT_PONG) return
+      let packet
+      try {
+        packet = JSON.parse(data)
+      } catch {
+        return
+      }
+      if (typeof packet?.e !== 'string') return
+      if (packet.e !== 'hello') return fire(packet.e, packet.d, true)
+      socket.id = String(packet.d)
+      socket.connected = true
+      retryDelay = RECONNECT_FIRST_MS
+      heartbeat = setInterval(() => current.send(HEARTBEAT_PING), HEARTBEAT_MS)
+      fire('connect')
+    }
+    current.onclose = () => {
+      if (ws !== current) return
+      ws = null
+      clearInterval(heartbeat)
+      const was = socket.connected
+      socket.connected = false
+      socket.id = ''
+      fire(was ? 'disconnect' : 'connect_error')
+      if (!wanted) return
+      retryTimer = setTimeout(open, retryDelay)
+      retryDelay = Math.min(retryDelay * 2, RECONNECT_MAX_MS)
+    }
+  }
+
+  const socket = {
+    id: '',
+    connected: false,
+    on: (event, fn) => listen(event, fn, false),
+    once: (event, fn) => listen(event, fn, true),
+    off: event => (handlers.delete(event), socket),
+    onAny: fn => anyHandlers.push(fn),
+    emit(event, data) {
+      if (socket.connected) ws.send(JSON.stringify(data === undefined ? { e: event } : { e: event, d: data }))
+    },
+    connect() {
+      wanted = true
+      if (!ws) open()
+    },
+    disconnect() {
+      wanted = false
+      clearTimeout(retryTimer)
+      ws?.close()
+    },
+  }
+  open()
+  return socket
+}
+
 const pageName = location.pathname
+const socket = roomSocket(`${socketUrl}?page=${encodeURIComponent(pageName)}`)
 
 // The room's code: from the invitation link, else the one this tab opened before, else made when the
 // room is opened or its link is copied.
@@ -215,7 +308,6 @@ function ensureRoomCode() {
   } catch {}
   return roomCode
 }
-const roomKey = () => `${pageName}#${ensureRoomCode()}`
 
 // What a room may put into the player: a position in seconds, and the site's numeric ids.
 const toSeekTime = value => {
@@ -231,16 +323,13 @@ socket.onAny(event => {
   log(`Socket Event: ${event}`)
 })
 
-var ping = () => socket.emit('ping', Date.now())
-
 socket.on('connect', () => {
   console.log('%c🦄 CNYS connected', 'font-size: 20px')
-  socket.emit('page-join', pageName)
   connectFailed = false
   syncOthers = 0
   renderRoom()
   // Connected again after a break: the server has forgotten the room, so it is entered again.
-  if (isCnysConnected) socket.emit('sync-join', roomKey())
+  if (isCnysConnected) socket.emit('sync-join', ensureRoomCode())
   // A link copied from the bar ends with #cnys=<code>: its recipient joins at once.
   else if (hashRoom) enableSocketEvents()
 })
@@ -267,10 +356,13 @@ socket.on('sync-count-changed', count => {
   syncOthers = Math.max(0, Number(count) || 0)
   renderRoom()
 })
-socket.on('pong', timestamp => console.log(`Ping - ${Date.now() - timestamp}ms`))
-
 roomToggle.addEventListener('click', () => {
-  if (!socket.connected) return socket.connect()
+  if (!socket.connected) {
+    // Tried again at once: the tile says so instead of «Нет связи» until the server answers.
+    connectFailed = false
+    renderRoom()
+    return socket.connect()
+  }
   !isCnysConnected ? enableSocketEvents() : disableSocketEvents()
 })
 
@@ -362,7 +454,7 @@ async function enableSocketEvents() {
     announce(`Синхронизировано: ${clock(time)}`)
   })
 
-  socket.emit('sync-join', roomKey())
+  socket.emit('sync-join', ensureRoomCode())
   socket.emit('cnys-me', socket.id)
 }
 

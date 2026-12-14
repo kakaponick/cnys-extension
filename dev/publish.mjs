@@ -16,7 +16,7 @@ import { crc32, deflateRawSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 
 const ITEM = 'aoccggejlccnodmfimkkfmpdkpgfonbb'
-const ENTRIES = ['manifest.json', 'hdrezka', 'images', 'socket.io.min.js']
+const ENTRIES = ['manifest.json', 'hdrezka', 'images']
 const API = 'https://chromewebstore.googleapis.com'
 const SCOPE = 'https://www.googleapis.com/auth/chromewebstore'
 

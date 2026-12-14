@@ -63,7 +63,6 @@ const expect = (label, ok) => {
   if (!ok) failed = true
 }
 
-// The sync server sleeps when idle: the first connection may take half a minute.
 const first = await viewer(url, 754)
 await waitState(first, ['off', 'invite'])
 console.log('первый зритель, один на странице:', await bar(first))

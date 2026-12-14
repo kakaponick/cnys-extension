@@ -14,7 +14,7 @@ run('year navigation', initYearNavigation)
 
 function initCnysScripts() {
   // cnys.js: rooms; player.js: the player's controls (player.css).
-  const scripts = ['socket.io.min.js', 'hdrezka/cnys.js', 'hdrezka/player.js']
+  const scripts = ['hdrezka/cnys.js', 'hdrezka/player.js']
 
   scripts.forEach(script => {
     const s = document.createElement('script')
