@@ -25,6 +25,7 @@ html.cnys body #oframecdnplayer > .cnys-pl {
   --pad-x: clamp(12px, 2.2cqw, 40px);
   --pad-b: clamp(8px, 1.4cqh, 24px);
   --btn: clamp(44px, 3.4cqw, 52px); /* 44 px at least: a finger's target */
+  --chip: 36px; /* a button inside a sign (the pasted link's way back): its hit area still grows to --btn */
   --icon: clamp(22px, 1.9cqw, 30px);
   --row-font: 500 clamp(13px, 1.05cqw, 17px) / 1 var(--font);
   position: absolute !important;
@@ -174,13 +175,20 @@ html.cnys body .cnys-pl__away[hidden] {
   display: none;
 }
 
+/* The open settings hold the way back themselves; the sign under them would peek out of their corner. */
+html.cnys body .cnys-pl.is-menu .cnys-pl__away {
+  opacity: 0;
+  pointer-events: none;
+}
+
 html.cnys body .cnys-pl__away > svg {
   flex: none;
   color: var(--c-accent);
 }
 
 html.cnys body .cnys-pl__away-back {
-  min-height: 36px;
+  position: relative;
+  min-height: var(--chip);
   padding: 0 var(--s-4);
   border-radius: var(--r-full);
   background: var(--c-tint-3);
@@ -188,6 +196,13 @@ html.cnys body .cnys-pl__away-back {
   font: inherit;
   font-weight: 600;
   transition: background-color var(--fast) var(--ease);
+}
+
+/* --chip to the eye inside the sign, --btn to a finger. */
+html.cnys body .cnys-pl__away-back::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--chip) - var(--btn)) / 2) 0;
 }
 
 html.cnys body .cnys-pl__away-back:hover {
@@ -794,7 +809,7 @@ html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
 
 html.cnys body .cnys-pl__caption {
   display: block;
-  margin: var(--s-3) 0 var(--s-1);
+  margin: var(--s-2) 0 var(--s-1);
   padding: 0 var(--s-3);
   color: rgb(255 255 255 / 0.64);
   font: var(--t-micro);
@@ -828,7 +843,7 @@ html.cnys body .cnys-pl__paste {
 html.cnys body .cnys-pl__field {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: var(--btn);
   margin: 0;
   padding: 0 var(--s-3);
   border: 1px solid var(--c-line);
@@ -841,17 +856,16 @@ html.cnys body .cnys-pl__field {
 }
 
 html.cnys body .cnys-pl__field::placeholder {
-  color: rgb(255 255 255 / 0.4);
+  color: var(--c-text-3);
 }
 
 html.cnys body .cnys-pl__field:hover {
   background: var(--c-tint-2);
 }
 
+/* The keyboard ring of base.css marks the focus; the field only lightens under it. */
 html.cnys body .cnys-pl__field:focus {
-  border-color: rgb(255 255 255 / 0.4);
   background: var(--c-tint-2);
-  outline: none;
 }
 
 html.cnys body .cnys-pl__field[aria-invalid="true"] {
@@ -860,7 +874,7 @@ html.cnys body .cnys-pl__field[aria-invalid="true"] {
 
 html.cnys body .cnys-pl__go {
   flex: none;
-  height: 40px;
+  height: var(--btn);
   padding: 0 var(--s-4);
   border-radius: var(--r-m);
   background: var(--c-accent);
@@ -880,7 +894,7 @@ html.cnys body .cnys-pl__go:focus-visible {
 }
 
 html.cnys body .cnys-pl__note {
-  margin: var(--s-2) 0 var(--s-1);
+  margin: var(--s-2) 0 0;
   padding: 0 var(--s-3);
   color: rgb(255 255 255 / 0.56);
   font: var(--t-micro);

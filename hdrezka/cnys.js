@@ -43,10 +43,9 @@ window.addEventListener('load', event => {
 })
 
 // Position for «Продолжить просмотр»: the extension's own history lives in the content script. A link
-// pasted into the player (player.js marks <html> with FOREIGN meanwhile) is not the episode's.
-const FOREIGN = 'cnys-foreign'
+// pasted into the player is not the episode's: player.js answers window.cnysForeign() while one plays.
 setInterval(() => {
-  if (!player.api('playing') || document.documentElement.classList.contains(FOREIGN)) return
+  if (!player.api('playing') || window.cnysForeign?.()) return
   const active = selector => document.querySelector(selector)
   window.postMessage({
     cnys: 'progress',
