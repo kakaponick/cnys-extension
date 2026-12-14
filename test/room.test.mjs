@@ -7,7 +7,8 @@ import { bench } from './harness.mjs'
 
 let b
 let seq = 0
-const freshPath = (query = '') => `/series/test/${Date.now()}-${++seq}.html${query}`
+// A title page of the site's shape (the server takes no other), a new one for each test.
+const freshPath = (query = '') => `/series/test/${++seq}-run-${Date.now()}.html${query}`
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const near = (a, b, within) => Math.abs(a - b) <= within
 
