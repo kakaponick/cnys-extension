@@ -103,7 +103,7 @@ aloneTest('opening a room: one press opens it, copies the invitation and shows t
   const link = await host.clipboard()
   assert.match(link, /\/series\/test\/.+\.html#cnys=[0-9a-f]{32}$/)
   assert.equal(await host.page.inputValue('.cnys-room__url'), link)
-  assert.match(await host.page.textContent('.cnys-room__copy'), /Скопировано/)
+  assert.match(await host.page.textContent('.cnys-room__copy'), /Ссылка скопирована/)
   assert.equal(await host.page.textContent('.cnys-room__title'), 'Только вы')
   assert.equal(await host.page.evaluate(() => !!document.activeElement?.matches('.cnys-room__copy.is-done')), true)
   assert.equal(await host.page.getAttribute('.cnys-room__pill', 'aria-expanded'), 'true')
@@ -128,6 +128,9 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   // The button counts the others, not the one who looks at it, and its tooltip says so.
   assert.equal(await host.count(), '1')
   assert.equal(await host.page.getAttribute('.cnys-room__pill', 'title'), 'В комнате вы и ещё 1 участник')
+  // The sheet seats the other one, and says the film goes in step.
+  assert.equal(await host.page.locator('.cnys-room__seat.is-other').count(), 1)
+  assert.equal(await host.page.textContent('.cnys-room__text'), 'Просмотр синхронизирован')
   await host.waitToast('Участник присоединился')
   await guest.waitToast('Просмотр синхронизирован · ')
   assert.equal(new URL(guest.page.url()).hash, '')
