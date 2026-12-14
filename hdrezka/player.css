@@ -302,6 +302,12 @@ html.cnys body .cnys-pl.is-waiting .cnys-pl__spin {
   animation: cnys-pl-spin 800ms linear infinite;
 }
 
+/* No frame to wait over (the first play, a new file): a black picture with nothing on it reads as broken,
+   so the ring turns at once. */
+html.cnys body .cnys-pl.is-waiting.is-blank .cnys-pl__spin {
+  transition-delay: 0s;
+}
+
 /* Switching the voice-over or the episode (title.js puts cnys-switching on the page and the coming
    choice in --cnys-switching): the site fetches the new file for a second or more while the old frame
    stays up. The frame dims, the ring turns at once, the choice is written under it, and the middle

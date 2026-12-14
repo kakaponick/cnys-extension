@@ -88,6 +88,16 @@
   const ROOM_TOGETHER = 'live' // the room's state with others in it
   const ROOM_LINK_EVENT = 'cnys-room-link' // to room.js: a link pasted on a refused title, for the others
   const PLAYFROM = 'pljsplayfrom' // Playerjs's saved places in localStorage
+  // A file on its way (showSwitch): the state on <html> that title.js sets for a voice-over or an episode, the
+  // words under the ring on the stage, and how long it is shown at most.
+  const SWITCHING = 'cnys-switching'
+  const SWITCH_LABEL = '--cnys-switching'
+  const STAGE = '#player'
+  const PLAYER_VIDEO = '#oframecdnplayer video'
+  const SWITCH_SHOWN_MAX = 8000 // ms
+  const SWITCH_STEP = 150 // ms between looks at the incoming file
+  const LINK_LABEL = 'Поток по ссылке'
+  const ROOM_LINK_LABEL = 'Поток комнаты'
   const QUALITY_PAGE = 'quality' // the settings' page of qualities, their links and the field for one's own
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
@@ -230,9 +240,39 @@
       for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value)
     } catch {}
   }
+  // A file on its way that CNYS put in (a quality, a link, the episode back, the next episode): the player says
+  // so as title.js does for a voice-over or an episode (player.css, cnys-switching). The old frame dims under a
+  // turning ring with what is coming written under it, until the new file has a frame (or, untilFrame false,
+  // until the caller ends it), and SWITCH_SHOWN_MAX at most. Ends only its own: a switch begun since keeps
+  // the state.
+  const showSwitch = (label, { untilFrame = true } = {}) => {
+    const stage = document.querySelector(STAGE) || root
+    const playerVideo = () => document.querySelector(PLAYER_VIDEO)
+    const before = playerVideo()?.currentSrc || ''
+    const value = JSON.stringify(label)
+    stage.style.setProperty(SWITCH_LABEL, value)
+    root.classList.add(SWITCHING)
+    const since = Date.now()
+    const framed = () => {
+      const v = playerVideo()
+      return !!v && !!v.currentSrc && v.currentSrc !== before && v.readyState >= 2
+    }
+    const end = () => {
+      clearInterval(timer)
+      if (stage.style.getPropertyValue(SWITCH_LABEL) !== value) return
+      root.classList.remove(SWITCHING)
+      stage.style.removeProperty(SWITCH_LABEL)
+    }
+    const timer = setInterval(() => {
+      if ((untilFrame && framed()) || Date.now() - since > SWITCH_SHOWN_MAX) end()
+    }, SWITCH_STEP)
+    return { end, framed }
+  }
+
   // The link in, paused where it starts: what the room hands a refused title, and a paste there while others
   // watch (the room says where to go). startForeign plays it as well.
-  const loadForeign = link => {
+  const loadForeign = (link, label = LINK_LABEL) => {
+    showSwitch(label)
     if (!foreign) {
       foreign = { time: Number(api('time')) || 0, places: savedPlaces(), choice: choiceKey(), back: null, link }
       // Kept aside and taken away: Playerjs would start the pasted link at the episode's place.
@@ -258,15 +298,18 @@
   }
   // The episode back, as the site's own switch hands it over (file, subtitles, frames), where it stood, paused.
   // The seek waits for the episode's own file: right after api('file') the player still answers for the old.
+  // Shown from the press, the site's answer included, until the episode stands where it stood.
   const backToEpisode = () => {
     const mine = foreign
     if (!mine) return Promise.resolve()
-    mine.back ||= (async () => {
+    if (mine.back) return mine.back
+    const shown = showSwitch(`Возвращаем ${isSeries() ? 'серию' : 'фильм'}`, { untilFrame: false })
+    mine.back = (async () => {
       const answer = await streamAnswer()
-      if (foreign !== mine) return
+      if (foreign !== mine) return shown.end()
       api('pause')
       endForeign()
-      const video = document.querySelector('#oframecdnplayer video')
+      const video = document.querySelector(PLAYER_VIDEO)
       const was = video?.currentSrc
       setFile('file', answer.url)
       if (answer.subtitle) setFile('subtitle', answer.subtitle)
@@ -274,15 +317,23 @@
       const load = loads
       const until = Date.now() + BACK_SEEK_WAIT
       const seek = () => {
-        if (foreign || loads !== load) return
-        const now = document.querySelector('#oframecdnplayer video')
-        if (now && now.currentSrc && now.currentSrc !== was && now.readyState >= 1 && Number(api('duration')) > 0) api('seek', mine.time)
-        else if (Date.now() < until) setTimeout(seek, BACK_SEEK_STEP)
+        if (foreign || loads !== load) return shown.end()
+        const now = document.querySelector(PLAYER_VIDEO)
+        if (now && now.currentSrc && now.currentSrc !== was && now.readyState >= 1 && Number(api('duration')) > 0) {
+          now.addEventListener('seeked', shown.end, { once: true })
+          api('seek', mine.time)
+        } else if (Date.now() < until) setTimeout(seek, BACK_SEEK_STEP)
+        else shown.end()
       }
       seek()
-    })().finally(() => {
-      mine.back = null
-    })
+    })()
+      .catch(error => {
+        shown.end()
+        throw error
+      })
+      .finally(() => {
+        mine.back = null
+      })
     return mine.back
   }
   // The site put a file in itself (its switch; player.js's api wrapper hears it), or the voice-over or episode
@@ -305,7 +356,7 @@
       if (typeof heard === 'function') heard(event, id, data)
     }
     // room.js on a refused title: the room's link comes in through here, and the room asks what plays.
-    window.cnysTakeLink = link => refused && isStreamLink(link) && loadForeign(link)
+    window.cnysTakeLink = link => refused && isStreamLink(link) && loadForeign(link, ROOM_LINK_LABEL)
     // cnys.js keeps the extension's history: it asks before it writes a position.
     window.cnysForeign = () => !!foreign
     // A tab closed or left with a pasted link on: Playerjs's places go back as they were.
@@ -762,29 +813,20 @@
     // The neighbouring episode: pressed as the viewer would press it, then played once the site switched.
     // The site marks it active at once and loads the file after; a play sent before the file is there is
     // lost, so the wait is for another source with a frame ready (as title.js's switchTo waits). Meanwhile
-    // the player shows it is loading (cnys-switching, player.css).
+    // the player shows it is loading (showSwitch).
     const nextEpisode = () => {
       const next = activeEpisode()?.nextElementSibling
       if (!next) return
-      const playerVideo = () => document.querySelector('#oframecdnplayer video')
-      const before = playerVideo()?.currentSrc || ''
+      const shown = showSwitch(`${next.dataset.episode_id} серия`, { untilFrame: false })
       next.click()
-      // The coming episode is set on the stage, as title.js sets it: a variable changed on <html> restyles
-      // every node of the page (20–30 ms, against 2–9 on the stage).
-      const stage = document.querySelector('#player') || root
-      stage.style.setProperty('--cnys-switching', JSON.stringify(`${next.dataset.episode_id} серия`))
-      root.classList.add('cnys-switching')
       const since = Date.now()
       const wait = setInterval(() => {
         const active = next.classList.contains('active')
-        const v = playerVideo()
-        const ready = active && v && v.currentSrc && v.currentSrc !== before && v.readyState >= 2
-        if (!ready && Date.now() - since < 8000) return
+        if (!(active && shown.framed()) && Date.now() - since < SWITCH_SHOWN_MAX) return
         clearInterval(wait)
-        root.classList.remove('cnys-switching')
-        stage.style.removeProperty('--cnys-switching')
+        shown.end()
         if (active) api('play')
-      }, 150)
+      }, SWITCH_STEP)
     }
 
     ui.big.addEventListener('click', () => api('play'))
@@ -980,6 +1022,11 @@
       }
       // Playerjs takes the index in the list for all three: a speed of 1 given as a number is the second
       // speed of the list, not the normal one.
+      // Another quality is another file, a second or two away: the frame goes black while it loads.
+      if (key === 'quality') {
+        const name = (api('qualities') || [])[value]
+        if (name && name !== api('quality')) showSwitch(`Качество ${name}`)
+      }
       api(key, value)
       setTimeout(() => {
         paintSubtitles()
@@ -1498,14 +1545,30 @@
       })
       v.addEventListener('pause', paintPlay)
       v.addEventListener('ended', paintPlay)
+      // The ring (player.css): while a playing film waits for data, and while a seek looks for its frame,
+      // paused or not (a paused frame left standing at the old time looks like a seek that did nothing).
+      // With no frame to show (a new file, the first play) it turns at once; over a frame, only when the
+      // wait lasts.
       v.addEventListener('waiting', () => set('is-waiting', !v.paused))
-      v.addEventListener('seeking', () => set('is-waiting', !v.paused))
+      // The time and the knob go where the seek goes at once, whoever sought (the room, Playerjs): the old
+      // time standing under a ring reads as a seek that did not happen.
+      v.addEventListener('seeking', () => {
+        set('is-waiting', true)
+        if (!dragging) paintTime(v.currentTime, true)
+      })
       v.addEventListener('seeked', () => {
         set('is-waiting', false)
         if (!dragging) paintTime(v.currentTime, true)
         if (!started) paintPlay()
       })
-      v.addEventListener('canplay', () => set('is-waiting', false))
+      v.addEventListener('canplay', () => set('is-waiting', v.seeking))
+      v.addEventListener('emptied', () => set('is-blank', true))
+      v.addEventListener('loadeddata', () => set('is-blank', false))
+      // A file that cannot load turns no ring for ever.
+      v.addEventListener('error', () => {
+        set('is-waiting', false)
+        set('is-blank', false)
+      })
       v.addEventListener('timeupdate', () => {
         if (!playing() && !dragging) paintTime(v.currentTime)
       })
