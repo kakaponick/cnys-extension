@@ -6,12 +6,16 @@ const PLAYER_ID = /^\d{1,6}$/
 // An invitation to watch together (room.js): #cnys=<code>, or a bare #cnys.
 const INVITE_HASH = /^#cnys(=|$)/
 const INVITE_NOTE_MS = 9000
+// The player on a title the site refuses in this region (refused.js): built in the stub's place, without a
+// file, for a stream's link of the viewer's own (player.js's STREAM_ON). false leaves the site's stub.
+const REFUSED_ON = true
 
 // Title page with Playerjs
 if ($('#oframecdnplayer')) {
   run('player scripts', initCnysScripts)
-} else if (INVITE_HASH.test(location.hash)) {
-  run('invitation without a player', noteInviteWithoutPlayer)
+} else {
+  if (REFUSED_ON && $('.b-player > #ownplayer .b-player__restricted')) run('player on a refused title', initRefusedPlayer)
+  if (INVITE_HASH.test(location.hash)) run('invitation without a player', noteInviteWithoutPlayer)
 }
 
 run('controls', fixMovieControls)
@@ -21,8 +25,16 @@ function initCnysScripts() {
   // cnys.js: the player's keys, poster and position; room.js: watching together; player.js: the
   // player's controls (player.css). In this order: room.js hears the player after cnys.js, and is ready
   // for the bar player.js builds.
-  const scripts = ['hdrezka/cnys.js', 'hdrezka/room.js', 'hdrezka/player.js']
+  injectScripts(['hdrezka/cnys.js', 'hdrezka/room.js', 'hdrezka/player.js'])
+}
 
+// A refused title: refused.js builds the site's player without a file, player.js its controls. No
+// cnys.js (the history of a film that is not playing) and no room.js (nothing of the site's to watch together).
+function initRefusedPlayer() {
+  injectScripts(['hdrezka/refused.js', 'hdrezka/player.js'])
+}
+
+function injectScripts(scripts) {
   scripts.forEach(script => {
     const s = document.createElement('script')
     s.src = chrome.runtime.getURL(script)

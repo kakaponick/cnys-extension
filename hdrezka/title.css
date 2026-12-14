@@ -875,6 +875,11 @@ html.cnys body .b-player__restricted__block_message a {
   text-underline-offset: 3px;
 }
 
+/* The stub gives its place to the player CNYS builds there (refused.js), which says the same words. */
+html.cnys.cnys-refused body .b-player > #ownplayer {
+  display: none !important;
+}
+
 /* Site's rating widget: hidden as before; the HDRezka score is a chip on the first screen. */
 
 /* ---------- Section headings below the player ---------- */

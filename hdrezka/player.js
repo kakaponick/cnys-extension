@@ -89,6 +89,15 @@
   const STREAM_PAGE = 'stream' // the settings' page of the stream's link
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
+  const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
+  // A title the site refuses in this region: refused.js built the player without a file, and puts this
+  // class on <html> first. Until a link of the viewer's own plays, the player is bare: no controls, only the
+  // site's word and the field for a link. Every file here is a pasted one: no episode to go back to, no
+  // episode's link to copy, and a switch of episode on the page does not end what plays.
+  const REFUSED = 'cnys-refused'
+  const refused = STREAM_ON && root.classList.contains(REFUSED)
+  const BARE_FIELD = 'cnys-pl-bare-field' // id of the bare player's field
+  const BARE_NOTE = 'cnys-pl-bare-note' // id of the hint (or complaint) under it
   // A playlist the player can take as one file: http(s), a path ending in .m3u8, and none of the characters
   // Playerjs reads as its own syntax ("[720p]a,[1080p]b", "{lang}", "a or b").
   const isStreamLink = text => {
@@ -272,7 +281,7 @@
     endForeign()
   }
   const choiceMoved = () => {
-    if (foreign && choiceKey() !== foreign.choice) siteFile()
+    if (!refused && foreign && choiceKey() !== foreign.choice) siteFile()
   }
   if (STREAM_ON) {
     // While a pasted link plays, the page does not hear the player: the site would save its time as the
@@ -394,7 +403,7 @@
             </div>
             <span class="cnys-pl__time"><span class="cnys-pl__now">0:00</span><span class="cnys-pl__sep"> / </span><span class="cnys-pl__total">0:00</span></span>
           </div>
-          <div class="cnys-pl__deck"></div>
+          ${refused ? '' : '<div class="cnys-pl__deck"></div>'}
           <div class="cnys-pl__group">
             <div class="cnys-pl__room"></div>
             <button class="cnys-pl__btn cnys-pl__next" type="button" title="Следующая серия" hidden>${ICONS.next}</button>
@@ -405,10 +414,24 @@
         </div>
       </div>
       <div class="cnys-pl__menu" id="cnys-pl-menu" role="menu" aria-label="Настройки" hidden></div>
+      ${
+        refused
+          ? `<div class="cnys-pl__bare">
+              <p class="cnys-pl__bare-title">В вашем регионе сайт не показывает это видео</p>
+              <label class="cnys-pl__bare-text" for="${BARE_FIELD}">Его можно смотреть по своей ссылке на поток</label>
+              <form class="cnys-pl__paste" novalidate>
+                <input class="cnys-pl__field" id="${BARE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….m3u8" aria-describedby="${BARE_NOTE}">
+                <button class="cnys-pl__go" type="submit">Смотреть</button>
+              </form>
+              <p class="cnys-pl__note" id="${BARE_NOTE}">${PASTE_HINT}</p>
+            </div>`
+          : ''
+      }
     `
     frame.append(el)
     // title.js waits for this to move the deck (voice-over, season and episode) into the bar, cnys.js to
-    // move the room button there.
+    // move the room button there. A refused title's bar has no slot: the deck stays under the player, as
+    // its choice does not change what plays.
     document.dispatchEvent(new Event('cnys-player-ready'))
 
     const $ = selector => el.querySelector(selector)
@@ -440,6 +463,7 @@
       episode: $('.cnys-pl__episode'),
       away: $('.cnys-pl__away'),
       awayBack: $('.cnys-pl__away-back'),
+      bareField: $(`#${BARE_FIELD}`),
     }
 
     // ---------- State ----------
@@ -545,7 +569,8 @@
       if (season && seasons > 1) parts.push(`${season.dataset.tab_id} сезон`)
       if (episode) parts.push(`${episode.dataset.episode_id} серия`)
       ui.episode.textContent = parts.join(', ')
-      const next = episode?.nextElementSibling
+      // A refused title has no next file to switch to.
+      const next = refused ? null : episode?.nextElementSibling
       ui.next.hidden = !next
       if (next) ui.next.setAttribute('aria-label', `Следующая серия: ${next.dataset.episode_id}`)
       paintSubtitles()
@@ -765,8 +790,10 @@
     // The picture: a click plays or pauses, a double click opens full screen. The click waits a moment for
     // a second one, so a double click sends the room neither a play nor a pause.
     let clickTimer = 0
+    // The bare player (a refused title, no link yet) has nothing to play: a click there is only a click.
+    const bare = () => el.classList.contains('is-bare')
     el.addEventListener('click', event => {
-      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
+      if (bare() || event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
       if (dismiss || menuOpen) {
         if (menuOpen) closeMenu()
         return
@@ -779,7 +806,7 @@
       clickTimer = setTimeout(toggleShown, 220)
     })
     el.addEventListener('dblclick', event => {
-      if (event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
+      if (bare() || event.target.closest('.cnys-pl__bar, .cnys-pl__menu, .cnys-pl__big, .cnys-pl__away, button')) return
       clearTimeout(clickTimer)
       toggleFull()
     })
@@ -966,9 +993,8 @@
     // a field takes a link to watch; while a pasted link plays, the way back. The page is drawn once as it
     // opens; after that the way back and the copy row redraw alone, so the field keeps its text and focus.
     const backWords = () => (isSeries() ? 'Вернуться к серии' : 'Вернуться к фильму')
-    const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'} прямо на плеере`
-    const pasteField = () => ui.menu.querySelector(`#${PASTE_FIELD}`)
-    const pasteNote = () => ui.menu.querySelector(`#${PASTE_NOTE}`)
+    // A field for a link: the page's own, or the bare player's. Its hint (or complaint) is the node it names.
+    const noteOf = field => document.getElementById(field.getAttribute('aria-describedby'))
     const paintStream = () => {
       ui.menu.innerHTML = `
         <button class="cnys-pl__item cnys-pl__head" type="button" data-back>${ICONS.back}<span>Ссылка на поток</span></button>
@@ -982,15 +1008,16 @@
         <p class="cnys-pl__note" id="${PASTE_NOTE}">${PASTE_HINT}</p>`
       paintReturn()
       paintCopy()
-      // Asked now, so the press copies at once (and well inside the clipboard's moment after a click).
-      if (!foreign) streamAnswer().catch(() => {})
+      // Asked now, so the press copies at once (and well inside the clipboard's moment after a click). A
+      // refused title has no file of the site's to ask for.
+      if (!foreign && !refused) streamAnswer().catch(() => {})
     }
     // The way back, there while a pasted link plays. A focus on it when it goes moves to the page's head.
     const paintReturn = () => {
       const slot = ui.menu.querySelector('.cnys-pl__return-slot')
       if (!slot) return
       const held = slot.contains(document.activeElement)
-      slot.innerHTML = foreign
+      slot.innerHTML = foreign && !refused
         ? `<button class="cnys-pl__item cnys-pl__return" type="button" data-act="return">${ICONS.undo}<span>${backWords()}</span></button>`
         : ''
       if (held) (slot.querySelector('button') || ui.menu.querySelector('[data-back]'))?.focus({ preventScroll: true })
@@ -1047,7 +1074,7 @@
             : ''
       if (wrong) {
         if (field) {
-          const note = pasteNote()
+          const note = noteOf(field)
           field.setAttribute('aria-invalid', 'true')
           note.textContent = wrong
           note.classList.add('is-error')
@@ -1070,14 +1097,18 @@
       if (fromKeys) ui.play.focus({ preventScroll: true })
       backToEpisode().catch(() => flash(ICONS.link, 'Ошибка', 'Сайт не отдал серию, попробуйте ещё раз'))
     }
+    // On a refused title everything that plays is a pasted link: no sign says so, and there is no way back.
     const paintAway = () => {
       if (!ui.away) return
-      ui.away.hidden = !foreign
+      ui.away.hidden = !foreign || refused
       ui.awayBack.textContent = backWords()
     }
+    // The bare player: until the first link plays (player.css hides the controls and shows the field).
+    const paintBare = () => set('is-bare', refused && !foreign)
     if (STREAM_ON)
       listeners.add(() => {
         paintAway()
+        paintBare()
         if (!menuOpen) return
         if (menuPage === STREAM_PAGE) {
           paintReturn()
@@ -1085,6 +1116,7 @@
         } else if (!menuPage) renderMenu()
       })
     paintAway()
+    paintBare()
     ui.awayBack?.addEventListener('click', event => {
       if (event.detail > 0) ui.awayBack.blur()
       goBack(event.detail === 0)
@@ -1172,25 +1204,27 @@
         : ui.menu.querySelector(`[data-open="${from}"]`)
       ;(target || ui.menu.querySelector('button'))?.focus({ preventScroll: true })
     })
-    // The field: Enter or «Смотреть» opens the link; a link pasted into it opens at once; typing clears the
-    // complaint under it.
-    ui.menu.addEventListener('submit', event => {
+    // The fields (the page's, the bare player's): Enter or «Смотреть» opens the link; a link pasted into one
+    // opens at once; typing clears the complaint under it.
+    const linkField = node => node.closest?.('.cnys-pl__field')
+    el.addEventListener('submit', event => {
+      const field = event.target.querySelector?.('.cnys-pl__field')
+      if (!field) return
       event.preventDefault()
-      const field = pasteField()
-      if (field) watchLink(field.value.trim(), field)
+      watchLink(field.value.trim(), field)
     })
-    ui.menu.addEventListener('paste', event => {
-      const field = event.target.closest?.(`#${PASTE_FIELD}`)
+    el.addEventListener('paste', event => {
+      const field = linkField(event.target)
       const text = event.clipboardData?.getData('text')?.trim()
       if (!field || !isStreamLink(text)) return
       event.preventDefault()
       field.value = text
       watchLink(text, field)
     })
-    ui.menu.addEventListener('input', event => {
-      const field = event.target.closest?.(`#${PASTE_FIELD}`)
-      const note = pasteNote()
-      if (!field || !note?.classList.contains('is-error')) return
+    el.addEventListener('input', event => {
+      const field = linkField(event.target)
+      const note = field && noteOf(field)
+      if (!note?.classList.contains('is-error')) return
       field.removeAttribute('aria-invalid')
       note.classList.remove('is-error')
       note.textContent = PASTE_HINT
@@ -1275,7 +1309,7 @@
     window.addEventListener(
       'keydown',
       event => {
-        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged()) return
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !engaged() || bare()) return
         const target = event.target
         if (target.closest?.('input:not(.cnys-pl__level), textarea, select, [contenteditable="true"], [contenteditable=""]')) return
         // The deck and the room keep the keys they press and move with; the player's letters (K, J, L, M,
@@ -1404,6 +1438,25 @@
       v.addEventListener('ratechange', () => menuOpen && renderMenu())
     }
     bind(video())
+    // A player built without a file (a refused title) gets its video with the first link, deep in a box it
+    // already had: looked for until it is there.
+    if (!video()) {
+      const appear = new MutationObserver(() => {
+        if (!video()) return
+        appear.disconnect()
+        bind(video())
+        paintVolume()
+      })
+      appear.observe(frame, { childList: true, subtree: true })
+    }
+    // The «Смотреть» button on the first screen (title.js) asks for a play; on a refused title cnys.js, which
+    // answers it elsewhere, is not loaded. The bare player answers with its field, else it plays.
+    if (refused)
+      window.addEventListener('message', event => {
+        if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'play') return
+        if (bare()) ui.bareField?.focus({ preventScroll: true })
+        else api('play')
+      })
     document.addEventListener('fullscreenchange', () => {
       paintFull()
       wake()
@@ -1524,19 +1577,21 @@
       frameOf()
       run()
     }
-    const v = video()
-    v?.addEventListener('play', run)
-    v?.addEventListener('pause', frameOf)
-    v?.addEventListener('seeked', frameOf)
-    v?.addEventListener('loadeddata', frameOf)
+    // Heard on the frame on the way down (media events do not bubble): a video that comes later (a refused
+    // title gets one with its first link) is heard too.
+    frame.addEventListener('play', run, true)
+    frame.addEventListener('pause', frameOf, true)
+    frame.addEventListener('seeked', frameOf, true)
+    frame.addEventListener('loadeddata', frameOf, true)
     document.addEventListener('visibilitychange', () => !document.hidden && run())
     if (playing()) run()
   }
 
-  // Playerjs builds its frame when the page loads; the layer waits for it.
+  // Playerjs builds its frame when the page loads; the layer waits for it. A refused title's player has no
+  // video until its first link, and the layer is what takes that link.
   const start = () => {
     const frame = document.querySelector('#oframecdnplayer')
-    if (!frame || !window.CDNPlayer || !frame.querySelector('video')) return false
+    if (!frame || !window.CDNPlayer || (!frame.querySelector('video') && !refused)) return false
     build(frame)
     root.classList.add('cnys-pl-on')
     return true

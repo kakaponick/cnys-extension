@@ -908,6 +908,63 @@ html.cnys body .cnys-pl__note.is-error {
   color: var(--c-rate-low);
 }
 
+/* ---------- The bare player: a refused title, no link yet ----------
+   refused.js built the site's player without a file where the region's stub stood. Until the first link
+   plays there is nothing to control: the controls are away, and the middle holds the site's word, as the
+   stub did, with the field for a link of one's own under it. */
+
+html.cnys body .cnys-pl.is-bare {
+  background: var(--c-surface-1);
+}
+
+html.cnys body .cnys-pl.is-bare .cnys-pl__scrim,
+html.cnys body .cnys-pl.is-bare .cnys-pl__bar,
+html.cnys body .cnys-pl.is-bare .cnys-pl__big,
+html.cnys body .cnys-pl.is-bare .cnys-pl__resume,
+html.cnys body .cnys-pl.is-bare .cnys-pl__spin,
+html.cnys body .cnys-pl.is-bare .cnys-pl__top {
+  display: none;
+}
+
+html.cnys body .cnys-pl__bare {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: min(calc(100% - 2 * var(--pad-x)), 480px);
+  translate: -50% -50%;
+  text-align: center;
+}
+
+html.cnys body .cnys-pl.is-bare .cnys-pl__bare {
+  display: flex;
+}
+
+html.cnys body .cnys-pl__bare-title {
+  margin: 0;
+  color: var(--c-text-1);
+  font: var(--t-body);
+  font-weight: 600;
+}
+
+html.cnys body .cnys-pl__bare-text {
+  display: block;
+  margin: var(--s-1) 0 var(--s-4);
+  color: var(--c-text-3);
+  font: var(--t-meta);
+}
+
+html.cnys body .cnys-pl__bare .cnys-pl__paste {
+  align-self: stretch;
+  padding: 0;
+}
+
+html.cnys body .cnys-pl__bare .cnys-pl__note {
+  padding: 0;
+}
+
 /* ---------- Subtitles ----------
    Playerjs's own box, restyled: white type with a soft shadow, no dark box over the picture, a size that
    follows the player. It rises above the bar while the bar is shown. */

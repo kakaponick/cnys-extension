@@ -182,9 +182,11 @@ function buildFirstScreen() {
   for (const label of $$('h2', anchors.info)) label.setAttribute('role', 'none')
   document.documentElement.classList.add('cnys-title-ready')
 
-  // The room button appears once the player exists: without it there is nothing to sync.
+  // The room button appears once the player exists: without it there is nothing to sync. The player a
+  // refused title gets (refused.js) plays only a link of the viewer's own, and the room is not loaded there.
   const reveal = () => {
     if (!$('#oframecdnplayer')) return false
+    if (document.documentElement.classList.contains('cnys-refused')) return true
     together.hidden = false
     return true
   }
@@ -236,6 +238,9 @@ let switchWait = 0
 
 function switchTo(option, { play = false } = {}) {
   const root = document.documentElement
+  // A refused title (refused.js): the site sends no file for the new choice, and a link of the viewer's
+  // own goes on playing. Nothing to wait for.
+  if (root.classList.contains('cnys-refused')) return
   const started = Date.now()
   const video = () => $('#oframecdnplayer video')
   const before = video()?.currentSrc || ''
