@@ -1064,9 +1064,13 @@
     // bar, the menu or off the player it glides back to the middle. A finger or a pen, and a viewer who
     // asked for less motion, leave it in the middle. The offset goes to the two nodes, not the layer: a
     // custom property set on the layer would restyle all of it every frame.
+    // A scroll moves the page under a still pointer and sends no pointermove: the button keeps to the
+    // pointer's last point (scrolled). The first play freezes it where it stands, so it leaves from under
+    // the pointer (player.css, the exit) instead of flying to the middle on the way out.
     if (FOLLOW_ON) {
-      const follow = { x: 0, y: 0, aimX: 0, aimY: 0, frame: 0, last: 0 }
-      const followable = () => !calm.matches && !started && !bare() && !root.classList.contains(SWITCHING)
+      const follow = { x: 0, y: 0, aimX: 0, aimY: 0, frame: 0, last: 0, left: 0, top: 0 }
+      let pointer = null // the mouse's last point over the layer, in the window's coordinates
+      const followable = () => !calm.matches && !bare() && !root.classList.contains(SWITCHING)
       const paintFollow = () => {
         for (const node of [ui.big, ui.resume]) {
           node.style.setProperty('--follow-x', `${follow.x}px`)
@@ -1093,7 +1097,7 @@
         follow.aimY = y
         if (!followable()) {
           // Hidden or held still: no glide to watch, the button is simply back in the middle. Once there,
-          // the moves of a whole film write nothing.
+          // further moves write nothing.
           if (!follow.frame && follow.x === x && follow.y === y) return
           cancelAnimationFrame(follow.frame)
           Object.assign(follow, { x, y, frame: 0, last: 0 })
@@ -1101,15 +1105,66 @@
         }
         if (!follow.frame) follow.frame = requestAnimationFrame(glide)
       }
+      const scrolled = () => {
+        if (!pointer) return
+        if (started) return stop()
+        const target = document.elementFromPoint(pointer.x, pointer.y)
+        if (!target || !el.contains(target) || !followable()) return home()
+        // Glued: the offset takes the frame's move at once, so the button stays under the pointer while the
+        // page goes by; it glides only to where the edges then let it be.
+        const box = el.getBoundingClientRect()
+        follow.x += follow.left - box.left
+        follow.y += follow.top - box.top
+        paintFollow()
+        reach(target)
+      }
+      // From the first move over the player to the first play, the mouse is heard on the whole page: a
+      // scroll that takes the player away and brings it back under a still mouse finds the button there
+      // again, and a point left behind somewhere else on the page does not draw it. A mouse gone out of the
+      // window, a finger or a pen drop the point.
+      const moved = event => {
+        if (started) return stop()
+        if (event.pointerType !== 'mouse' || calm.matches) return drop()
+        pointer = { x: event.clientX, y: event.clientY }
+        if (el.contains(event.target)) reach(event.target)
+        else home()
+      }
+      const options = { capture: true, passive: true }
+      let listening = false
+      const listen = on => {
+        if (listening === on) return
+        listening = on
+        const method = on ? 'addEventListener' : 'removeEventListener'
+        document[method]('scroll', scrolled, options)
+        document[method]('pointermove', moved, options)
+        root[method]('pointerleave', drop)
+      }
       const home = () => {
+        if (started) return stop()
         set('is-following', false)
         aim(0, 0)
       }
-      el.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse' || !followable() || event.target.closest(FOLLOW_AWAY)) return home()
+      const drop = () => {
+        pointer = null
+        listen(false)
+        home()
+      }
+      // The film started: the button stays where it is for its exit, nothing more is measured or written.
+      const stop = () => {
+        pointer = null
+        listen(false)
+        set('is-following', false)
+        cancelAnimationFrame(follow.frame)
+        follow.frame = 0
+        follow.last = 0
+      }
+      const reach = target => {
+        if (!followable() || target.closest(FOLLOW_AWAY)) return home()
         // Measured at rest (the offset taken back out): the button with the resume line under it, against
         // the frame and the top of the bar. Sizes follow the player, so they are read on every move.
         const box = el.getBoundingClientRect()
+        follow.left = box.left
+        follow.top = box.top
         const big = ui.big.getBoundingClientRect()
         const line = ui.resume.hidden ? big : ui.resume.getBoundingClientRect()
         const middleX = box.left + box.width / 2
@@ -1121,9 +1176,16 @@
         const clamp = (value, low, high) => (low > high ? 0 : Math.min(high, Math.max(low, value)))
         set('is-following', true)
         aim(
-          clamp(event.clientX - middleX, box.left + FOLLOW_MARGIN + half - middleX, box.right - FOLLOW_MARGIN - half - middleX),
-          clamp(event.clientY - middleY, box.top + FOLLOW_MARGIN + above - middleY, floor - FOLLOW_MARGIN - below - middleY),
+          clamp(pointer.x - middleX, box.left + FOLLOW_MARGIN + half - middleX, box.right - FOLLOW_MARGIN - half - middleX),
+          clamp(pointer.y - middleY, box.top + FOLLOW_MARGIN + above - middleY, floor - FOLLOW_MARGIN - below - middleY),
         )
+      }
+      // The first move over the player starts the listening; the page's own listener hears the rest.
+      el.addEventListener('pointermove', event => {
+        if (listening || started) return
+        if (event.pointerType !== 'mouse' || calm.matches) return home()
+        listen(true)
+        moved(event)
       })
       el.addEventListener('pointerleave', home)
       calm.addEventListener('change', home)
