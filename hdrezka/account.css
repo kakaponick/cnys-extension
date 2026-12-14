@@ -725,8 +725,10 @@ html.cnys body .b-payments_history_newpayment {
    account.js rebuilds the site's table: one band that stays on top (search, views, kind, the month in
    view), a shelf of what is waiting to be finished, then rows grouped by month, the day in a column. */
 
-/* Until the page is built the table stays out of sight. */
-html.cnys:not(.cnys-history-ready) body #videosaves-list {
+/* Until the page is built the table stays out of sight, and so does the heading, which is renamed and
+   narrowed to the header's width then (early.js marks the page by its address). */
+html.cnys:not(.cnys-history-ready) body #videosaves-list,
+html.cnys-history-page:not(.cnys-history-ready) body .b-content__htitle {
   visibility: hidden;
 }
 
@@ -747,6 +749,29 @@ html.cnys-history .cnys-hist__empty {
 html.cnys-history .cnys-hist__bar,
 html.cnys-favourites body .b-favorites_content__sidebar {
   transition: top var(--slow) var(--ease);
+}
+
+/* The header being away reaches these parts only (tokens.css, --header-space). */
+html.cnys-head-away .cnys-hist__bar,
+html.cnys-head-away body .b-favorites_content__sidebar {
+  --header-space: 0px;
+}
+
+/* A jump to a month and a row reached with Tab stop under the band and the header (when it is there):
+   the page's own scroll padding, so the hundreds of rows carry no margin of their own. The band's height
+   is measured by account.js; until then, and on a wide window for good, it is one line of the band. */
+@property --hist-bar-h {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 64px;
+}
+
+html.cnys-history {
+  scroll-padding-top: calc(var(--header-room) + var(--hist-bar-h) + var(--s-3));
+}
+
+html.cnys-history.cnys-head-away {
+  scroll-padding-top: calc(var(--hist-bar-h) + var(--s-3));
 }
 
 /* The band: one solid layer from the top edge of the window down to its own lower edge, across the whole
@@ -907,7 +932,8 @@ html.cnys-history .cnys-hist__sheet {
   z-index: 10;
   box-sizing: border-box;
   min-width: 232px;
-  max-height: calc(100vh - var(--header-space) - var(--hist-bar-h, 64px) - var(--s-5));
+  /* --sheet-top: the lower edge of its control in the window, set by account.js as the sheet opens. */
+  max-height: calc(100vh - var(--sheet-top) - var(--float-gap) - var(--s-5));
   padding: 6px;
   overflow-y: auto;
   border-radius: var(--r-l);
@@ -1195,7 +1221,6 @@ html.cnys-history .cnys-hist__group {
   gap: var(--s-2);
   margin: var(--s-6) 0 var(--s-2);
   color: var(--c-text-1);
-  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
 }
 
 /* A heading takes focus only as the landing of a jump: it is a place, not a control. */
@@ -1249,7 +1274,6 @@ html.cnys-history body .b-videosaves__list_item {
   /* The size of the content box: the 76px of the row less its padding, so an undrawn row stands as tall
      as a drawn one and a jump lands where it aimed. */
   contain-intrinsic-size: auto 60px;
-  scroll-margin-top: calc(var(--header-space) + var(--hist-bar-h, 64px) + var(--s-3));
   transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 

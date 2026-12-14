@@ -54,10 +54,6 @@ html.cnys body #top-nav .b-wrapper {
   padding: 0 var(--s-2) 0 20px;
 }
 
-html.cnys.cnys-head-away {
-  --header-space: 0px;
-}
-
 html.cnys.cnys-head-away body #top-nav.b-topnav_wrapper {
   translate: 0 calc(-100% - var(--header-inset) - 32px);
   box-shadow: none !important;

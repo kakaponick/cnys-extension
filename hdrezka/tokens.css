@@ -103,8 +103,10 @@
   --page-max: calc(var(--content) + 2 * var(--gutter));
   --header-h: 56px;
   /* The header floats: a capsule --header-inset under the top of the window. --header-room is what it
-     takes from the window when shown; --header-space is what it takes now — shell.css sets it to 0 while
-     the header is away (hidden on the way down the page). Sticky parts of pages hang under --header-space. */
+     takes from the window when shown; --header-space is what it takes now. Sticky parts of pages hang
+     under --header-space, and each sets it to 0 on itself while the header is away (html.cnys-head-away,
+     hidden on the way down the page): changed here on the root, a variable restyles every node of the
+     page, 40–60 ms on a long watch history at each turn of the wheel. */
   --header-inset: 12px;
   --header-max: 1240px;
   --header-room: calc(var(--header-inset) + var(--header-h));

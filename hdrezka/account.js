@@ -14,13 +14,16 @@ const HISTORY_SHELF = 12
 
 run('history page', () => {
   const list = $('#videosaves-list')
-  if (!list) return
-  // The list is hidden until it is built (account.css), so the table is never seen; whatever happens,
-  // it is shown in the end.
+  // A history address without the list (signed out): the heading early.js hid comes back as it is.
+  if (!list) return document.documentElement.classList.remove('cnys-history-page')
+  // The list is hidden until it is built (account.css), so the table is never seen. It is shown once the
+  // shelf above it is in place too, so the rows do not jump down under the reader; whatever happens, it
+  // is shown in the end.
+  let built
   try {
-    buildHistory(list)
+    built = buildHistory(list)
   } finally {
-    document.documentElement.classList.add('cnys-history-ready')
+    Promise.resolve(built).finally(() => document.documentElement.classList.add('cnys-history-ready'))
   }
 })
 
@@ -47,14 +50,19 @@ function historyGroup(date) {
 
 function buildHistory(list) {
   const root = document.documentElement
-  const rows = $$('.b-videosaves__list_item', list).filter(row => $('.td.title > a', row))
-  $$('.b-videosaves__list_item', list).filter(row => !rows.includes(row)).forEach(row => row.remove())
+  const rows = []
+  for (const row of $$('.b-videosaves__list_item', list)) {
+    if ($('.td.title > a', row)) rows.push(row)
+    else row.remove()
+  }
 
   const heading = $('.b-content__htitle')
   const caption = heading && ($('h1', heading) || heading)
   if (caption) caption.textContent = 'История просмотра'
   if (!rows.length) return
   root.classList.add('cnys-history')
+  // The extension's own records, asked for as the page started (early.js).
+  const own = HISTORY_RECORDS || History.all()
 
   const post = (file, id) =>
     fetch(`/engine/ajax/${file}`, {
@@ -66,6 +74,12 @@ function buildHistory(list) {
 
   // ---------- Rows ----------
   const thisYear = new Date().getFullYear()
+  // The two buttons of a row are built once and copied: parsing their icons anew for each of hundreds
+  // of rows was a tenth of the build.
+  const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, 'aria-label': title, html: icon })
+  const seenButton = button('seen', '', ICON.check)
+  const dropButton = button('drop', 'Удалить из истории', ICON.close)
+  const byRow = new Map()
   const items = rows.map(row => {
     const link = $('.td.title > a', row)
     const href = link.getAttribute('href')
@@ -113,9 +127,8 @@ function buildHistory(list) {
       more.textContent = item.next
     }
 
-    const button = (name, title, icon) => h('button', { class: `cnys-hist__act cnys-hist__act--${name}`, type: 'button', title, 'aria-label': title, html: icon })
-    item.seen = button('seen', '', ICON.check)
-    item.drop = button('drop', 'Удалить из истории', ICON.close)
+    item.seen = seenButton.cloneNode(true)
+    item.drop = dropButton.cloneNode(true)
 
     // The day, in a column of its own. Under a month: the number and the day of the week, on the first row
     // of the day only. In a sparse view the months fold, and every row says its date in full. A repeated
@@ -152,10 +165,7 @@ function buildHistory(list) {
       h('div', { class: 'cnys-hist__actions' }, [item.seen, item.drop]),
     )
 
-    row.addEventListener('click', event => {
-      if (event.target.closest('a, button, .cnys-hist__ask')) return
-      location.href = item.target
-    })
+    byRow.set(row, item)
     return item
   })
 
@@ -231,6 +241,8 @@ function buildHistory(list) {
     self.open = () => {
       pickers.forEach(other => other.close())
       sheet.replaceChildren(...fill())
+      // The sheet ends above the bottom of the window, wherever the band stands now.
+      sheet.style.setProperty('--sheet-top', `${Math.round(button.getBoundingClientRect().bottom)}px`)
       sheet.hidden = false
       button.setAttribute('aria-expanded', 'true')
       ;(sheet.querySelector('[aria-checked="true"], .is-current') || sheet.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true })
@@ -376,9 +388,12 @@ function buildHistory(list) {
       restore = +saved.y || 0
     }
   } catch {}
+  // The place is the one spy() saw last: reading scrollY on the way out would lay the long page out anew
+  // and hold the next page back.
+  let lastY = 0
   window.addEventListener('pagehide', () => {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ state, kind, query, y: Math.round(window.scrollY) }))
+      sessionStorage.setItem(KEY, JSON.stringify({ state, kind, query, y: lastY }))
     } catch {}
   })
 
@@ -432,7 +447,9 @@ function buildHistory(list) {
     months.wrap.hidden = !total
     // The shelf is the head of the whole history; a filter or a search asks for the list.
     shelf.hidden = state !== 'all' || !!kind || !!query || !shelfTrack.childElementCount
-    spy()
+    // The month in view is measured with the next frame, which lays the page out anyway: measured here,
+    // the page would be laid out twice.
+    spyLater()
   }
 
   search.addEventListener('input', () => {
@@ -464,10 +481,9 @@ function buildHistory(list) {
     }
   })
 
-  // The rows start under the band: its height, for the stops of a jump.
-  const fit = () => root.style.setProperty('--hist-bar-h', `${Math.round(bar.getBoundingClientRect().height)}px`)
-  new ResizeObserver(fit).observe(bar)
-  fit()
+  // The rows start under the band: its height, for the stops of a jump. The observer tells it with the
+  // first frame and on every change, without a layout of its own.
+  new ResizeObserver(([entry]) => root.style.setProperty('--hist-bar-h', `${Math.round(entry.borderBoxSize[0].blockSize)}px`)).observe(bar)
 
   // Where a month starts on the page: its heading, or its first row when the months are folded.
   const anchor = group =>
@@ -475,9 +491,10 @@ function buildHistory(list) {
 
   // The month in view, named on the band.
   function spy() {
+    lastY = Math.round(window.scrollY)
     // Stuck under the header, the band paints up to the top edge of the window; before that the page's
     // heading stands above it.
-    bar.classList.toggle('is-stuck', window.scrollY > 0 && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1)
+    bar.classList.toggle('is-stuck', lastY > 0 && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1)
     const line = Math.max(bar.getBoundingClientRect().bottom, 0) + 24
     current = null
     for (const group of groups) {
@@ -489,18 +506,15 @@ function buildHistory(list) {
     months.label.textContent = current ? current.label : ''
   }
   let ticking = false
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (ticking) return
-      ticking = true
-      requestAnimationFrame(() => {
-        ticking = false
-        spy()
-      })
-    },
-    { passive: true },
-  )
+  function spyLater() {
+    if (ticking) return
+    ticking = true
+    requestAnimationFrame(() => {
+      ticking = false
+      spy()
+    })
+  }
+  window.addEventListener('scroll', spyLater, { passive: true })
 
   function jump(group) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -571,10 +585,16 @@ function buildHistory(list) {
     no.focus()
   }
 
+  // One listener for the whole list: a click on a row's empty parts opens the title, its buttons act.
   list.addEventListener('click', event => {
+    const item = byRow.get(event.target.closest('.b-videosaves__list_item'))
+    if (!item) return
     const act = event.target.closest('.cnys-hist__act')
-    const item = act && items.find(item => item.row.contains(act))
-    if (!item || !item.id || item.row.classList.contains('is-busy')) return
+    if (!act) {
+      if (!event.target.closest('a, button, .cnys-hist__ask')) location.href = item.target
+      return
+    }
+    if (!item.id || item.row.classList.contains('is-busy')) return
     event.preventDefault()
     if (act.classList.contains('cnys-hist__act--drop')) return confirmDrop(item)
 
@@ -592,14 +612,14 @@ function buildHistory(list) {
   })
 
   apply()
-  if (restore) requestAnimationFrame(() => window.scrollTo(0, restore))
 
   // Where the viewer stopped inside a film or an episode: the extension's own record, when it has one
-  // for this very episode. Then the shelf.
-  History.all()
-    .then(own => {
+  // for this very episode. Then the shelf, and only then the place of the last visit: the shelf moves
+  // what is under it.
+  return own
+    .then(records => {
       for (const item of items) {
-        const record = own[item.path]
+        const record = records[item.path]
         if (!record?.duration || !(record.time > 30)) continue
         if (item.season && (String(record.season) !== item.season || String(record.episode) !== item.episode)) continue
         item.part = Math.min(1, record.time / record.duration)
@@ -614,6 +634,7 @@ function buildHistory(list) {
     .finally(() => {
       paintShelf()
       apply()
+      if (restore) requestAnimationFrame(() => window.scrollTo(0, restore))
     })
 }
 

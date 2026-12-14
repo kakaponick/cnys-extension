@@ -73,8 +73,11 @@ function whenParsed(selector, fn, miss) {
 
 function h(tag, props = {}, children = []) {
   const node = document.createElement(tag)
+  // An image is told it may wait before it is told its address: given src first, Chrome may start the
+  // fetch at once whatever loading says after (the history's 750 posters all came down on every visit).
+  if (props.loading) node.setAttribute('loading', props.loading)
   for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue
+    if (value == null || value === false || key === 'loading') continue
     if (key === 'class') node.className = value
     else if (key === 'text') node.textContent = value
     else if (key === 'html') node.innerHTML = value

@@ -8,6 +8,10 @@ const NIGHT = 'b-theme__template__night'
 const FIRST_SCREEN_ID = 'cnys-first'
 // 'row' | 'hero' | 'none' — what home.js showed on the last visit.
 const FIRST_SCREEN_KEY = 'cnys-first-screen'
+// The watch history page (account.js) builds its shelf from the extension's records. Asked for here, they
+// are in before the page is parsed, and the shelf comes with the rows in one frame instead of the next.
+const HISTORY_PAGE = /^\/continue\//
+const HISTORY_RECORDS = HISTORY_PAGE.test(location.pathname) ? History.all() : null
 
 function keepNight(body) {
   body.classList.add(NIGHT)
@@ -24,6 +28,8 @@ if (!STANDALONE.test(location.pathname)) {
   // The catalogue takes the whole window; a title or a text page (their addresses end in .html) keeps
   // a column that is comfortable to read. Decided by the address, so the width is right at first paint.
   if (!/\.html$/.test(location.pathname)) document.documentElement.classList.add('cnys-wide')
+  // The watch history keeps its heading out of sight until account.js has put it in its place and words.
+  if (HISTORY_PAGE.test(location.pathname)) document.documentElement.classList.add('cnys-history-page')
   const loaded = () => document.documentElement.classList.remove('cnys-loading')
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loaded, { once: true })
   else loaded()

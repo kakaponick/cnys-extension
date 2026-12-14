@@ -520,6 +520,11 @@ html.cnys body .b-content__inline_inner_main {
   padding: 0;
 }
 
+/* The header being away reaches the sidebar alone (tokens.css, --header-space). */
+html.cnys-head-away body .b-content__inline_sidebar {
+  --header-space: 0px;
+}
+
 html.cnys body .b-content__inline_sidebar {
   position: sticky;
   top: calc(var(--header-space) + var(--s-4));
