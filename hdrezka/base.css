@@ -426,6 +426,62 @@ html.cnys .cnys-btn--primary svg {
   filter: var(--icon-neon);
 }
 
+/* The logo's glow over an accent element and what it holds, in color-dodge, as the source lays it over
+   its tube (tokens.css, --c-accent-glow). The element keeps the blend to itself; one that is not
+   positioned already becomes the box of its glow. */
+html.cnys :is(
+    .cnys-btn--primary,
+    body .btn.btn-action,
+    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
+    .cnys-hist__next.is-fresh .cnys-hist__go,
+    .cnys-resume__fresh,
+    body .cnys-pl__go,
+    body #top-nav .b-topnav__findbest_block .btn,
+    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew
+  ) {
+  position: relative;
+}
+
+html.cnys :is(
+    .cnys-btn--primary,
+    body .btn.btn-action,
+    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
+    .cnys-hist__next.is-fresh .cnys-hist__go,
+    .cnys-resume__fresh,
+    body .cnys-pl__go,
+    body #top-nav .b-topnav__findbest_block .btn,
+    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
+    .cnys-hist__badge,
+    .cnys-room__count,
+    body .cnys-pl__big,
+    body .cnys-pick__sheet .b-simple_episode__item.active
+  ) {
+  isolation: isolate;
+}
+
+html.cnys :is(
+    .cnys-btn--primary,
+    body .btn.btn-action,
+    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
+    .cnys-hist__next.is-fresh .cnys-hist__go,
+    .cnys-resume__fresh,
+    body .cnys-pl__go,
+    body #top-nav .b-topnav__findbest_block .btn,
+    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
+    .cnys-hist__badge,
+    .cnys-room__count,
+    body .cnys-pl__big,
+    body .cnys-pick__sheet .b-simple_episode__item.active
+  )::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c-accent-glow);
+  mix-blend-mode: color-dodge;
+  pointer-events: none;
+}
+
 html.cnys .cnys-btn--primary {
   background: var(--c-accent-fill);
   text-shadow: var(--text-neon);

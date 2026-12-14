@@ -246,7 +246,7 @@ html.cnys body .cnys-pl__big {
 html.cnys body .cnys-pl__big svg {
   width: 42%;
   height: 42%;
-  filter: var(--icon-neon);
+  filter: var(--icon-neon-large);
 }
 
 html.cnys body .cnys-pl__big:hover {
@@ -915,7 +915,7 @@ html.cnys body .cnys-pl__switch::after {
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
-  background: var(--c-accent-fill);
+  background: var(--c-accent-fill-whole);
   text-shadow: var(--text-neon);
 }
 

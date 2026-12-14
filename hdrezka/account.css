@@ -414,7 +414,7 @@ html.cnys body .b-user__settings .hd-label-row label::after {
 /* Checked, the site turns this part into a tick drawn with two borders. */
 html.cnys body .b-user__settings .hd-label-row input:checked + label::before {
   border: 0;
-  background: var(--c-accent-fill);
+  background: var(--c-accent-fill-whole);
   text-shadow: var(--text-neon);
   transform: none;
 }

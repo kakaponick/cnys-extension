@@ -70,6 +70,10 @@
      so it burns white at its core; a copy blurred by 9.5 (about a fifth of its width) is its halo. */
   --c-logo-tube-top: #7b8ad8;
   --c-logo-tube-bottom: #ce83c9;
+  /* The halo as it comes out: the tube laid on the ground's middle (#2a2a2a) in color-dodge. Blue
+     above, pink below, as the tube runs. */
+  --c-logo-halo-top: #515cff;
+  --c-logo-halo-bottom: #db56c6;
   /* The glow: an angular gradient, clipped to a blot, blurred by 60 of the mark's 512, in color-dodge. */
   --c-logo-glow-green: #2bff88;
   --c-logo-glow-pink: #fa8bff;
@@ -101,27 +105,37 @@
   --c-focus: var(--c-text-1);
 
   /* The accent is the logo: the main action, the chosen episode, a live room. An accent element is a
-     small mark. Its surface (--c-accent-fill) is the logo's ground with its glow: accent.svg holds the
-     source's layers as they are (the ground's gradient, the glow's conic gradient under its matrix,
-     clipped to its blot, blurred by 60, in color-dodge), the tube left out; the ground's gradient
-     stands under it while it loads. What it holds (a label, an icon, a number, a check, a switch's
-     knob) is the tube: white, as the tube's burning core, in the tube's halo (--text-neon,
-     --icon-neon). A line with nothing on it (the played part of the rail) is the tube itself: white in
-     its halo (--shadow-neon). The hover lays the surfaces' hover tint over the surface. Where one
-     colour is needed (a light, a selection, the caret, accent text) it is the glow's pink. */
+     small mark, its layers in the source's order. Its background (--c-accent-fill) is the logo's
+     ground (accent-ground.svg). What it holds (a label, an icon, a number) is the tube: white, as the
+     tube's burning core, in the tube's halo (--text-neon, --icon-neon). Over both lies the glow
+     (--c-accent-glow, accent-glow.svg: the source's conic gradient under its matrix, clipped to its
+     blot, blurred by 60), in color-dodge, as the source lays it over the tube: so the halo takes the
+     glow's colours where the glow is. base.css lays it, on every accent element, as its ::before. A
+     fill that is itself a pseudo-element (a check's box, a switch's track) has no layer above what it
+     holds: it takes ground and glow in one (--c-accent-fill-whole, accent.svg). A line with nothing on
+     it (the played part of the rail) is the tube itself: white in its halo (--shadow-neon). The hover
+     lays the surfaces' hover tint over the ground. Where one colour is needed (a light, a selection,
+     the caret, accent text) it is the glow's pink. */
   --c-accent: var(--c-logo-glow-pink);
-  --c-accent-fill: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat,
+  --c-accent-fill: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent-ground.svg") center / cover no-repeat,
     var(--c-logo-ground);
   --c-accent-fill-hover: linear-gradient(var(--c-tint-2), var(--c-tint-2)),
-    url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat, var(--c-logo-ground);
+    url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent-ground.svg") center / cover no-repeat,
+    var(--c-logo-ground);
+  --c-accent-glow: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent-glow.svg") center / cover no-repeat;
+  --c-accent-fill-whole: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat,
+    var(--c-logo-ground);
   --c-on-accent: var(--c-light);
   --text-neon:
-    0 0 2px var(--c-logo-tube-top),
-    0 0 6px var(--c-logo-tube-top),
-    0 0 12px var(--c-logo-tube-bottom);
-  --icon-neon: drop-shadow(0 0 2px var(--c-logo-tube-top)) drop-shadow(0 0 6px var(--c-logo-tube-bottom));
+    0 -1px 4px var(--c-logo-halo-top),
+    0 1px 4px var(--c-logo-halo-bottom),
+    0 0 10px var(--c-logo-halo-top);
+  --icon-neon: drop-shadow(0 -1px 3px var(--c-logo-halo-top)) drop-shadow(0 1px 3px var(--c-logo-halo-bottom));
+  /* An icon as thick as the tube (the big play button's triangle): the source's halo at its own scale,
+     a blur of 9.5 on a tube 43 wide. */
+  --icon-neon-large: drop-shadow(0 -3px 9px var(--c-logo-halo-top)) drop-shadow(0 3px 9px var(--c-logo-halo-bottom));
   --c-accent-line: var(--c-light);
-  --shadow-neon: 0 0 4px var(--c-logo-tube-top), 0 0 10px var(--c-logo-tube-bottom);
+  --shadow-neon: 0 -1px 4px var(--c-logo-halo-top), 0 1px 8px var(--c-logo-halo-bottom);
   /* The accent laid thin over a dark surface: the plate under an accent icon. */
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 

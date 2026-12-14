@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" preserveAspectRatio="xMidYMid slice">
-<!-- The accent fill: Logo 512.svg, layer by layer, its ground and its glow; the tube is what the element holds. -->
+<!-- The ground and the glow of Logo 512.svg in one, for a fill that has no layer above what it holds (a check's box, a switch's track). -->
 <rect width="512" height="512" fill="url(#ground)"/>
 <g filter="url(#glow)" style="mix-blend-mode:color-dodge"><g clip-path="url(#blob)"><g transform="matrix(-0.0937744 -0.140406 0.152316 -0.101729 255.67 256.207)"><foreignObject x="-1005.92" y="-1005.92" width="2011.85" height="2011.85"><div xmlns="http://www.w3.org/1999/xhtml" style="background:conic-gradient(from 90deg,rgba(43, 255, 136, 1) 0deg,rgba(250, 139, 255, 1) 226.875deg,rgba(43, 210, 255, 1) 360deg);height:100%;width:100%;opacity:1"></div></foreignObject></g></g></g>
 <defs>
