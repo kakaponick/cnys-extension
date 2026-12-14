@@ -114,11 +114,15 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   await host.api('play')
   assert.equal(await guest.state(), 'invite')
   assert.equal(await guest.card(), 'invite')
+  // The first screen (title.js) offers «Присоединиться» by this mark, and stops once the guest is in.
+  const mark = v => v.page.evaluate(() => document.documentElement.dataset.cnysRoom)
+  assert.equal(await mark(guest), 'invite')
   // Not in the room before the press: the host is still alone.
   await sleep(500)
   assert.equal(await host.state(), 'waiting')
 
   await accept(guest)
+  assert.equal(await mark(guest), 'live')
   await host.waitState('live')
   assert.equal(await host.count(), '2')
   await host.waitToast('Новый участник в комнате')
@@ -552,6 +556,18 @@ test('declining an invitation keeps the page as it was, with no connection open,
   // Joining later opens one.
   await guest.pill().click()
   await guest.waitState('live')
+  await closeAll(host, guest)
+})
+
+test('an invitation accepted after its sender left: the guest is told the room is empty, not left guessing', async () => {
+  const { host, guest } = await pair()
+  await openSheet(host)
+  await host.page.click('.cnys-room__leave')
+  await host.waitState('off')
+  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
+  await guest.page.click('.cnys-room-card__go')
+  await guest.waitState('waiting')
+  await guest.waitToast('других участников в ней пока нет')
   await closeAll(host, guest)
 })
 

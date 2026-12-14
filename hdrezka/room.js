@@ -90,6 +90,9 @@
   const refusedPage = document.documentElement.classList.contains('cnys-refused')
   // The site's player frame (Playerjs builds it; player.js draws the bar in it).
   const PLAYER_FRAME = '#oframecdnplayer'
+  // The pill's state, kept on <html> as data-cnys-room for the first screen (title.js, the other world):
+  // an invitation is offered there too, above the fold, where the viewer lands.
+  const STATE_MARK = 'cnysRoom'
 
   // ---------- The player ----------
   const api = (...args) => {
@@ -301,6 +304,8 @@
   let roomCode = hashRoom?.[1] || store.get(ROOM_CODE_KEY)
   // Invited: the link carries a room this tab is not in yet. Its viewer joins with a press (the card).
   let invited = !!hashRoom?.[1] && !(hashRoom[1] === store.get(ROOM_CODE_KEY) && store.get(ROOM_ON_KEY))
+  // The invitation was accepted: a room found empty then (the one who sent it has left) is said.
+  let acceptedInvite = false
   // In a room, as far as this viewer is concerned: kept across a lost connection, and across a reload.
   let inRoom = false
   const returning = !invited && !!store.get(ROOM_ON_KEY)
@@ -799,6 +804,8 @@
         syncTimer = setTimeout(() => socket.emit('want'), SYNC_RETRY_MS)
       } else if (first && returning && !panelOpen()) {
         toast('Вы снова в комнате. Других участников пока нет')
+      } else if (first && acceptedInvite) {
+        toast('Вы в комнате, но других участников в ней пока нет. Просмотр станет общим, когда они вернутся')
       }
       if (openOnJoin) {
         openOnJoin = false
@@ -1038,8 +1045,8 @@
 
   function render() {
     const state = stateOf()
-    const was = roomBar.dataset.state
     roomBar.dataset.state = state
+    document.documentElement.dataset[STATE_MARK] = state
     const { word, tip } = STATES[state]
     pillStatus.textContent = word
     pill.title = tip
@@ -1211,6 +1218,7 @@
 
   function acceptInvite() {
     invited = false
+    acceptedInvite = true
     hideCard('invite')
     join()
     render()

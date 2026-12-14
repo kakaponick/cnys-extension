@@ -9,6 +9,15 @@ const TITLE = {
 // is built, so the resume label stands in the first frame and the buttons after it do not move.
 const TITLE_RECORD = TITLE_URL.test(location.pathname) ? History.get(pagePath()) : null
 
+// An invitation to watch together (room.js), offered on the first screen too: the card on the player is
+// a screen below where the viewer lands. false leaves the invitation to the player's card and pill.
+const INVITE_HERO_ON = true
+// The link's form: #cnys=<code> (room.js's ROOM_HASH); #cnys= with anything else is a link cut short.
+const INVITE_LINK = /^#cnys=[\w-]{16,64}$/
+const CUT_INVITE_LINK = /^#cnys=/
+// The room's state as room.js keeps it on <html> (its STATE_MARK): 'invite' while the invitation waits.
+const ROOM_STATE_ATTR = 'data-cnys-room'
+
 // The watch stage: #player, one window tall, with the choice rows and the video (title.css).
 const stageNode = () => $('#player.b-player')
 
@@ -138,6 +147,7 @@ function buildFirstScreen() {
   })
 
   const actions = h('div', { class: 'cnys-title__actions' }, [watch, together])
+  const invite = INVITE_HERO_ON ? inviteOnFirstScreen(watch, together) : null
 
   const trailer = $('.b-sidelinks__link.show-trailer')
   if (trailer) {
@@ -165,6 +175,7 @@ function buildFirstScreen() {
     $('.b-post__origtitle'),
     facts.childNodes.length ? facts : null,
     rates.childNodes.length ? rates : null,
+    invite,
     actions,
     description,
   ])
@@ -207,6 +218,40 @@ function buildFirstScreen() {
         : ''
     if (label) $('span', watch).textContent = label
   })
+}
+
+// The line above the actions for a page opened by an invitation. While it waits, «Присоединиться» takes
+// the place and the fill of «Смотреть»; once the viewer joins or declines (room.js's state), the actions
+// are as on any page. A link cut short says so: it opens no room, and the one who sent it can send it again.
+// Returns the line, or null when the address carries no invitation.
+function inviteOnFirstScreen(watch, together) {
+  const hash = location.hash
+  if (!CUT_INVITE_LINK.test(hash)) return null
+  const cut = !INVITE_LINK.test(hash)
+  const line = h('p', {
+    class: 'cnys-title__invite',
+    'data-tone': cut ? 'warn' : null,
+    role: 'status',
+    text: cut ? 'Ссылка-приглашение пришла не целиком — попросите прислать её снова' : 'Вас пригласили посмотреть вместе',
+  })
+  if (cut) return line
+
+  const label = $('span', together)
+  const usual = label.textContent
+  // Until room.js says otherwise (it runs once the player is built), the address is the invitation.
+  const show = state => {
+    const waiting = state === 'invite'
+    line.hidden = !waiting
+    label.textContent = waiting ? 'Присоединиться' : usual
+    together.classList.toggle('cnys-btn--primary', waiting)
+    together.classList.toggle('cnys-btn--ghost', !waiting)
+    watch.classList.toggle('cnys-btn--primary', !waiting)
+    watch.classList.toggle('cnys-btn--ghost', waiting)
+  }
+  const root = document.documentElement
+  show(root.getAttribute(ROOM_STATE_ATTR) || 'invite')
+  new MutationObserver(() => show(root.getAttribute(ROOM_STATE_ATTR))).observe(root, { attributes: true, attributeFilter: [ROOM_STATE_ATTR] })
+  return line
 }
 
 function joinNodes(nodes, separator = ', ') {

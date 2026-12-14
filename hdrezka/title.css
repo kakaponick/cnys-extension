@@ -173,6 +173,44 @@ html.cnys .cnys-title__actions .cnys-btn--ghost {
   box-shadow: none;
 }
 
+/* A page opened by an invitation (title.js): a line above the actions, and «Присоединиться» first, in the
+   fill of «Смотреть». */
+html.cnys .cnys-title__invite {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-5) 0 0;
+  font: var(--t-ui);
+  color: var(--c-text-1);
+}
+
+html.cnys .cnys-title__invite[hidden] {
+  display: none;
+}
+
+html.cnys .cnys-title__invite::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  box-shadow: 0 0 8px var(--c-accent);
+}
+
+html.cnys .cnys-title__invite[data-tone="warn"]::before {
+  background: var(--c-rate-mid);
+  box-shadow: 0 0 8px var(--c-rate-mid);
+}
+
+html.cnys .cnys-title__invite:not([hidden]) + .cnys-title__actions {
+  margin-top: var(--s-3);
+}
+
+html.cnys .cnys-title__together.cnys-btn--primary {
+  order: -1;
+}
+
 html.cnys .cnys-title__actions .cnys-btn--ghost:hover {
   background: var(--c-tint-3) !important;
 }
