@@ -692,7 +692,6 @@ test('a paused room and a refused start: the card says so and its press brings t
   await guest.waitState('live')
   await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])')?.dataset.variant === 'paused', null, 12000)
   assert.equal(await guest.page.textContent('.cnys-room-card__title'), 'Комната на паузе')
-  assert.match(await guest.page.textContent('.cnys-room-card__go'), /Перейти к 12:57/)
   await guest.page.click('.cnys-room-card__go')
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 777) < 1.5)
   await sleep(800)

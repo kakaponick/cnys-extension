@@ -32,6 +32,7 @@
   const ALONE_NOTE = 'В комнате только вы'
   const SHARED_BY_LINK_NOTE = 'Пауза, перемотка, серия и озвучка станут общими для всех, кто откроет ссылку.'
   const PRESS_NEEDED_NOTE = 'Браузер запускает видео только после нажатия.'
+  const JOIN_LABEL = 'Присоединиться' // the pill of an invitation, and the main button of every card
 
   const TICK_MS = 5000 // the leader's regular state
   const DRIFT_MAX_S = 2 // playing further apart than this: the follower seeks
@@ -1133,7 +1134,7 @@
     off: { word: 'Смотреть вместе', tip: 'Пауза, перемотка, серия и озвучка станут общими' },
     connecting: { word: 'Подключение', tip: 'Подключение к комнате…' },
     failed: { word: 'Нет связи', tip: 'Повторить подключение' },
-    invite: { word: 'Присоединиться', tip: 'Приглашение в комнату' },
+    invite: { word: JOIN_LABEL, tip: 'Приглашение в комнату' },
     waiting: { word: 'Пригласить', tip: ALONE_NOTE },
     live: { word: 'Вместе', tip: 'Пригласить участников или выйти' },
     lost: { word: 'Нет связи', tip: 'Связь потеряна, переподключение…' },
@@ -1295,9 +1296,9 @@
     cardKind = kind
     cardRoom = room
     const texts = {
-      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', 'Присоединиться'],
-      blocked: ['Комната смотрит', PRESS_NEEDED_NOTE, 'Смотреть'],
-      paused: ['Комната на паузе', PRESS_NEEDED_NOTE, `Перейти к ${clock(room.time)}`],
+      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', JOIN_LABEL],
+      blocked: ['Комната смотрит', PRESS_NEEDED_NOTE, JOIN_LABEL],
+      paused: ['Комната на паузе', PRESS_NEEDED_NOTE, JOIN_LABEL],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title
