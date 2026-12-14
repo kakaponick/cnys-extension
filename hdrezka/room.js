@@ -1297,8 +1297,8 @@
     cardRoom = room
     const texts = {
       invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', JOIN_LABEL],
-      blocked: ['Комната смотрит', PRESS_NEEDED_NOTE, JOIN_LABEL],
-      paused: ['Комната на паузе', PRESS_NEEDED_NOTE, JOIN_LABEL],
+      blocked: ['Просмотр уже идёт', PRESS_NEEDED_NOTE, JOIN_LABEL],
+      paused: ['Просмотр на паузе', PRESS_NEEDED_NOTE, JOIN_LABEL],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title
