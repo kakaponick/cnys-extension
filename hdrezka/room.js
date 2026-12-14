@@ -146,13 +146,13 @@
     const episode = toPlayerId(state.episode) || mine.episode
     const target = { translator: translator || mine.translator, season, episode }
     if (translator && !$(`.b-translator__item[data-translator_id="${translator}"]`)) {
-      note(`voice:${translator}`, 'Выбранной в комнате озвучки у вас нет — остаётесь на своей')
+      note(`voice:${translator}`, 'Озвучки комнаты у вас нет, оставлена ваша')
       target.translator = mine.translator
     }
     // On the same voice-over the list on the page says whether the episode is there; after a switch of
     // voice-over the site builds the list anew, and the switch's own wait finds out.
     if (target.translator === mine.translator && !$(`.b-simple_episode__item[data-season_id="${season}"][data-episode_id="${episode}"]`)) {
-      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Включённой в комнате серии нет в вашем списке — остаётесь на своей')
+      if (season !== mine.season || episode !== mine.episode) note(`episode:${target.translator}:${season}:${episode}`, 'Серии комнаты нет в вашем списке, оставлена ваша')
       target.season = mine.season
       target.episode = mine.episode
     }
@@ -520,7 +520,7 @@
       } else if (Date.now() > pendingChoice.until) {
         settleSwitch()
         sentChoice = now
-        toast('Не удалось переключиться вслед за комнатой. Выберите серию и озвучку сами')
+        toast('Серия и озвучка комнаты не включились')
       }
       return
     }
@@ -716,7 +716,7 @@
       }
       if (action === 'switch') return
       // Another episode: its time means nothing here, its play or pause does.
-      if (setPlaying(state.playing)) toast(state.playing ? 'Видео запущено' : 'Видео на паузе')
+      if (setPlaying(state.playing)) toast(state.playing ? 'Воспроизведение' : 'Пауза')
       return
     }
     if (action === 'switch' && !fresh) return
@@ -747,11 +747,11 @@
       const played = setPlaying(state.playing) || started
 
       // The leader's tick corrects in silence; what a person did is said. A new link is said always.
-      if (fresh && !isSync) return toast(`Открыт поток комнаты, с ${clock(time)}`)
+      if (fresh && !isSync) return toast(`Поток комнаты · ${clock(time)}`)
       if (tick) return
-      if (isSync) return toast(`Вы смотрите вместе, с ${clock(time)}`)
-      if (action === 'seek' && moved) return toast(`Видео перемотано на ${clock(time)}`)
-      if (played) toast(state.playing ? 'Видео запущено' : 'Видео на паузе')
+      if (isSync) return toast(`Вместе · ${clock(time)}`)
+      if (action === 'seek' && moved) return toast(`Перемотка на ${clock(time)}`)
+      if (played) toast(state.playing ? 'Воспроизведение' : 'Пауза')
     } finally {
       applying--
     }
@@ -760,10 +760,10 @@
   function switchNote(target, mine) {
     if (target.translator !== mine.translator) {
       const name = $(`.b-translator__item[data-translator_id="${target.translator}"]`)?.getAttribute('title')
-      return name ? `Выбрана озвучка «${name}»` : 'Выбрана другая озвучка'
+      return name ? `Озвучка «${name}»` : 'Другая озвучка'
     }
-    if (target.season !== mine.season) return `Включены ${target.season}-й сезон и ${target.episode}-я серия`
-    return `Включена ${target.episode}-я серия`
+    if (target.season !== mine.season) return `${target.season} сезон, ${target.episode} серия`
+    return `${target.episode} серия`
   }
 
   socket.on('connect', () => {
@@ -803,7 +803,7 @@
         clearTimeout(syncTimer)
         syncTimer = setTimeout(() => socket.emit('want'), SYNC_RETRY_MS)
       } else if (first && returning && !panelOpen()) {
-        toast('Вы снова в комнате. Других участников пока нет')
+        toast('Снова в комнате, других участников нет')
       } else if (first && acceptedInvite) {
         toast('Вы в комнате, но других участников в ней пока нет. Просмотр станет общим, когда они вернутся')
       }
@@ -819,11 +819,11 @@
         if (leaving.has(id)) {
           clearTimeout(leaving.get(id))
           leaving.delete(id)
-        } else toast('Новый участник в комнате')
+        } else toast('Новый участник')
       }
       for (const id of known) {
         if (id === viewerId || present.has(id) || leaving.has(id)) continue
-        const gone = () => toast('Участник покинул комнату')
+        const gone = () => toast('Участник вышел')
         if (room.change === 'drop' && room.who === id) {
           leaving.set(
             id,
@@ -927,7 +927,7 @@
       if (!auto) {
         linkInput.focus()
         linkInput.select()
-        toast(`Не удалось скопировать. Ссылка выделена — нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + C' : 'Ctrl + C'}`)
+        toast(`Ссылка выделена · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + C' : 'Ctrl + C'}`)
       }
     }
     renderPanel()
@@ -979,10 +979,10 @@
         <input class="cnys-room__url" type="text" readonly spellcheck="false" aria-label="Ссылка-приглашение">
         <button class="cnys-room__copy" type="button"></button>
       </div>
-      <p class="cnys-room__need">Участникам понадобится <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
+      <p class="cnys-room__need">Участникам нужно <a href="${STORE_URL}" target="_blank" rel="noopener">расширение CNYS</a> для Chrome.</p>
       <div class="cnys-room__foot">
-        <button class="cnys-room__retry" type="button" hidden>Подключиться снова</button>
-        <button class="cnys-room__leave" type="button">${ICONS.leave}<span>Выйти из комнаты</span></button>
+        <button class="cnys-room__retry" type="button" hidden>Повторить</button>
+        <button class="cnys-room__leave" type="button">${ICONS.leave}<span>Выйти</span></button>
       </div>
     </div>
     <span class="cnys-room__live" role="status" aria-live="polite"></span>
@@ -1065,16 +1065,16 @@
   function renderPanel() {
     const state = stateOf()
     const texts = {
-      waiting: ['Комната открыта', 'Вы пока одни. Отправьте ссылку: пауза, перемотка, серия и озвучка станут общими.'],
+      waiting: ['Комната открыта', 'По этой ссылке пауза, перемотка, серия и озвучка станут общими.'],
       live: [
         `В комнате ${size} ${plural(size, 'участник', 'участника', 'участников')}`,
-        'Что делает один, видят все. Пригласить ещё можно той же ссылкой.',
+        'Пауза, перемотка, серия и озвучка общие для всех.',
       ],
-      lost: ['Нет связи с комнатой', 'Переподключаемся. Когда связь вернётся, плеер догонит остальных.'],
-      connecting: ['Открываем комнату', 'Комната откроется, как только сервер ответит.'],
-      failed: ['Не удалось открыть комнату', 'Сервер не отвечает. Попробуйте ещё раз — ссылка останется той же.'],
-      off: ['Смотреть вместе', 'Откройте комнату и отправьте ссылку-приглашение.'],
-      invite: ['Вас пригласили', 'Нажмите «Присоединиться», чтобы смотреть вместе.'],
+      lost: ['Нет связи', 'Переподключение, затем плеер догонит комнату.'],
+      connecting: ['Подключение', 'Ожидание ответа сервера.'],
+      failed: ['Не удалось открыть комнату', 'Сервер не отвечает. При повторе ссылка не изменится.'],
+      off: ['Смотреть вместе', 'Пауза, перемотка, серия и озвучка станут общими для всех по ссылке.'],
+      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.'],
     }
     const [title, text] = texts[state]
     panelTitle.textContent = title
@@ -1086,7 +1086,7 @@
     copyButton.classList.toggle('is-done', copied)
     retryButton.hidden = state !== 'failed'
     leaveButton.hidden = !(inRoom || wantRoom || joining || failed)
-    leaveButton.lastElementChild.textContent = inRoom ? 'Выйти из комнаты' : 'Отменить подключение'
+    leaveButton.lastElementChild.textContent = inRoom ? 'Выйти' : 'Отменить'
   }
 
   // ---------- The sheet ----------
@@ -1192,9 +1192,9 @@
     cardKind = kind
     cardRoom = room
     const texts = {
-      invite: ['Вас пригласили посмотреть вместе', 'Пауза, перемотка, серия и озвучка станут общими для всех в комнате.', 'Присоединиться'],
-      blocked: ['В комнате уже идёт просмотр', 'Браузер не запускает видео сам: нужно ваше нажатие.', 'Включить видео'],
-      paused: ['Комната на паузе', `Браузер не даёт перейти к ${clock(room.time)} без вашего нажатия.`, `Перейти к ${clock(room.time)}`],
+      invite: ['Приглашение в комнату', 'Пауза, перемотка, серия и озвучка станут общими.', 'Присоединиться'],
+      blocked: ['Комната смотрит', 'Браузер запускает видео только по нажатию.', 'Смотреть'],
+      paused: ['Комната на паузе', `Браузер переходит к ${clock(room.time)} только по нажатию.`, `Перейти к ${clock(room.time)}`],
     }
     const [title, text, go] = texts[variant]
     card.querySelector('.cnys-room-card__title').textContent = title

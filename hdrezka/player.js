@@ -101,7 +101,7 @@
   const QUALITY_PAGE = 'quality' // the settings' page of qualities, their links and the field for one's own
   const PASTE_FIELD = 'cnys-pl-paste' // id of its field
   const PASTE_NOTE = 'cnys-pl-paste-note' // id of the hint (or complaint) under it
-  const PASTE_HINT = `Или нажмите ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + V' : 'Ctrl + V'} над плеером`
+  const PASTE_HINT = `Или ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + V' : 'Ctrl + V'} над плеером`
   // A title the site refuses in this region: refused.js built the player without a file, and puts this
   // class on <html> first. Until a link plays, the player is bare: the bar without play, and the site's word
   // with the field for a link in the middle. Every file here is a link, pasted or handed over by the room
@@ -303,7 +303,7 @@
     const mine = foreign
     if (!mine) return Promise.resolve()
     if (mine.back) return mine.back
-    const shown = showSwitch(`Возвращаем ${isSeries() ? 'серию' : 'фильм'}`, { untilFrame: false })
+    const shown = showSwitch(`Возврат к ${isSeries() ? 'серии' : 'фильму'}`, { untilFrame: false })
     mine.back = (async () => {
       const answer = await streamAnswer()
       if (foreign !== mine) return shown.end()
@@ -484,8 +484,8 @@
       ${
         refused
           ? `<div class="cnys-pl__bare">
-              <p class="cnys-pl__bare-title">Это видео недоступно в вашем регионе</p>
-              <label class="cnys-pl__bare-text" for="${BARE_FIELD}">Его можно открыть по ссылке на поток</label>
+              <p class="cnys-pl__bare-title">Недоступно в вашем регионе</p>
+              <label class="cnys-pl__bare-text" for="${BARE_FIELD}">Открыть по ссылке на поток</label>
               <form class="cnys-pl__paste" novalidate>
                 <input class="cnys-pl__field" id="${BARE_FIELD}" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/playlist.m3u8" aria-describedby="${BARE_NOTE}">
                 <button class="cnys-pl__go" type="submit">Открыть</button>
@@ -1175,11 +1175,11 @@
     // where the link came from: under the field, or in the middle of the player.
     const watchLink = (text, field) => {
       const wrong = !text
-        ? 'Вставьте ссылку на поток'
+        ? 'Нет ссылки'
         : !isStreamLink(text)
-          ? 'Нужна ссылка на плейлист .m3u8'
+          ? 'Нужен плейлист .m3u8'
           : roomBusy() && !refused
-            ? 'Чтобы открыть ссылку, выйдите из совместного просмотра'
+            ? 'В комнате ссылка недоступна'
             : ''
       if (wrong) {
         if (field) {
@@ -1201,7 +1201,7 @@
       if (refused && roomTogether()) {
         loadForeign(text)
         document.dispatchEvent(new Event(ROOM_LINK_EVENT))
-        return flash(ICONS.link, 'По ссылке', 'Поток открыт у всех в комнате')
+        return flash(ICONS.link, 'По ссылке', 'Поток у всех в комнате')
       }
       startForeign(text)
       flash(ICONS.link, 'По ссылке', 'Открыт поток по ссылке')
@@ -1211,7 +1211,7 @@
     const goBack = fromKeys => {
       if (menuOpen) closeMenu()
       if (fromKeys) ui.play.focus({ preventScroll: true })
-      backToEpisode().catch(() => flash(ICONS.link, 'Не удалось', `Не удалось загрузить ${isSeries() ? 'серию' : 'фильм'}. Попробуйте ещё раз`))
+      backToEpisode().catch(() => flash(ICONS.link, 'Не удалось', `Не удалось загрузить ${isSeries() ? 'серию' : 'фильм'}`))
     }
     // On a refused title everything that plays is a pasted link: no sign says so, and there is no way back.
     const paintAway = () => {
@@ -1254,7 +1254,7 @@
       if (!page) {
         // The light's switch heads the list, as on YouTube; the lists of values follow.
         const light = AMBIENT_ON
-          ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Режим подсветки</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
+          ? `<button class="cnys-pl__item cnys-pl__toggle" type="button" role="menuitemcheckbox" aria-checked="${ambientLit()}" data-toggle="ambient"><span>Подсветка</span><span class="cnys-pl__switch" aria-hidden="true"></span></button>`
           : ''
         ui.menu.innerHTML =
           light +

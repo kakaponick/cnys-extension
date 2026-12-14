@@ -365,8 +365,8 @@ function buildHistory(list) {
 
   const bar = h('div', { class: 'cnys-hist__bar', 'data-cnys-band': '' }, [search, views, kinds.wrap, months.wrap])
 
-  const reset = h('button', { class: 'cnys-btn cnys-btn--ghost', type: 'button', text: 'Сбросить поиск и фильтры' })
-  const empty = h('div', { class: 'cnys-hist__empty', hidden: '' }, [h('p', { text: 'Под эти условия ничего не подходит.' }), reset])
+  const reset = h('button', { class: 'cnys-btn cnys-btn--ghost', type: 'button', text: 'Сбросить фильтры' })
+  const empty = h('div', { class: 'cnys-hist__empty', hidden: '' }, [h('p', { text: 'Ничего не найдено' }), reset])
 
   // ---------- Shelf: what is waiting to be finished ----------
   // Built when the extension's own records are read: they carry the place inside a film or an episode.
@@ -584,7 +584,7 @@ function buildHistory(list) {
   }
   const fail = (item, message) => {
     item.row.classList.remove('is-busy')
-    const words = message || 'Не получилось. Попробуйте ещё раз.'
+    const words = message || 'Не удалось'
     const note = h('span', { class: 'cnys-hist__error', text: words })
     item.status.append(note)
     say(words)
@@ -673,7 +673,7 @@ function buildHistory(list) {
         item.row.classList.remove('is-busy')
         item.watched = !item.watched
         showSeen(item)
-        say(item.watched ? `«${item.title}»: просмотрено, без уведомлений` : `«${item.title}»: снова ждёт новых серий`)
+        say(item.watched ? `«${item.title}»: просмотрено, без уведомлений` : `«${item.title}»: уведомления включены`)
         paintShelf()
         apply()
       })
@@ -738,7 +738,7 @@ run('settings avatar', () => {
 // Security: «Еще раз» under «Новый пароль» does not say what to repeat when read on its own.
 run('settings password', () => {
   const again = $('.b-user__settings label[for="password2"]')
-  if (again) again.textContent = 'Новый пароль ещё раз'
+  if (again) again.textContent = 'Повтор пароля'
 })
 
 // Payments: the columns get names from their headings, so the styles do not count cells, and the state
@@ -775,7 +775,7 @@ run('favourites page', () => {
   if (nothing) {
     document.documentElement.classList.add('cnys-favourites-empty')
     nothing.textContent = 'В закладках пусто'
-    nothing.after(h('p', { class: 'cnys-fav__hint', text: 'Добавить фильм или сериал можно кнопкой «В закладки» на его странице.' }))
+    nothing.after(h('p', { class: 'cnys-fav__hint', text: 'Кнопка «В закладки» — на странице фильма или сериала.' }))
   }
 
   // The pencil of a section is a bare span the site listens to for clicks: it becomes a button the

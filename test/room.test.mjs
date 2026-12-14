@@ -125,8 +125,8 @@ test('an invitation: the guest is asked first; accepting joins both, clears the 
   assert.equal(await mark(guest), 'live')
   await host.waitState('live')
   assert.equal(await host.count(), '2')
-  await host.waitToast('Новый участник в комнате')
-  await guest.waitToast('Вы смотрите вместе')
+  await host.waitToast('Новый участник')
+  await guest.waitToast('Вместе · ')
   assert.equal(new URL(guest.page.url()).hash, '')
   await guest.waitFor(() => window.__fake.state.playing && window.__fake.state.time > 754)
   assert.ok(near(await guest.time(), await host.time(), 1.5))
@@ -163,19 +163,19 @@ test('a pause meets the frame: the paused players stand at the same second', asy
 test('play, pause and seek reach the other viewer, both ways, and come back to nobody', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.clearSent()
   await guest.clearSent()
 
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)
-  await guest.waitToast('Видео запущено')
+  await guest.waitToast('Воспроизведение')
   await guest.api('pause')
   await host.waitFor(() => !window.__fake.state.playing)
-  await host.waitToast('Видео на паузе')
+  await host.waitToast('Пауза')
   await host.api('seek', 1500)
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 1500) < 1)
-  await guest.waitToast('Видео перемотано на 25:00')
+  await guest.waitToast('Перемотка на 25:00')
   await sleep(1500)
 
   const actions = list => list.filter(m => m.e === 'state').map(m => m.d.action)
@@ -201,7 +201,7 @@ test('the room\'s play on a player already playing does not swallow the next pre
 test('a drag on the track sends a few seeks, and the other viewer ends where the drag ended', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.clearSent()
   await host.page.evaluate(async () => {
     for (let t = 100; t <= 600; t += 10) {
@@ -237,7 +237,7 @@ test('a seek whose frame loads slowly is not undone by the leader\'s tick, and r
 test('a seek goes to the room before the frame here has loaded, and its late report goes back to nobody', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&seekLoad=3000', guestQuery: '?seekLoad=2500' })
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.clearSent()
   await guest.clearSent()
   const seekAt = await host.page.evaluate(() => {
@@ -245,7 +245,7 @@ test('a seek goes to the room before the frame here has loaded, and its late rep
     window.CDNPlayer.api('seek', 1500)
     return at
   })
-  await guest.waitToast('Видео перемотано на 25:00')
+  await guest.waitToast('Перемотка на 25:00')
   await sleep(4000)
   assert.equal(await seeksSent(guest), 0)
   const seeks = (await host.sent()).filter(m => m.d?.action === 'seek')
@@ -261,7 +261,7 @@ test('drift: a follower whose film runs fast or slow is pulled back by the leade
   await accept(guest)
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)
-  await guest.waitToast('Видео запущено')
+  await guest.waitToast('Воспроизведение')
   // The follower's film jumps 8 s ahead without a word (a stall, a skip): the leader's next tick brings
   // it back, in silence.
   await guest.clearToasts()
@@ -283,12 +283,12 @@ test('drift: a follower whose film runs fast or slow is pulled back by the leade
 test('an episode switched by one is switched for the other, both ways', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
 
   await host.page.evaluate(() => addEventListener('pointerdown', () => (window.__pressAt = Date.now()), { capture: true, once: true }))
   await host.page.click('.b-simple_episode__item[data-season_id="1"][data-episode_id="3"]')
   await guest.waitFor(() => window.__fake.choice().episode === '3')
-  await guest.waitToast('Включена 3-я серия')
+  await guest.waitToast('3 серия')
   // An episode picked goes as soon as the site marks it, not after CHOICE_SETTLE_MS (1.2 s) and the next
   // poll (the page's own clock).
   const [picked] = (await host.sent()).filter(m => m.d?.action === 'switch')
@@ -298,7 +298,7 @@ test('an episode switched by one is switched for the other, both ways', async ()
   await guest.page.click('.b-simple_season__item[data-tab_id="2"]')
   await guest.page.click('.b-simple_episode__item[data-season_id="2"][data-episode_id="2"]')
   await host.waitFor(() => window.__fake.choice().season === '2' && window.__fake.choice().episode === '2')
-  await host.waitToast('Включены 2-й сезон и 2-я серия')
+  await host.waitToast('2 сезон, 2 серия')
   // No switch bounced back and forth.
   await sleep(2500)
   assert.deepEqual(await host.page.evaluate(() => window.__fake.choice()), { translator: '56', season: '2', episode: '2' })
@@ -310,17 +310,17 @@ test('an episode switched by one is switched for the other, both ways', async ()
   const seeks = v => v.sent().then(list => list.filter(m => m.d?.action === 'seek').length)
   assert.equal(await seeks(host), 0)
   assert.equal(await seeks(guest), 0)
-  assert.equal((await guest.toasts()).some(line => line.includes('перемотано')), false)
+  assert.equal((await guest.toasts()).some(line => line.includes('Перемотка')), false)
   await closeAll(host, guest)
 })
 
 test('a voice-over switched by one is switched for the other, the season and episode kept', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.page.click('.b-translator__item[data-translator_id="111"]')
   await guest.waitFor(() => window.__fake.choice().translator === '111')
-  await guest.waitToast('Выбрана озвучка «LostFilm»')
+  await guest.waitToast('Озвучка «LostFilm»')
   await sleep(1500)
   assert.deepEqual(await guest.page.evaluate(() => window.__fake.choice()), { translator: '111', season: '1', episode: '4' })
   const switches = (await guest.sent()).filter(m => m.d?.action === 'switch').length
@@ -344,13 +344,13 @@ test('a newcomer on another episode is taken to the room\'s episode and time', a
 test('a voice-over the other viewer does not have: said once, the viewer stays on their own, nothing bounces', async () => {
   const { host, guest } = await pair({ hostQuery: '?started=1&voices=56,111,999' })
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.page.click('.b-translator__item[data-translator_id="999"]')
-  await guest.waitToast('Выбранной в комнате озвучки у вас нет')
+  await guest.waitToast('Озвучки комнаты у вас нет')
   await host.api('play')
   // Ticks come and go: no second word, no switch either way.
   await sleep(11000)
-  const said = (await guest.toasts()).filter(line => line.includes('озвучки у вас нет'))
+  const said = (await guest.toasts()).filter(line => line.includes('Озвучки комнаты у вас нет'))
   assert.equal(said.length, 1)
   assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '56')
   assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '999')
@@ -382,7 +382,7 @@ test('leaving: the sheet\'s button leaves, the other hears it, and nothing reach
   await guest.page.click('.cnys-room__leave')
   await guest.waitState('off')
   await host.waitState('waiting')
-  await host.waitToast('Участник покинул комнату')
+  await host.waitToast('Участник вышел')
   await host.api('seek', 1234)
   await sleep(800)
   assert.ok((await guest.time()) < 1234)
@@ -408,7 +408,7 @@ test('a lost connection: the pill says so, the room is entered again, and the pl
   await accept(guest)
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)
-  await host.waitToast('Новый участник в комнате')
+  await host.waitToast('Новый участник')
   await host.clearToasts()
   // The guest's network goes for a few seconds; the host seeks meanwhile.
   guest.net.block(true)
@@ -426,20 +426,20 @@ test('a lost connection: the pill says so, the room is entered again, and the pl
   // For the host the guest was away and came back: neither is said.
   await sleep(1000)
   const said = await host.toasts()
-  assert.equal(said.some(t => t.includes('покинул') || t.includes('Новый участник')), false, said.join(' | '))
+  assert.equal(said.some(t => t.includes('Участник вышел') || t.includes('Новый участник')), false, said.join(' | '))
   await closeAll(host, guest)
 })
 
 test('a viewer whose page closed is reported as gone once the wait for a return is over', async () => {
   const { host, guest } = await pair()
   await accept(guest)
-  await host.waitToast('Новый участник в комнате')
+  await host.waitToast('Новый участник')
   await host.clearToasts()
   await guest.close()
   await host.waitState('waiting')
   await sleep(2000)
   assert.deepEqual(await host.toasts(), [])
-  await host.waitToast('Участник покинул комнату', 12000)
+  await host.waitToast('Участник вышел', 12000)
   await host.close()
 })
 
@@ -576,24 +576,24 @@ test('an invitation accepted after its sender left: the guest is told the room i
 test('a third viewer joining: the leader answers the newcomer only, the others hear just «joined»', async () => {
   const { host, guest, link } = await pair()
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await guest.clearToasts()
   const url = new URL(link)
   const third = await b.viewer(url.pathname + url.hash)
   await accept(third)
-  await third.waitToast('Вы смотрите вместе')
+  await third.waitToast('Вместе · ')
   await sleep(1500)
-  assert.deepEqual(await guest.toasts(), ['Новый участник в комнате'])
+  assert.deepEqual(await guest.toasts(), ['Новый участник'])
   await closeAll(host, guest, third)
 })
 
 test('a follower\'s voice-over the leader lacks is not undone by the leader\'s ticks', async () => {
   const { host, guest } = await pair({ guestQuery: '?voices=56,111,999' })
   await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
+  await guest.waitToast('Вместе · ')
   await host.api('play')
   await guest.page.click('.b-translator__item[data-translator_id="999"]')
-  await host.waitToast('Выбранной в комнате озвучки у вас нет')
+  await host.waitToast('Озвучки комнаты у вас нет')
   await sleep(12000)
   assert.equal(await guest.page.evaluate(() => window.__fake.choice().translator), '999')
   assert.equal(await host.page.evaluate(() => window.__fake.choice().translator), '56')

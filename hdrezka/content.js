@@ -50,8 +50,8 @@ function injectScripts(scripts) {
 function noteInviteWithoutPlayer() {
   const restricted = $('.b-player__restricted')
   const text = restricted
-    ? 'Вас пригласили посмотреть вместе, но в вашем регионе сайт не показывает это видео.'
-    : 'Вас пригласили посмотреть вместе, но на этой странице нет плеера.'
+    ? 'Видео недоступно в вашем регионе, совместный просмотр невозможен.'
+    : 'На этой странице нет плеера, совместный просмотр невозможен.'
   const note = h('div', { class: 'cnys-room-notice', role: 'status', text })
   document.body.append(note)
   setTimeout(() => note.remove(), INVITE_NOTE_MS)
