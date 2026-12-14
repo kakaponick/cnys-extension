@@ -13,13 +13,21 @@ const SYNC_LINE = /const SYNC_SERVER = '[^']*'/
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }
 // A port nothing listens on: the server «down».
 const DEAD_PORT = 9
+// room.js's heartbeat, which a viewer may run faster (viewer's heartbeat option): the same code on a
+// shorter clock, so a test of a silent link waits seconds instead of the real 40.
+const HEARTBEAT_LINE = /const HEARTBEAT_MS = \d+/
+const PONG_LINE = /const PONG_WAIT_MS = \d+/
 
 export async function bench({ syncPort = 8791, pagePort = 4791 } = {}) {
   const devServerFile = join(serverDir, 'test', 'dev-server.mjs')
   if (!existsSync(devServerFile)) throw new Error(`The sync server's repo is not at ${serverDir}: clone kakaponick/cnys there or set CNYS_SERVER_DIR`)
   const { devServer } = await import(pathToFileURL(devServerFile).href)
   const origin = `http://127.0.0.1:${pagePort}`
-  const sync = await devServer({ port: syncPort, devOrigin: origin })
+  // The sync server takes seconds to start; the browser starts meanwhile.
+  const [sync, browser] = await Promise.all([
+    devServer({ port: syncPort, devOrigin: origin }),
+    chromium.launch({ headless: process.env.CNYS_HEADED !== '1' }),
+  ])
 
   const pages = createServer((req, res) => {
     const url = new URL(req.url, origin)
@@ -35,19 +43,24 @@ export async function bench({ syncPort = 8791, pagePort = 4791 } = {}) {
     body = readFileSync(file)
     if (url.pathname === '/hdrezka/room.js') {
       // ?server=dead: a page whose sync server cannot be reached.
+      // ?heartbeat=<ms>&pong=<ms>: the heartbeat's ping interval and the wait for its answer.
       const server = url.searchParams.get('server') === 'dead' ? `ws://127.0.0.1:${DEAD_PORT}/ws` : `${sync.wsUrl}`
       body = body.toString('utf8').replace(SYNC_LINE, `const SYNC_SERVER = '${server}'`)
+      const heartbeat = Number(url.searchParams.get('heartbeat'))
+      const pong = Number(url.searchParams.get('pong'))
+      if (heartbeat) body = body.replace(HEARTBEAT_LINE, `const HEARTBEAT_MS = ${heartbeat}`)
+      if (pong) body = body.replace(PONG_LINE, `const PONG_WAIT_MS = ${pong}`)
     }
     res.writeHead(200, { 'Content-Type': TYPES[file.slice(file.lastIndexOf('.'))] || 'application/octet-stream', 'Cache-Control': 'no-store' })
     res.end(body)
   })
   await new Promise(ok => pages.listen(pagePort, '127.0.0.1', ok))
 
-  const browser = await chromium.launch({ headless: process.env.CNYS_HEADED !== '1' })
-
-  // A viewer: a browser context with its own storage and clipboard, and a page of the fixture.
+  // A viewer: a browser context with its own storage, and a page of the fixture. The clipboard is one for
+  // the whole browser, shared by every context: tests running side by side read the link from the sheet.
   // Every message room.js sends is kept in window.__sent; every line it shows in window.__toasts.
-  async function viewer(path, { clipboard = true, deadServer = false } = {}) {
+  //   heartbeat  { ms, pong }: room.js's heartbeat on a shorter clock (see HEARTBEAT_LINE)
+  async function viewer(path, { clipboard = true, deadServer = false, heartbeat = null } = {}) {
     const context = await browser.newContext({ viewport: { width: 1360, height: 900 } })
     // The viewer's network, between the page and the sync server: a test drops the connection and keeps
     // new ones out for a while, as a lost Wi-Fi would.
@@ -110,8 +123,14 @@ export async function bench({ syncPort = 8791, pagePort = 4791 } = {}) {
         shown.forEach(node => window.__toasts.push(node.textContent))
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true })
     })
-    if (deadServer) {
-      await context.route('**/hdrezka/room.js', route => route.continue({ url: route.request().url() + '?server=dead' }))
+    const roomQuery = new URLSearchParams()
+    if (deadServer) roomQuery.set('server', 'dead')
+    if (heartbeat) {
+      roomQuery.set('heartbeat', heartbeat.ms)
+      roomQuery.set('pong', heartbeat.pong)
+    }
+    if (roomQuery.size) {
+      await context.route('**/hdrezka/room.js', route => route.continue({ url: `${route.request().url()}?${roomQuery}` }))
     }
     const page = await context.newPage()
     const errors = []

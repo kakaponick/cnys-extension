@@ -1,9 +1,19 @@
 // Watching together, end to end: room.js in real Chromium pages against the sync server run locally.
 // Each test is one trap that has bitten, or would bite, people watching together.
 // Run: npm test (needs the server's repo next to this one, ../cnys, or CNYS_SERVER_DIR).
-import { test, before, after } from 'node:test'
+//
+// The tests wait on the room's own clocks (its ticks, echoes and graces), not on the machine, so they run
+// side by side, CONCURRENCY at a time: each in a room of its own, each viewer a browser context of its own.
+// test() below queues a test for that run (the describe at the end); a test that reads the browser's one
+// shared clipboard is a plain nodeTest and runs alone, before them.
+// CNYS_TEST_CONCURRENCY=1 runs them one by one, as before, to tell a load-made failure from a real one.
+import { test as nodeTest, describe, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { bench } from './harness.mjs'
+
+const CONCURRENCY = Number(process.env.CNYS_TEST_CONCURRENCY) || 8
+const sideBySide = []
+const test = (name, fn) => sideBySide.push([name, fn])
 
 let b
 let seq = 0
@@ -19,13 +29,14 @@ after(async () => {
   await b?.close()
 })
 
-// The host opens a room with a press; the link it copied takes the guest to the card; the guest accepts.
+// The host opens a room with a press; the link of its sheet (the one it copied: see «opening a room»)
+// takes the guest to the card; the guest accepts.
 async function pair({ hostQuery = '?started=1', guestQuery = '', guestOptions = {} } = {}) {
   const path = freshPath(hostQuery)
   const host = await b.viewer(path)
   await host.pill().click()
   await host.waitState('waiting')
-  const link = await host.clipboard()
+  const link = await host.page.inputValue('.cnys-room__url')
   const url = new URL(link)
   const guest = await b.viewer(url.pathname + (guestQuery || '') + url.hash, guestOptions)
   return { host, guest, link }
@@ -53,7 +64,7 @@ test('a page merely looked at opens no connection to the server', async () => {
   await v.close()
 })
 
-test('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
+nodeTest('opening a room: one press opens it, copies the invitation and shows the sheet with the link', async () => {
   const host = await b.viewer(freshPath())
   await host.pill().click()
   await host.waitState('waiting')
@@ -271,6 +282,9 @@ test('a voice-over switched by one is switched for the other, the season and epi
   assert.deepEqual(await guest.page.evaluate(() => window.__fake.choice()), { translator: '111', season: '1', episode: '4' })
   const switches = (await guest.sent()).filter(m => m.d?.action === 'switch').length
   assert.equal(switches, 0, 'the follower told the room of a switch it was told to make')
+  // The room's season and episode, put on the page for the switch, do not stay on the voice-over.
+  const left = await guest.page.evaluate(() => document.querySelectorAll('[data-cnys_season], [data-cnys_episode]').length)
+  assert.equal(left, 0)
   await closeAll(host, guest)
 })
 
@@ -487,14 +501,16 @@ test('the title\'s «Смотреть вместе» (a message from title.js) o
   await v.close()
 })
 
-test('declining an invitation keeps the page as it was, and the pill still offers to join', async () => {
+test('declining an invitation keeps the page as it was, with no connection open, and the pill still offers to join', async () => {
   const { host, guest } = await pair()
   await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
   await guest.page.click('.cnys-room-card__later')
   assert.equal(await guest.card(), '')
   assert.equal(await guest.state(), 'invite')
-  await sleep(500)
+  await sleep(800)
   assert.equal(await host.state(), 'waiting')
+  assert.equal(guest.net.open, 0)
+  // Joining later opens one.
   await guest.pill().click()
   await guest.waitState('live')
   await closeAll(host, guest)
@@ -550,18 +566,6 @@ test('leaving and opening the room again at once does not hang in «Подклю
   await v.close()
 })
 
-test('the room\'s season and episode for a voice-over switch do not stay on the voice-over', async () => {
-  const { host, guest } = await pair({ hostQuery: '?started=1&s=1&e=4', guestQuery: '?s=1&e=4' })
-  await accept(guest)
-  await guest.waitToast('Вы смотрите вместе')
-  await host.page.click('.b-translator__item[data-translator_id="111"]')
-  await guest.waitFor(() => window.__fake.choice().translator === '111')
-  await sleep(1500)
-  const left = await guest.page.evaluate(() => document.querySelectorAll('[data-cnys_season], [data-cnys_episode]').length)
-  assert.equal(left, 0)
-  await closeAll(host, guest)
-})
-
 test('a newer state wins over an older one still waiting for the first frame', async () => {
   const { host, guest } = await pair({ guestQuery: '?startDelay=2500' })
   await host.api('seek', 300)
@@ -596,25 +600,22 @@ test('a paused room and a refused start: the card says so and its press brings t
   await closeAll(host, guest)
 })
 
-test('an invitation put off keeps no connection open; joining later opens one', async () => {
-  const { host, guest } = await pair()
-  await guest.waitFor(() => document.querySelector('.cnys-room-card:not([hidden])'))
-  await guest.page.click('.cnys-room-card__later')
-  await sleep(800)
-  assert.equal(guest.net.open, 0)
-  await guest.pill().click()
-  await guest.waitState('live')
-  await closeAll(host, guest)
-})
+// The guest's heartbeat runs on a shorter clock (the harness's heartbeat option): a ping every 3 s, its
+// answer awaited 2 s, where the real ones are 30 s and 10 s. The same code, seconds instead of 40.
+const FAST_HEARTBEAT = { ms: 3000, pong: 2000 }
 
 test('a link that dies without a word (no close, no answer) is noticed by the heartbeat and replaced', async () => {
-  const { host, guest } = await pair()
+  const { host, guest } = await pair({ guestOptions: { heartbeat: FAST_HEARTBEAT } })
   await accept(guest)
   guest.net.silence()
-  // A ping every 30 s, its answer awaited 10 s: within about 40 s the guest knows and comes back.
-  await guest.waitState('lost', 45000)
+  // Within one ping and its wait the guest knows, and comes back.
+  await guest.waitState('lost', FAST_HEARTBEAT.ms + FAST_HEARTBEAT.pong + 3000)
   await guest.waitState('live', 20000)
   await host.api('seek', 1111)
   await guest.waitFor(() => Math.abs(window.__fake.state.time - 1111) < 1)
   await closeAll(host, guest)
+})
+
+describe('watching together, side by side', { concurrency: CONCURRENCY }, () => {
+  for (const [name, fn] of sideBySide) nodeTest(name, fn)
 })
