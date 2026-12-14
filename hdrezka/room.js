@@ -33,10 +33,17 @@
   const SEEK_TOLERANCE_S = 0.75 // a seek, or a newcomer's sync, closer than this is not repeated
   const ACTION_GRACE_MS = 2500 // after a play, pause, seek or switch, the leader's ticks are not applied
   const ECHO_MS = 1500 // a player event this soon after the room's command is that command coming back
-  // Playerjs says «seek» only once the frame at the new time has loaded: 0.2 to 2 s, more on a slow network.
-  // The room's seek is told from the viewer's own by its time, so its echo is waited for this long.
-  const SEEK_ECHO_MS = 10000
+  // Playerjs says «seek» only once the frame at the new time has loaded: 0.2 to 2 s, 12 s on a slow network
+  // (measured). The room's seek is told from the viewer's own by its time, so its echo, and Playerjs's late
+  // report of a seek already sent, are waited for this long: as long as a stall holds the room at most.
+  const SEEK_ECHO_MS = 30000
   const SEEK_MATCH_S = 1.5 // two reports of a seek this close in time are the same seek
+  // A film stalled for data this long pauses the room, until this much is loaded past its frame (or the wait
+  // is up): anyone's, the creator's or a newcomer's.
+  const STALL_PAUSE_MS = 1000
+  const STALL_AHEAD_S = 3
+  const STALL_POLL_MS = 200
+  const STALL_WAIT_MAX = 30000
   const PLAY_CHECK_MS = 1200 // a play that has not started by then was refused by the browser
   const START_WAIT_MS = 5000 // for the first frame of a video that never played
   const SWITCH_WAIT_MS = 10000 // for a voice-over or an episode the room switched to
@@ -436,6 +443,9 @@
     if (!inRoom || !socket.connected) return
     if (event === 'play' || event === 'pause') {
       if (isEcho(event)) return
+      // The stall's own pause or play (below) goes to the room as any; a press of the viewer's ends the stall.
+      if (stall?.own === event) stall.own = ''
+      else endStall()
       shouldPlay = event === 'play'
       if (shouldPlay) hideCard('blocked')
       graceUntil = Date.now() + ACTION_GRACE_MS
@@ -458,18 +468,75 @@
       if (!video.closest?.(PLAYER_FRAME)) return
       graceUntil = Math.max(graceUntil, Date.now() + ACTION_GRACE_MS)
       if (!inRoom || !socket.connected || (window.cnysForeign?.() && !refusedPage)) return
+      // A new quality's file sought back to the old place by Playerjs itself (player.js holds it quiet).
+      if (window.cnysQuiet?.()) return
       const time = toSeekTime(video.currentTime)
       if (time === null) return
+      const from = videoAt
+      videoAt = time
       seeksSeen.push({ time, until: Date.now() + SEEK_ECHO_MS })
+      // Playerjs's own seek to where the video stands (its start at 0:00, the same place sought again after a
+      // stall) moves nobody: a seek of the viewer's goes at least a step.
+      if (Math.abs(time - from) < SEEK_TOLERANCE_S) return
       ownSeek(time)
     },
     true,
   )
+  // Where the video stood before a seek.
+  let videoAt = 0
+  for (const type of ['timeupdate', 'seeked']) {
+    document.addEventListener(type, event => event.target.closest?.(PLAYER_FRAME) && (videoAt = event.target.currentTime), true)
+  }
+
+  // Anyone's film that stalls for data pauses the room: the creator's or a newcomer's alike, for the others
+  // would run on and fall apart from it, and the leader's ticks would then drag them back and forth. The
+  // pause is this viewer's own, heard by the room as any pause; once STALL_AHEAD_S are loaded past the frame
+  // it plays again, and the room with it. A stall shorter than STALL_PAUSE_MS pauses nobody. A press of anyone
+  // meanwhile (a pause, a play) decides instead.
+  let stall = null // { timer, held, own }: own is the event the stall itself is about to cause
+  const playerVideo = () => $(`${PLAYER_FRAME} video`)
+  const loadedAhead = v => {
+    for (let i = 0; i < v.buffered.length; i++) {
+      if (v.buffered.start(i) <= v.currentTime + 0.1 && v.buffered.end(i) > v.currentTime) return v.buffered.end(i) - v.currentTime
+    }
+    return 0
+  }
+  function endStall() {
+    if (!stall) return
+    clearTimeout(stall.timer)
+    stall = null
+  }
+  function holdRoom() {
+    const v = playerVideo()
+    if (!stall || !v || v.paused || (v.readyState >= 3 && !v.seeking)) return endStall()
+    stall.held = true
+    stall.own = 'pause'
+    api('pause')
+    const since = Date.now()
+    const wait = () => {
+      if (!stall?.held) return
+      const ready = loadedAhead(v) >= STALL_AHEAD_S || v.readyState >= 4
+      if (!ready && Date.now() - since < STALL_WAIT_MAX) return (stall.timer = setTimeout(wait, STALL_POLL_MS))
+      stall = null
+      api('play')
+    }
+    stall.timer = setTimeout(wait, STALL_POLL_MS)
+  }
+  document.addEventListener(
+    'waiting',
+    event => {
+      const v = event.target
+      if (!v.closest?.(PLAYER_FRAME) || v.paused || stall) return
+      if (!inRoom || !socket.connected || size < 2 || pendingChoice || switching() || window.cnysQuiet?.()) return
+      stall = { timer: setTimeout(holdRoom, STALL_PAUSE_MS), held: false, own: '' }
+    },
+    true,
+  )
+  // The data came before the stall was long enough: nothing to tell.
+  document.addEventListener('playing', event => event.target.closest?.(PLAYER_FRAME) && stall && !stall.held && endStall(), true)
   const previousEvents = window.PlayerjsEvents
   window.PlayerjsEvents = (event, id, data) => {
     if (typeof previousEvents === 'function') previousEvents(event, id, data)
-      // A new quality's file sought back to the old place by Playerjs itself (player.js holds it quiet).
-      if (window.cnysQuiet?.()) return
     try {
       onPlayerEvent(event, data)
     } catch (error) {
@@ -688,8 +755,13 @@
     const unsent = !sameChoice(mine, sentChoice)
     // Nor while another state is being applied: a tick would end its wait for the first frame, every 5 s.
     // Nor while the player is still on its way to a new time (a seek on a slow network outlasts the grace).
-    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || pendingChoice || switching() || unsent || cardShown() || applying)) return
-    if (!tick) graceUntil = Date.now() + ACTION_GRACE_MS
+    // Nor while this film holds the room for its data (the stall).
+    if (tick && !fresh && (!DRIFT_SYNC_ON || Date.now() < graceUntil || isSeeking() || stall?.held || pendingChoice || switching() || unsent || cardShown() || applying)) return
+    // What another viewer did decides over a stall here.
+    if (!tick) {
+      graceUntil = Date.now() + ACTION_GRACE_MS
+      endStall()
+    }
     if (isSync) clearTimeout(syncTimer)
     // States are applied in order: one that waits (a start, a switch) gives way to a newer one.
     const seq = ++stateSeq

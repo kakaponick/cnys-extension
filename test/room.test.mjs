@@ -252,11 +252,11 @@ test('a seek goes to the room before the frame here has loaded, and its late rep
   // Sent well within the 3 s the host's own frame takes (the page's own clock: load does not skew it).
   assert.ok(seeks[0].at - seekAt < 1500, `sent ${seeks[0].at - seekAt} ms after the seek`)
   assert.equal(await host.time(), 1500)
-  await closeAll(host, guest)
-})
-
-test('drift: a follower whose film runs fast or slow is pulled back by the leader', async () => {
-  const { host, guest } = await pair()
+  // Playerjs's own seek to where the video stands (its start at 0:00, the same place again after a stall)
+  // is not the viewer's.
+  await host.api('seek', 1500.4)
+  await sleep(500)
+  assert.equal((await host.sent()).filter(m => m.d?.action === 'seek').length, 1)
   // A new quality's file sought back to its place by Playerjs itself, while player.js holds the page quiet
   // (window.cnysQuiet), is not the viewer's seek.
   await host.page.evaluate(() => {
@@ -265,6 +265,35 @@ test('drift: a follower whose film runs fast or slow is pulled back by the leade
   })
   await sleep(500)
   assert.equal((await host.sent()).filter(m => m.d?.action === 'seek').length, 1)
+  await closeAll(host, guest)
+})
+
+test('a stall of anyone\'s film, a newcomer\'s too, pauses the room until its data came, then all play on together', async () => {
+  const { host, guest } = await pair()
+  await accept(guest)
+  await host.api('play')
+  await guest.waitFor(() => window.__fake.state.playing)
+  await sleep(1500)
+  // The newcomer's network stalls for 3 s: the creator's film stops while it lasts, not after.
+  await guest.page.evaluate(() => window.__fake.stall(3000))
+  await host.waitFor(() => !window.__fake.state.playing, null, 2500)
+  const held = await host.time()
+  await sleep(500)
+  assert.ok(Math.abs((await host.time()) - held) < 0.05, 'the paused film moved')
+  // Once the data came, both play on from the same frame.
+  await host.waitFor(() => window.__fake.state.playing, null, 5000)
+  await guest.waitFor(() => window.__fake.state.playing)
+  await sleep(500)
+  assert.ok(near(await host.time(), await guest.time(), 0.8), `host ${(await host.time()).toFixed(1)}, guest ${(await guest.time()).toFixed(1)}`)
+  // A stall shorter than STALL_PAUSE_MS pauses nobody.
+  await guest.page.evaluate(() => window.__fake.stall(400))
+  await sleep(1500)
+  assert.equal(await host.playing(), true)
+  await closeAll(host, guest)
+})
+
+test('drift: a follower whose film runs fast or slow is pulled back by the leader', async () => {
+  const { host, guest } = await pair()
   await accept(guest)
   await host.api('play')
   await guest.waitFor(() => window.__fake.state.playing)

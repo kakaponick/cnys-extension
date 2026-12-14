@@ -14,6 +14,8 @@
 //     new time); «seek» is reported once the frame at
 //     the new time has loaded, ?seekLoad=<ms> later (0 by default). A seek that overtakes one still loading
 //     is reported alone, with its own time.
+//   - the <video> says paused, readyState, buffered, timeupdate and seeked as a real one; window.__fake.stall(ms)
+//     holds the film for data that long («waiting», nothing loaded past the frame).
 // The page's address sets the start: ?t=56&s=1&e=1&time=0&block=0&rate=1&started=0&voices=56,111
 ;(() => {
   const params = new URLSearchParams(location.search)
@@ -43,6 +45,12 @@
   const video = Object.assign(document.createElement('video'), { hidden: true })
   Object.defineProperty(video, 'seeking', { get: () => state.seeking })
   Object.defineProperty(video, 'currentTime', { get: () => state.time })
+  Object.defineProperty(video, 'paused', { get: () => !state.playing })
+  // Stalled (window.__fake.stall) or seeking: the current frame only; else enough to play through.
+  Object.defineProperty(video, 'readyState', { get: () => (state.stalled || state.seeking ? 2 : 4) })
+  Object.defineProperty(video, 'buffered', {
+    get: () => ({ length: 1, start: () => 0, end: () => (state.stalled ? state.time : state.time + 30) }),
+  })
   let seekTimer = 0
   let pressed = false
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => (pressed = true), true)
@@ -87,6 +95,7 @@
           clearTimeout(seekTimer)
           seekTimer = setTimeout(() => {
             state.seeking = false
+            video.dispatchEvent(new Event('seeked'))
             emit('seek', state.time)
           }, state.seekLoad)
           return
@@ -102,8 +111,11 @@
     },
   }
   setInterval(() => {
-    // A film waiting for the frame at its new time stands still.
-    if (state.playing && !state.seeking) state.time += (STEP_MS / 1000) * state.rate
+    // A film waiting for the frame at its new time, or for data (stalled), stands still.
+    if (state.playing && !state.seeking && !state.stalled) {
+      state.time += (STEP_MS / 1000) * state.rate
+      video.dispatchEvent(new Event('timeupdate'))
+    }
     const node = timeNode()
     if (node) node.textContent = clock(state.time)
   }, STEP_MS)
@@ -190,6 +202,15 @@
     state,
     setRate: rate => (state.rate = rate),
     choice: () => ({ translator, season, episode }),
+    // The network stalls for ms: the film stands, its video says «waiting», and plays on once the data came.
+    stall: ms => {
+      state.stalled = true
+      video.dispatchEvent(new Event('waiting'))
+      setTimeout(() => {
+        state.stalled = false
+        if (state.playing) video.dispatchEvent(new Event('playing'))
+      }, ms)
+    },
   }
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('oframecdnplayer').prepend(video)
