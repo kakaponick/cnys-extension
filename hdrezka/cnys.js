@@ -2,7 +2,6 @@
 // The player's keys (Alt + Enter, Ctrl + arrows, the numpad), its poster, and the position the history of
 // «Продолжить просмотр» keeps. Watching together lives in room.js.
 const player = window.CDNPlayer
-const playerEl = document.querySelector('#player')
 
 // The «Смотреть» button on the first screen of the page (title.js, the extension's own world) and the
 // deck's switches ask for a play through a message.
@@ -10,18 +9,6 @@ window.addEventListener('message', event => {
   if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'play') return
   player.api('play')
 })
-
-PlayerjsEvents = (previous => (event, id, data) => {
-  previous(event, id, data)
-  // Back from full screen: to the top of the watch stage, where title.js docks. Not scrollIntoView: it keeps
-  // the page's scroll-padding-top (title.css, the header's room for a jump to a section) and stopped 80px
-  // short of the stage, a strip of the description over a cut player. In the next frame, after the browser
-  // has put back the page it had before the full screen.
-  if (event === 'exitfullscreen')
-    requestAnimationFrame(() =>
-      window.scrollTo({ top: Math.round(playerEl.getBoundingClientRect().top + window.scrollY), behavior: 'instant' }),
-    )
-})(PlayerjsEvents)
 
 const preloadImage = src => new Promise(resolve => {
   const image = new Image()
