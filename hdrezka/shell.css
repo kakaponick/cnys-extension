@@ -153,7 +153,9 @@ html.cnys body .b-topnav__item-link.cnys-current {
   color: var(--c-text-1) !important;
 }
 
-html.cnys body .b-topnav__item:hover > .b-topnav__item-link {
+html.cnys body .b-topnav__item:hover > .b-topnav__item-link,
+html.cnys body .b-topnav__item.cnys-open > .b-topnav__item-link {
+  color: var(--c-text-1) !important;
   background: var(--c-surface-2);
 }
 
@@ -164,9 +166,10 @@ html.cnys body .b-topnav__item-link .dropdwn {
   filter: brightness(0.8);
 }
 
-/* Popovers of the header: the section menus and the profile menu. They stay in the layout and are shown
-   by the pointer through CSS alone, so opening and closing is one short fade with a rise — the site's
-   own script (it toggles display and animates opacity inline) is overruled.
+/* Popovers of the header: the section menus and the profile menu. They stay in the layout, so opening
+   and closing is one short fade with a rise — the site's own script (it toggles display and animates
+   opacity inline) is overruled. A section's sheet is opened by shell.js (cnys-open: the waits, the grace,
+   the hand-over from one section to the next), the profile menu by the pointer through CSS alone.
    The fade runs on the sheet itself: a faded parent would cut the sheet off from the page behind it and
    the frosted backdrop would switch on only when the fade ends. */
 /* Every sheet is centred under the capsule (the nav is their positioned parent), as wide as its contents
@@ -186,17 +189,17 @@ html.cnys body .b-topnav__sub {
   opacity: 1 !important;
   visibility: hidden;
   pointer-events: none;
-  transition: visibility 0s linear 110ms;
+  transition: visibility 0s linear 100ms;
 }
 
 html.cnys body .b-topnav__sub_inner,
 html.cnys body .b-topnav .b-tophead-dropdown ul {
   opacity: 0 !important;
-  transform: translateY(-6px);
+  transform: translateY(-4px);
   transition:
-    opacity 110ms var(--ease),
-    transform 110ms var(--ease),
-    visibility 0s linear 110ms;
+    opacity 100ms var(--ease),
+    transform 100ms var(--ease),
+    visibility 0s linear 100ms;
 }
 
 /* Clipped: the rows run to the edges of the sheet and take its rounded corners. */
@@ -208,14 +211,8 @@ html.cnys body .b-topnav .b-tophead-dropdown ul {
   pointer-events: none;
 }
 
-/* A short wait before opening: the pointer crossing the bar on its way elsewhere opens nothing.
-   Focus on a section link does not open its sheet: the keyboard opens it with ArrowDown (shell.js,
-   cnys-open), so Tab does not walk through every genre of every section. */
-html.cnys body .b-topnav__item:hover > .b-topnav__sub {
-  visibility: visible;
-  pointer-events: auto;
-  transition: visibility 0s linear 70ms;
-}
+/* The profile menu waits a moment before opening: the pointer crossing the bar on its way elsewhere opens
+   nothing. A section's sheet waits in shell.js. */
 
 html.cnys body .b-topnav .b-tophead-dropdown:hover ul,
 html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
@@ -223,19 +220,18 @@ html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
   pointer-events: auto;
 }
 
-html.cnys body .b-topnav__item:hover > .b-topnav__sub > .b-topnav__sub_inner,
 html.cnys body .b-topnav .b-tophead-dropdown:hover ul,
 html.cnys body .b-topnav .b-tophead-dropdown:focus-within ul {
   opacity: 1 !important;
   transform: none;
   transition:
-    opacity 180ms var(--ease) 70ms,
-    transform 220ms var(--ease) 70ms,
+    opacity 140ms var(--ease) 70ms,
+    transform 160ms var(--ease) 70ms,
     visibility 0s linear 70ms;
 }
 
-/* Opened from the keyboard: visible at once, with no wait on the sheet or its holder, so the focus can
-   move into it in the same keystroke. */
+/* An open section sheet: shown at once (the wait is behind it, in shell.js), a quick fade with a small
+   rise, and the focus can move into it in the same keystroke. */
 html.cnys body .b-topnav__item.cnys-open > .b-topnav__sub {
   visibility: visible;
   pointer-events: auto;
@@ -246,8 +242,13 @@ html.cnys body .b-topnav__item.cnys-open > .b-topnav__sub > .b-topnav__sub_inner
   opacity: 1 !important;
   transform: none;
   transition:
-    opacity 180ms var(--ease),
-    transform 220ms var(--ease);
+    opacity 140ms var(--ease),
+    transform 160ms var(--ease);
+}
+
+/* Handed from one section to the next: the sheet changes at once, no fade out and in. */
+html.cnys body .b-topnav.cnys-menu-swap :is(.b-topnav__sub, .b-topnav__sub_inner) {
+  transition: none !important;
 }
 
 /* Shut by Escape (shell.js) while the focus stays on the profile pill: closed until the focus leaves. */

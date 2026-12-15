@@ -63,48 +63,77 @@ function finishHeader() {
   current?.setAttribute('aria-current', 'page')
 }
 
-// Section sheets by keyboard. The pointer opens a sheet by hovering (shell.css); the keyboard opens it with
-// ArrowDown on its link (Enter still follows the link), so Tab passes the closed sheets by instead of
-// walking every genre. Escape closes the sheet and goes back to its link, focus leaving the item closes it.
+// Section sheets. The pointer opens one on purpose, not on its way past: a short wait before the first
+// sheet (OPEN_WAIT), and none of the bar's other sections is taken while the pointer only crosses it on its
+// way down into the open sheet (SWITCH_WAIT). A sheet already open hands over to the next section at
+// once, with no fade (cnys-menu-swap on the bar): one sheet changes its contents instead of one fading
+// out while another rises. Leaving, the sheet stays a moment (CLOSE_GRACE) and takes the pointer back if
+// it returns: a pointer that slips over the edge does not lose the menu.
+// The keyboard opens a sheet with ArrowDown on its link (Enter still follows the link), so Tab passes the
+// closed sheets by instead of walking every genre. Escape closes the sheet and goes back to its link,
+// focus leaving the item closes it.
+const OPEN_WAIT = 90 // ms the pointer rests on a section before its sheet opens
+const SWITCH_WAIT = 90 // ms on another section, with a sheet open, before it takes over
+const CLOSE_GRACE = 240 // ms a sheet stays after the pointer leaves it
+const SWAP = 'cnys-menu-swap'
+
 function setupSections(nav) {
-  for (const item of $$('.b-topnav__item', nav)) {
+  const items = $$('.b-topnav__item', nav).filter(item => $('.b-topnav__item-link', item) && $('.b-topnav__sub', item))
+  let open = null
+  let timer = 0
+  const later = (fn, wait) => {
+    clearTimeout(timer)
+    timer = setTimeout(fn, wait)
+  }
+  const sync = item => $('.b-topnav__item-link', item).setAttribute('aria-expanded', String(item === open))
+  const show = (item, swap = false) => {
+    clearTimeout(timer)
+    if (open === item) return
+    nav.classList.toggle(SWAP, swap)
+    const was = open
+    open = item
+    was?.classList.remove('cnys-open')
+    item?.classList.add('cnys-open')
+    if (was) sync(was)
+    if (item) sync(item)
+    // The swap holds for the frame it is drawn in, so the next opening fades in again.
+    if (swap) requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove(SWAP)))
+  }
+
+  for (const item of items) {
     const link = $('.b-topnav__item-link', item)
     const sheet = $('.b-topnav__sub', item)
-    if (!link || !sheet) continue
-
-    let pointer = false
-    const sync = () => link.setAttribute('aria-expanded', String(pointer || item.classList.contains('cnys-open')))
-    const toggle = on => {
-      item.classList.toggle('cnys-open', on)
-      sync()
-    }
     link.setAttribute('aria-haspopup', 'true')
-    sync()
+    sync(item)
 
     item.addEventListener('mouseenter', () => {
-      pointer = true
-      sync()
+      if (open === item) return clearTimeout(timer)
+      if (open) later(() => show(item, true), SWITCH_WAIT)
+      else later(() => show(item), OPEN_WAIT)
     })
     item.addEventListener('mouseleave', () => {
-      pointer = false
-      sync()
+      // Focus inside keeps the sheet (Tab into a sheet the pointer opened).
+      if (sheet.contains(document.activeElement)) return clearTimeout(timer)
+      // Into the open sheet of another section (its own enter keeps it), out of the bar, or a wait that has
+      // not opened anything yet: the same grace, or nothing to wait for.
+      if (open) later(() => show(null), CLOSE_GRACE)
+      else clearTimeout(timer)
     })
     link.addEventListener('keydown', event => {
       if (event.key !== 'ArrowDown') return
       event.preventDefault()
-      toggle(true)
+      show(item, !!open)
       $$('a', sheet).find(node => node.getClientRects().length)?.focus()
     })
-    // Tab into a sheet the pointer opened keeps it open while focus is there, pointer gone or not.
     item.addEventListener('focusin', event => {
-      if (sheet.contains(event.target)) toggle(true)
+      if (sheet.contains(event.target)) show(item, !!open && open !== item)
     })
     item.addEventListener('focusout', event => {
-      if (!item.contains(event.relatedTarget)) toggle(false)
+      if (!item.contains(event.relatedTarget) && open === item && !item.matches(':hover')) show(null)
     })
     item.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !(item.classList.contains('cnys-open') || sheet.contains(event.target))) return
-      toggle(false)
+      if (event.key !== 'Escape' || !(open === item || sheet.contains(event.target))) return
+      show(null)
       link.focus()
     })
   }
