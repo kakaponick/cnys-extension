@@ -581,34 +581,9 @@ html.cnys body #oframecdnplayer .cnys-room__pill {
   color: var(--c-media-text-1);
 }
 
-/* Under the pointer and with its sheet open the button becomes the logo it holds: the logo's ground,
-   and over the mark the logo's glow in color-dodge (tokens.css, --c-accent-fill, --c-accent-glow), as
-   the source lays it over its tube. The light and the number on the corner stand over the glow. */
 html.cnys body #oframecdnplayer .cnys-room__pill:hover,
 html.cnys body #oframecdnplayer .cnys-room.is-open .cnys-room__pill {
-  background: var(--c-accent-fill);
-}
-
-html.cnys body #oframecdnplayer .cnys-room__pill::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--c-accent-glow);
-  mix-blend-mode: color-dodge;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--fast) var(--ease);
-}
-
-html.cnys body #oframecdnplayer .cnys-room__pill:hover::before,
-html.cnys body #oframecdnplayer .cnys-room.is-open .cnys-room__pill::before {
-  opacity: 1;
-}
-
-html.cnys body #oframecdnplayer .cnys-room__pill :is(.cnys-room__dot, .cnys-room__count) {
-  z-index: 2;
+  background: var(--c-media-tint-2);
 }
 
 html.cnys body #oframecdnplayer .cnys-room__status,
