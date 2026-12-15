@@ -377,6 +377,12 @@ html.cnys body .cnys-pl.is-waiting.is-blank .cnys-pl__spin {
   transition-delay: 0s;
 }
 
+/* The frame of a paused film sought past its start before any play (player.js, has-picture): Playerjs's
+   poster, which it takes off only at a play, steps aside for it. */
+html.cnys body #oframecdnplayer:has(> .cnys-pl.has-picture) :is(#player_poster, #pjsfrrscdnplayer + pjsdiv + pjsdiv) {
+  visibility: hidden !important;
+}
+
 /* A file on its way, a voice-over or an episode above all (player.js puts cnys-switching on the page and the
    coming choice in --cnys-switching): the site fetches the new file for a second or more while the old frame
    stays up. The frame dims, the ring turns at once, the choice is written under it, and the middle

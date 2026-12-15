@@ -1930,6 +1930,13 @@
       v.addEventListener('canplay', () => set('is-waiting', v.seeking))
       v.addEventListener('emptied', () => set('is-blank', true))
       v.addEventListener('loadeddata', () => set('is-blank', false))
+      // Playerjs takes its poster off only at a play. A paused film sought past its start before any play
+      // (the room bringing a viewer back to its second, a saved place) has its frame there, and the poster
+      // standing over it hid the very frame the ambient light around it shows: from that frame on the
+      // poster goes (player.css). A new file starts at 0 and has its poster again.
+      const paintPicture = () => set('has-picture', v.readyState >= 2 && v.currentTime > 0)
+      for (const type of ['loadeddata', 'seeked', 'emptied']) v.addEventListener(type, paintPicture)
+      paintPicture()
       // A file that cannot load turns no ring for ever.
       v.addEventListener('error', () => {
         set('is-waiting', false)
