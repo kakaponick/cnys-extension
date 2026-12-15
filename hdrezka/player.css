@@ -888,7 +888,8 @@ html.cnys body .cnys-pl__option[aria-checked="true"] svg {
   color: var(--c-accent);
 }
 
-/* A switch row (the ambient light): the site's own toggle, a lime pill with a dark knob when on. */
+/* A switch row (the ambient light): a pill with a white knob, filled with the accent's one colour, the
+   glow's pink, when on: no gradient on a mark this small. */
 html.cnys body .cnys-pl__switch {
   flex: none;
   position: relative;
@@ -914,7 +915,7 @@ html.cnys body .cnys-pl__switch::after {
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
-  background: var(--c-accent-fill-whole);
+  background: var(--c-accent);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
