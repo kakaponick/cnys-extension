@@ -92,18 +92,11 @@ html.cnys body .b-topnav .b-tophead__logo {
      would have nothing of the page to blur. */
   mix-blend-mode: normal;
   opacity: 0.9;
-  /* The hover's plate grows out of the box by a ring of its own colour, so the wordmark does not move. */
-  border-radius: var(--r-full);
-  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease) !important;
 }
 
-/* Under the pointer the wordmark stands on a plate, as the room's mark does in the player's bar and the
-   menu's words beside it: the same round plate in the surface's hover colour. */
 html.cnys body .b-topnav .b-tophead__logo:hover {
   opacity: 1;
   filter: none;
-  background-color: var(--c-surface-2);
-  box-shadow: 0 0 0 var(--logo-plate-ring) var(--c-surface-2);
 }
 
 /* A subscriber's wordmark is 174 px wide against 132: the frame follows it, the gap to the menu stays. */
