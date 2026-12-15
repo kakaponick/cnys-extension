@@ -189,6 +189,9 @@
   --s-6: 32px;
   --s-7: 48px;
   --s-8: 72px;
+  /* The ring by which the header logo's hover plate outgrows the logo: the logo is drawn at 0.82, so 8px
+     comes out 6.5, room enough at the wordmark's ends; the plate is 46px tall, the menu's 40. */
+  --logo-plate-ring: 8px;
   --gutter: clamp(24px, 3vw, 56px);
   --content: 1680px;
   /* Width of a page between the gutters. Reading pages (a title, a text page) keep the --content column;
