@@ -22,7 +22,7 @@
   const sitePlayer = window.CDNPlayer
   window.PlayerjsEvents = () => {}
 
-  // Set before the holder goes in: title.js keeps «Смотреть вместе» hidden once it sees the frame here.
+  // Set before the holder goes in, so what reads the class sees it as soon as the holder is there.
   root.classList.add(REFUSED)
   const holder = document.createElement('div')
   holder.id = 'cdnplayer-container'

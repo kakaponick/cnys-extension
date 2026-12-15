@@ -1098,7 +1098,7 @@
     if (was) toast('Вы вышли из комнаты')
   }
 
-  // A press on the pill, or the title's «Смотреть вместе».
+  // A press on the pill.
   function openRoom({ copy = AUTO_COPY_ON } = {}) {
     invited = false
     askDone('invite')
@@ -1553,15 +1553,6 @@
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => toastNode.classList.remove('is-shown'), TOAST_MS)
   }
-
-  // Buttons on the first screen of the page (title.js, the extension's own world) talk through messages.
-  window.addEventListener('message', event => {
-    if (event.source !== window || event.origin !== location.origin || event.data?.cnys !== 'room-on') return
-    const state = stateOf()
-    if (state === 'off' || state === 'failed') openRoom()
-    else if (state === 'invite') acceptInvite()
-    else openPanel()
-  })
 
   placeRoom()
   render()

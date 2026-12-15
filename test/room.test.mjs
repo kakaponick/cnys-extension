@@ -647,14 +647,6 @@ test('a bare #cnys (the home page\'s button) opens a room of one\'s own with its
   await v.close()
 })
 
-test('the title\'s «Смотреть вместе» (a message from title.js) opens the room', async () => {
-  const v = await b.viewer(freshPath())
-  await v.page.evaluate(() => window.postMessage({ cnys: 'room-on' }, location.origin))
-  await v.waitState('waiting')
-  assert.equal(await v.panelOpen(), true)
-  await v.close()
-})
-
 test('declining an invitation keeps the page as it was, with no connection open, and the pill still offers to join', async () => {
   const { host, guest } = await pair()
   await guest.waitFor(() => document.querySelector('.cnys-room')?.dataset.ask === 'invite')

@@ -147,21 +147,7 @@ function buildFirstScreen() {
     window.postMessage({ cnys: 'play' }, location.origin)
   })
 
-  // The page that carries the player's holder gets the room button at once, so the buttons after it do
-  // not move when the player starts; the region stub has no holder and keeps the button hidden.
-  const playable = $('.b-player > #cdnplayer-container') && !$('.b-player__restricted')
-  const together = h('button', {
-    class: 'cnys-btn cnys-btn--ghost cnys-title__together',
-    type: 'button',
-    hidden: playable ? null : '',
-    html: `${ICON.together}<span>Смотреть вместе</span>`,
-  })
-  together.addEventListener('click', () => {
-    scrollToPlayer()
-    window.postMessage({ cnys: 'room-on' }, location.origin)
-  })
-
-  const actions = h('div', { class: 'cnys-title__actions' }, [watch, together])
+  const actions = h('div', { class: 'cnys-title__actions' }, [watch])
 
   const trailer = $('.b-sidelinks__link.show-trailer')
   if (trailer) {
@@ -205,21 +191,6 @@ function buildFirstScreen() {
   // The labels of the details are the site's h2: they would stand in the outline beside the sections.
   for (const label of $$('h2', anchors.info)) label.setAttribute('role', 'none')
   document.documentElement.classList.add('cnys-title-ready')
-
-  // The room button appears once the player exists: without it there is nothing to sync.
-  const reveal = () => {
-    if (!$('#oframecdnplayer')) return false
-    together.hidden = false
-    return true
-  }
-  if (!playable && !reveal()) {
-    const zone = $('#player')
-    if (zone) {
-      const observer = new MutationObserver(() => reveal() && observer.disconnect())
-      observer.observe(zone, { childList: true, subtree: true })
-      setTimeout(() => observer.disconnect(), 15000)
-    }
-  }
 
   // Resume label from the extension's own record.
   ;(TITLE_RECORD || History.get(pagePath())).then(record => {

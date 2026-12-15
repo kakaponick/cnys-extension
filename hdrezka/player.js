@@ -925,7 +925,8 @@
     }
     el.addEventListener('pointermove', moved)
     el.addEventListener('pointerdown', wake)
-    // room.js opens its sheet from outside the bar too (the title's «Смотреть вместе»): the bar comes back.
+    // room.js opens its sheet without a press on the bar too (an invitation, a link to watch together):
+    // the bar comes back.
     document.addEventListener('cnys-player-wake', wake)
     el.addEventListener('focusin', wake)
     el.addEventListener('keydown', wake)
