@@ -553,8 +553,13 @@ html.cnys body .b-user__settings .tableform .hd-label-row label::after {
   transition: transform var(--slow) var(--ease), background-color var(--fast) var(--ease);
 }
 
+/* On, the switch is the player's (player.css, .cnys-pl__switch): no hue, a white track with a dark knob. */
+html.cnys body .b-user__settings .tableform .hd-label-row input:checked + label::before {
+  background: var(--c-light);
+}
+
 html.cnys body .b-user__settings .tableform .hd-label-row input:checked + label::after {
-  background: var(--c-on-accent) !important;
+  background: var(--c-shade) !important;
   transform: translateX(16px);
 }
 
