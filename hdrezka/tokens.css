@@ -102,7 +102,7 @@
   --c-text-3: #8f8f8f;
   --c-focus: var(--c-text-1);
 
-  /* The accent is the logo: the main action, the chosen episode, a live room. An accent element is a
+  /* The accent is the logo: the chosen episode, a live room, «Продолжить». An accent element is a
      small mark, its layers in the source's order. Its background (--c-accent-fill) is the logo's
      ground (accent-ground.svg). What it holds (a label, an icon, a number) is plain white, as the
      tube's burning core, with no halo of its own. The glow (--c-accent-glow,
@@ -132,6 +132,13 @@
     var(--c-logo-ground);
   --c-on-accent: var(--c-light);
   --c-accent-line: var(--c-light);
+  /* The main action («Смотреть» on a title and in the home page's hero): the light of the screen, near
+     white with the page's own dark for its label, as a streaming service's Play. Each title lays its own
+     poster behind it, and a fill with a hue of its own (the logo's grey ground and glow) clashed with
+     most of them; white stands on any. The logo's accent stays on the smaller marks. */
+  --c-primary: var(--c-text-1);
+  --c-primary-hover: var(--c-light);
+  --c-on-primary: var(--c-bg);
   --shadow-neon: 0 -1px 4px var(--c-logo-halo-top), 0 1px 8px var(--c-logo-halo-bottom);
 
   /* Ratings and states. Green is the glow's; amber and red are no part of the logo, and say a warning

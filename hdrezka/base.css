@@ -429,7 +429,6 @@ html.cnys .cnys-btn svg {
    logo's ground and a white triangle. The element keeps the blend to itself; one that is not
    positioned already becomes the box of its glow. */
 html.cnys :is(
-    .cnys-btn--primary,
     body .btn.btn-action,
     body.b-premium_user__body .b-user__settings a.btn.btn-prem,
     .cnys-hist__next.is-fresh .cnys-hist__go,
@@ -443,7 +442,6 @@ html.cnys :is(
 }
 
 html.cnys :is(
-    .cnys-btn--primary,
     body .btn.btn-action,
     body.b-premium_user__body .b-user__settings a.btn.btn-prem,
     .cnys-hist__next.is-fresh .cnys-hist__go,
@@ -459,7 +457,6 @@ html.cnys :is(
 }
 
 html.cnys :is(
-    .cnys-btn--primary,
     body .btn.btn-action,
     body.b-premium_user__body .b-user__settings a.btn.btn-prem,
     .cnys-hist__next.is-fresh .cnys-hist__go,
@@ -485,7 +482,6 @@ html.cnys :is(
 
 /* The hover lights the ground (--c-accent-fill-hover); the glow under the label steps down to match. */
 html.cnys :is(
-    .cnys-btn--primary:hover,
     body .btn.btn-action:hover,
     body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover,
     .cnys-hist__next.is-fresh:hover .cnys-hist__go,
@@ -496,14 +492,15 @@ html.cnys :is(
   opacity: var(--accent-glow-under-text-hover);
 }
 
+/* The main action: white, with the page's dark for its label (tokens.css, --c-primary). */
 html.cnys .cnys-btn--primary {
-  background: var(--c-accent-fill);
-  color: var(--c-on-accent) !important;
+  background: var(--c-primary);
+  color: var(--c-on-primary) !important;
   font-weight: 650;
 }
 
 html.cnys .cnys-btn--primary:hover {
-  background: var(--c-accent-fill-hover);
+  background: var(--c-primary-hover);
 }
 
 html.cnys .cnys-btn--ghost {
