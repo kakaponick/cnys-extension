@@ -13,8 +13,14 @@ window.addEventListener('message', event => {
 
 PlayerjsEvents = (previous => (event, id, data) => {
   previous(event, id, data)
-  // Back from full screen: to the top of the watch stage (title.js docks there).
-  event === 'exitfullscreen' && playerEl.scrollIntoView({ block: 'start' })
+  // Back from full screen: to the top of the watch stage, where title.js docks. Not scrollIntoView: it keeps
+  // the page's scroll-padding-top (title.css, the header's room for a jump to a section) and stopped 80px
+  // short of the stage, a strip of the description over a cut player. In the next frame, after the browser
+  // has put back the page it had before the full screen.
+  if (event === 'exitfullscreen')
+    requestAnimationFrame(() =>
+      window.scrollTo({ top: Math.round(playerEl.getBoundingClientRect().top + window.scrollY), behavior: 'instant' }),
+    )
 })(PlayerjsEvents)
 
 const preloadImage = src => new Promise(resolve => {
