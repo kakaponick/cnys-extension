@@ -66,12 +66,10 @@
   --c-logo-ground-light: #444;
   --c-logo-ground-dark: #111;
   --c-logo-ground: linear-gradient(to top right, var(--c-logo-ground-light), var(--c-logo-ground-dark));
-  /* The tube, the stroke of the mark: #7b8ad8 at the top to #ce83c9 at the bottom, laid in color-dodge,
-     so it burns white at its core; a copy blurred by 9.5 (about a fifth of its width) is its halo. */
-  --c-logo-tube-top: #7b8ad8;
-  --c-logo-tube-bottom: #ce83c9;
-  /* The halo as it comes out: the tube laid on the ground's middle (#2a2a2a) in color-dodge. Blue
-     above, pink below, as the tube runs. */
+  /* The tube, the stroke of the mark, runs #7b8ad8 at the top to #ce83c9 at the bottom, laid in
+     color-dodge, so it burns white at its core; a copy blurred by 9.5 (about a fifth of its width) is
+     its halo. What the extension takes of it is the halo as it comes out: the tube laid on the
+     ground's middle (#2a2a2a) in color-dodge, blue above, pink below, as the tube runs. */
   --c-logo-halo-top: #515cff;
   --c-logo-halo-bottom: #db56c6;
   /* The glow: an angular gradient, clipped to a blot, blurred by 60 of the mark's 512, in color-dodge. */
@@ -142,8 +140,6 @@
     drop-shadow(0 -1px 4px var(--c-logo-halo-top)) drop-shadow(0 1px 4px var(--c-logo-halo-bottom));
   --c-accent-line: var(--c-light);
   --shadow-neon: 0 -1px 4px var(--c-logo-halo-top), 0 1px 8px var(--c-logo-halo-bottom);
-  /* The accent laid thin over a dark surface: the plate under an accent icon. */
-  --c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 
   /* Ratings and states. Green is the glow's; amber and red are no part of the logo, and say a warning
      and a fault wherever they show. */
