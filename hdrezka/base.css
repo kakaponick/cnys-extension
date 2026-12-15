@@ -426,86 +426,25 @@ html.cnys .cnys-btn--primary svg {
   filter: var(--icon-neon);
 }
 
-/* The logo's glow on an accent element, in color-dodge, as the source lays it on its tube (tokens.css,
-   --c-accent-glow). Under a label it lies beneath what the element holds and at part strength
-   (--accent-glow-under-text), so white text keeps its contrast; over the big play button, which holds
-   no text, it lies over the triangle at full strength, as the source's lies over its letter. The
-   element keeps the blend to itself; one that is not positioned already becomes the box of its glow. */
-html.cnys :is(
-    .cnys-btn--primary,
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
-    .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew
-  ) {
-  position: relative;
-}
-
-html.cnys :is(
-    .cnys-btn--primary,
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
-    .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
-    .cnys-hist__badge,
-    .cnys-room__count,
-    body .cnys-pl__big,
-    body .cnys-pick__sheet .b-simple_episode__item.active
-  ) {
+/* The logo's glow, in color-dodge, as the source lays it over its tube (tokens.css, --c-accent-glow),
+   lies only on the big play button, which holds no text: over the triangle and its halo, so the light
+   keeps the triangle's outline as the logo's keeps the letter's. Over a label it lit the ground near
+   white and white text fell to 2:1; a label keeps the ground and its own halo. The glow lies over the
+   icon because the icon's halo is a filter, which paints the icon over a ::before with no z-index. The
+   button keeps the blend to itself. */
+html.cnys body .cnys-pl__big {
   isolation: isolate;
 }
 
-html.cnys :is(
-    .cnys-btn--primary,
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
-    .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
-    .cnys-hist__badge,
-    .cnys-room__count,
-    body .cnys-pl__big,
-    body .cnys-pick__sheet .b-simple_episode__item.active
-  )::before {
+html.cnys body .cnys-pl__big::before {
   content: "";
   position: absolute;
-  /* Beneath what the element holds, over its ground: the element isolates, so -1 stays inside it. An
-     element that holds no text sets both on itself (--accent-glow-layer, --accent-glow-strength). */
-  z-index: var(--accent-glow-layer, -1);
+  z-index: 1;
   inset: 0;
   border-radius: inherit;
   background: var(--c-accent-glow);
   mix-blend-mode: color-dodge;
-  opacity: var(--accent-glow-strength, var(--accent-glow-under-text));
   pointer-events: none;
-}
-
-/* The hover lights the ground (--c-accent-fill-hover); the glow under the label steps down to match. */
-html.cnys :is(
-    .cnys-btn--primary:hover,
-    body .btn.btn-action:hover,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover,
-    .cnys-hist__next.is-fresh:hover .cnys-hist__go,
-    body .cnys-pl__go:hover,
-    body #top-nav .b-topnav__findbest_block .btn:hover,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew:hover
-  )::before {
-  opacity: var(--accent-glow-under-text-hover);
-}
-
-/* Over the triangle, its halo too: the halo is a filter, which paints the icon over a ::before that
-   lies lower, and the glow would miss the halo it is there to light. */
-html.cnys body .cnys-pl__big {
-  --accent-glow-layer: 1;
-  --accent-glow-strength: 1;
 }
 
 html.cnys .cnys-btn--primary {

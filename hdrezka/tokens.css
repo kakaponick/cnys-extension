@@ -107,9 +107,8 @@
      ground (accent-ground.svg). What it holds (a label, an icon, a number) is the tube: white, as the
      tube's burning core, in the tube's halo (--text-neon, --icon-neon). The glow (--c-accent-glow,
      accent-glow.svg: the source's conic gradient under its matrix, clipped to its blot, blurred by
-     60) lies in color-dodge on the ground, beneath a label and at part strength, so white text keeps
-     4.5:1; over the big play button's triangle, which is no text, it lies on top at full strength, as
-     the source lays it over the tube. base.css lays it, on every accent element, as its ::before. A
+     60) lies only over the big play button's triangle, in color-dodge, as the source lays it over the
+     tube (base.css); over a label it lit the ground near white and white text fell to 2:1. A
      fill that is itself a pseudo-element (a check's box, a switch's track) has no layer above what it
      holds: it takes ground and glow in one (--c-accent-fill-whole, accent.svg). A line with nothing on
      it (the played part of the rail) is the tube itself: white in its halo (--shadow-neon). The hover
@@ -122,13 +121,6 @@
     url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent-ground.svg") center / cover no-repeat,
     var(--c-logo-ground);
   --c-accent-glow: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent-glow.svg") center / cover no-repeat;
-  /* The glow's strength under a label: at full strength it lights the ground near white and white text
-     on it falls to 2:1; at 0.5 the lightest spot behind a label still holds 4.5:1 (measured on the
-     main action and the chosen episode). */
-  --accent-glow-under-text: 0.5;
-  /* On hover the ground takes the hover tint, which the dodge lights further: the glow steps down to
-     keep the 4.5:1 (3.4:1 at 0.5, 4.8:1 at 0.35). */
-  --accent-glow-under-text-hover: 0.35;
   --c-accent-fill-whole: url("chrome-extension://__MSG_@@extension_id__/hdrezka/accent.svg") center / cover no-repeat,
     var(--c-logo-ground);
   --c-on-accent: var(--c-light);
