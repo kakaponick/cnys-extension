@@ -888,8 +888,8 @@ html.cnys body .cnys-pl__option[aria-checked="true"] svg {
   color: var(--c-accent);
 }
 
-/* A switch row (the ambient light): a pill with a white knob, filled with the accent's one colour, the
-   glow's pink, when on: no gradient on a mark this small. */
+/* A switch row (the ambient light): no hue, as the bar's icons. Off, a pale track with a white knob; on,
+   a white track with a dark knob. */
 html.cnys body .cnys-pl__switch {
   flex: none;
   position: relative;
@@ -915,12 +915,12 @@ html.cnys body .cnys-pl__switch::after {
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
-  background: var(--c-accent);
+  background: var(--c-light);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
   translate: 16px 0;
-  background: var(--c-on-accent);
+  background: var(--c-shade);
 }
 
 /* ---------- «Качество» with the stream's link ----------
