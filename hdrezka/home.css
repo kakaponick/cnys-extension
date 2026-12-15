@@ -178,7 +178,6 @@ html.cnys .cnys-resume__fresh {
   padding: 3px 8px;
   border-radius: var(--r-s);
   background: var(--c-accent-fill);
-  text-shadow: var(--text-neon);
   color: var(--c-on-accent);
   font: var(--t-micro);
   font-weight: 650;

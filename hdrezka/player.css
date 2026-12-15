@@ -235,7 +235,6 @@ html.cnys body .cnys-pl__big {
   translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
   background: var(--c-accent-fill) !important;
-  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
   box-shadow: 0 12px 40px -8px var(--c-shadow-soft);
   transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
@@ -916,7 +915,6 @@ html.cnys body .cnys-pl__switch::after {
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch {
   background: var(--c-accent-fill-whole);
-  text-shadow: var(--text-neon);
 }
 
 html.cnys body .cnys-pl__toggle[aria-checked="true"] .cnys-pl__switch::after {
@@ -1038,7 +1036,6 @@ html.cnys body .cnys-pl__go {
   padding: 0 var(--s-4);
   border-radius: var(--r-m);
   background: var(--c-accent-fill);
-  text-shadow: var(--text-neon);
   color: var(--c-on-accent);
   font: var(--t-ui);
   font-weight: 600;

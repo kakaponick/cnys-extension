@@ -84,7 +84,6 @@ html.cnys body .btn:hover {
 
 html.cnys body .btn.btn-action {
   background: var(--c-accent-fill) !important;
-  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
   font-weight: 650;
 }
@@ -415,7 +414,6 @@ html.cnys body .b-user__settings .hd-label-row label::after {
 html.cnys body .b-user__settings .hd-label-row input:checked + label::before {
   border: 0;
   background: var(--c-accent-fill-whole);
-  text-shadow: var(--text-neon);
   transform: none;
 }
 
@@ -1160,7 +1158,6 @@ html.cnys-history .cnys-hist__badge {
   padding: 3px 8px;
   border-radius: var(--r-s);
   background: var(--c-accent-fill);
-  text-shadow: var(--text-neon);
   font: var(--t-micro);
   font-weight: 650;
   color: var(--c-on-accent);
@@ -1460,7 +1457,6 @@ html.cnys-history .cnys-hist__next.is-fresh .cnys-hist__go {
   padding: 2px var(--s-2);
   border-radius: var(--r-s);
   background: var(--c-accent-fill);
-  text-shadow: var(--text-neon);
   color: var(--c-on-accent);
   transition: background-color var(--fast) var(--ease);
 }
@@ -2182,7 +2178,6 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   border: 0;
   border-radius: var(--r-m) !important;
   background: var(--c-accent-fill) !important;
-  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
   font: var(--t-ui);
   font-weight: 650;

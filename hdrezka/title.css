@@ -754,7 +754,6 @@ html.cnys body .cnys-pick__sheet .b-simple_season__item.active {
 /* The episode being watched is the one accent on the stage. */
 html.cnys body .cnys-pick__sheet .b-simple_episode__item.active {
   background: var(--c-accent-fill) !important;
-  text-shadow: var(--text-neon) !important;
   color: var(--c-on-accent) !important;
 }
 
