@@ -10,30 +10,51 @@ window.addEventListener('message', event => {
   player.api('play')
 })
 
+// The player's poster: the page's cover, small, then large once it is in. Set at the page's load, it came
+// seconds after the player was built (load waits for every picture and review below), over a black box.
+// POSTER_LOADING_ON sets it as soon as this file runs, the player being built by then: the small cover is
+// the one the first screen shows, mostly in already. Until a picture is in, the box breathes
+// (POSTER_WAIT_CLASS, player.css), and the picture fades in (POSTER_IN_CLASS). false sets the posters at
+// the page's load, with no state of their own.
+const POSTER_LOADING_ON = true
+const POSTER_BOX = '#pjsfrrscdnplayer + pjsdiv + pjsdiv'
+const POSTER_WAIT_CLASS = 'cnys-poster-wait'
+const POSTER_IN_CLASS = 'cnys-poster-in'
+
+// Resolves true once the picture is in, false if it cannot be had.
 const preloadImage = src => new Promise(resolve => {
   const image = new Image()
-  image.onload = image.onerror = resolve
+  image.onload = () => resolve(true)
+  image.onerror = () => resolve(false)
   image.src = src
 })
 
 async function setPlayerPoster() {
-  const playerPoster = document.querySelector('#pjsfrrscdnplayer + pjsdiv + pjsdiv')
-  playerPoster?.setAttribute('id', 'player_poster')
+  const box = document.querySelector(POSTER_BOX)
+  box?.setAttribute('id', 'player_poster')
 
-  const poster = document.querySelector('.b-sidecover > a')
-  if (!poster) return
+  const cover = document.querySelector('.b-sidecover > a')
+  const small = cover?.firstElementChild?.getAttribute('src')
+  const large = cover?.getAttribute('href')
+  if (!cover) return
 
-  const lqPoster = poster.firstChild.getAttribute('src')
-  player.api('poster', lqPoster)
+  if (!POSTER_LOADING_ON) {
+    if (small) player.api('poster', small)
+    if (large && (await preloadImage(large))) player.api('poster', large)
+    return
+  }
 
-  const hqPoster = poster.getAttribute('href')
-  await preloadImage(hqPoster)
-  player.api('poster', hqPoster)
+  box?.classList.add(POSTER_WAIT_CLASS)
+  const shown = (small && (await preloadImage(small)) && small) || (large && (await preloadImage(large)) && large)
+  box?.classList.remove(POSTER_WAIT_CLASS)
+  if (!shown) return
+  player.api('poster', shown)
+  box?.classList.add(POSTER_IN_CLASS)
+  if (shown !== large && large && (await preloadImage(large))) player.api('poster', large)
 }
 
-window.addEventListener('load', event => {
-  setPlayerPoster()
-})
+if (POSTER_LOADING_ON) setPlayerPoster()
+else window.addEventListener('load', () => setPlayerPoster())
 
 // Position for «Продолжить просмотр»: the extension's own history lives in the content script. A link
 // pasted into the player is not the episode's: player.js answers window.cnysForeign() while one plays.

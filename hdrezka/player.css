@@ -377,6 +377,35 @@ html.cnys body #oframecdnplayer:has(> .cnys-pl.has-picture) :is(#player_poster, 
   visibility: hidden !important;
 }
 
+/* The poster on its way (cnys.js): until the picture is in, the box breathes, so a black player reads as one
+   still loading, not as a broken one; the picture then fades in instead of popping. */
+html.cnys body #player_poster.cnys-poster-wait {
+  background-color: var(--c-media-tint-2) !important;
+  animation: cnys-poster-wait var(--breathe) ease-in-out infinite alternate;
+}
+
+html.cnys body #player_poster.cnys-poster-in {
+  animation: cnys-poster-in var(--poster-fade) var(--ease) backwards;
+}
+
+@keyframes cnys-poster-wait {
+  from {
+    opacity: 0.4;
+  }
+}
+
+@keyframes cnys-poster-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body #player_poster:is(.cnys-poster-wait, .cnys-poster-in) {
+    animation: none;
+  }
+}
+
 /* A file on its way, a voice-over or an episode above all (player.js puts cnys-switching on the page and the
    coming choice in --cnys-switching): the site fetches the new file for a second or more while the old frame
    stays up. The frame dims, the ring turns at once, the choice is written under it, and the middle
