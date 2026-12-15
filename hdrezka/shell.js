@@ -175,12 +175,15 @@ function setupHeadroom() {
   bar.addEventListener('focusin', () => set(false))
   bar.addEventListener('focusout', () => requestAnimationFrame(update))
   bar.addEventListener('pointerleave', () => requestAnimationFrame(update))
-  // Docking may come without a scroll event of its own (a resize, a page opened on the stage).
+  // Docking may come without a scroll event of its own (a resize, a page opened on the stage). Undocking
+  // too: a cut back to the top (less motion) is one scroll, read here before title.js took the mark off,
+  // and the header stayed away at the top of the page; it is read again once the mark is gone.
   let wasDocked = docked()
   new MutationObserver(() => {
     if (docked() === wasDocked) return
     wasDocked = docked()
     if (wasDocked && !held()) set(true)
+    else if (!wasDocked) requestAnimationFrame(update)
   }).observe(root, { attributes: true, attributeFilter: ['class'] })
 }
 

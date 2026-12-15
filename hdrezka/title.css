@@ -1611,7 +1611,14 @@ html.cnys body .cnys-title__fav .add-favorite {
   }
 }
 
-/* Jumps to a section stop under the header, with a little air. */
+/* Jumps to a section stop under the header, with a little air. The stops below the stage (title.js) stand
+   there too. */
 html.cnys-title-page {
   scroll-padding-top: calc(var(--header-room) + var(--s-3));
+}
+
+/* A page opened to watch is not shown until it stands at the player (title.js, cnys-arriving): the first
+   screen no longer flashes before the jump. */
+html.cnys-arriving body {
+  visibility: hidden;
 }

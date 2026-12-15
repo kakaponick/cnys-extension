@@ -23,6 +23,16 @@ const CONTINUE_HASH = '#continue'
 const CAME_TO_WATCH = CONTINUE_OPENS_PLAYER_ON && TITLE_URL.test(location.pathname) && location.hash === CONTINUE_HASH
 if (CAME_TO_WATCH) history.replaceState(history.state, '', location.pathname + location.search)
 
+// A page opened to watch (a room link, a history link) shows nothing until it stands at the player: the
+// first screen painted for 300ms and then jumped away. Hidden (title.css, cnys-arriving) from the first
+// frame, shown once the page is aligned, or after ARRIVAL_HIDE_MAX if it never is.
+const ARRIVAL_HIDE_MAX = 1500 // ms
+const ARRIVING = 'cnys-arriving'
+if ((INVITE_OPENS_PLAYER_ON && ROOM_LINK_HASH.test(location.hash)) || CAME_TO_WATCH) {
+  document.documentElement.classList.add(ARRIVING)
+  setTimeout(() => document.documentElement.classList.remove(ARRIVING), ARRIVAL_HIDE_MAX)
+}
+
 // The watch stage: #player, one window tall, with the choice rows and the video (title.css).
 const stageNode = () => $('#player.b-player')
 
@@ -32,16 +42,48 @@ function watchScrollTop() {
   return stage ? Math.round(stage.getBoundingClientRect().top + window.scrollY) : null
 }
 
-function scrollToPlayer() {
-  const top = watchScrollTop()
-  if (top == null) return
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
+// The page's own glide between its stops (the wheel, the paging keys, «Смотреть»): short, the same length
+// whatever the distance, quick off the mark and settling at the end, so a press answers at once and the
+// motion never holds the page up. The browser's smooth scroll took 40 to 440ms by distance. With less
+// motion it is a cut.
+const GLIDE_MS = 160
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let glideFrame = 0
+let gliding = false
+
+function stopGlide() {
+  cancelAnimationFrame(glideFrame)
+  glideFrame = 0
+  gliding = false
 }
 
-// At once, without a glide: the viewer came to watch (together, or on from the history), not to read the page. The page is aligned
-// again once its images are in and once the player is built (the content above moves the stage), unless
-// the viewer has scrolled or pressed something meanwhile.
+function glideTo(top) {
+  stopGlide()
+  const from = window.scrollY
+  if (calmMotion.matches || Math.abs(top - from) < 2) {
+    window.scrollTo({ top, behavior: 'instant' })
+    return
+  }
+  gliding = true
+  const start = performance.now()
+  const step = now => {
+    const t = Math.min(1, (now - start) / GLIDE_MS)
+    const eased = 1 - (1 - t) ** 4
+    window.scrollTo({ top: Math.round(from + (top - from) * eased), behavior: 'instant' })
+    if (t < 1) glideFrame = requestAnimationFrame(step)
+    else stopGlide()
+  }
+  glideFrame = requestAnimationFrame(step)
+}
+
+function scrollToPlayer() {
+  const top = watchScrollTop()
+  if (top != null) glideTo(top)
+}
+
+// At once, without a glide: the viewer came to watch (together, or on from the history), not to read the
+// page. The page is aligned again once its images are in and once the player is built (the content above
+// moves the stage), unless the viewer has scrolled or pressed something meanwhile.
 function openPlayerOnArrival() {
   const roomLink = INVITE_OPENS_PLAYER_ON && ROOM_LINK_HASH.test(location.hash)
   if (!roomLink && !CAME_TO_WATCH) return
@@ -50,6 +92,8 @@ function openPlayerOnArrival() {
     if (top != null && top !== window.scrollY) window.scrollTo({ top, behavior: 'instant' })
   }
   align()
+  // Shown in the frame after the aligned one, so the first painted frame is the stage.
+  requestAnimationFrame(() => document.documentElement.classList.remove(ARRIVING))
   let touched = false
   const touch = event => event.isTrusted && (touched = true)
   for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(type, touch, { capture: true, once: true, passive: true })
@@ -639,26 +683,90 @@ function setupHistory() {
   })
 }
 
-// The page has two stops, and the wheel moves between them: the description and the watch stage.
-// One notch down from the description lands on the stage, one notch up on the stage goes back. Below the
-// stage — related titles, reviews — the page scrolls freely; coming back up, the last half-window before
-// the stage docks on it.
-// A description taller than the window has a second stop at its end, so nothing of it is skipped: from
-// the top the wheel first shows the end of the description, then the stage. Taller than two windows, it
-// scrolls freely until the stage is one window away.
-// Docked, the stage is marked with cnys-stage-on: the header is away (shell.js), the room button stands
-// in the stage's corner (cnys.css). Only the wheel is taken; the keyboard and the scrollbar stay the
-// browser's, and a scroll of theirs that ends near the stage is carried onto it.
+// The page rests at stops, and every way of moving it goes from stop to stop: the first screen, the watch
+// stage, and below it each section by its heading (Похожее, График выхода серий, Отзывы), under the header
+// (the page's scroll-padding-top). One rule for them all (nextStop):
+// - down: once all of the current block's content is in the window, to the next stop; while some of it is
+//   still below, to its end at the window's foot when that is within a window, else the page scrolls freely
+//   (a long description, a long list of reviews is read at the reader's pace);
+// - up: inside a block, to its top when that is within a window; at a block's top, to the block above, or
+//   to the last window of it when it is taller than one.
+// The wheel and the paging keys (PageDown, PageUp, and Space off the player) take that stop. The arrows,
+// the scrollbar, a focus that scrolls, End and Home stay the browser's, and a scroll of theirs that comes
+// to rest within STOP_PULL of a stop is drawn onto it. A resize keeps the stop the page rested at.
+// At the stage the page is marked cnys-stage-on: the header is away (shell.js). STAGE_STOPS_ON = false
+// leaves the browser's own scroll.
+const STAGE_STOPS_ON = true
+const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the sections below the stage
+const GESTURE_QUIET = 150 // ms: a wheel quieter than this since its last event is a new gesture
+const STOP_PULL = 64 // px: a scroll at rest this near a stop is drawn onto it
+const REST_AFTER = 120 // ms after the last scroll the page is taken as resting where it stands
+
 function setupStage() {
   const stage = stageNode()
-  if (!stage) return
+  if (!STAGE_STOPS_ON || !stage) return
   const root = document.documentElement
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
-  const stageTop = () => Math.round(stage.getBoundingClientRect().top + window.scrollY)
-  const go = top => window.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' })
+  const pageY = node => node.getBoundingClientRect().top + window.scrollY
 
-  // An inner list that can still scroll the way the wheel turns keeps the wheel.
+  // The stops, top down, each with the end of its block's content: the first screen's last block, the
+  // stage's foot, a section's end where the next heading begins. Read when asked, as the page grows (the
+  // reviews load, the schedule unfolds).
+  const stops = () => {
+    const view = window.innerHeight
+    const max = root.scrollHeight - view
+    const pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0
+    const stageTop = Math.round(pageY(stage))
+    const holder = stage.parentElement
+    let firstEnd = 0
+    for (let node = holder.previousElementSibling; node; node = node.previousElementSibling) {
+      const box = node.getBoundingClientRect()
+      if (box.height) firstEnd = Math.max(firstEnd, box.bottom + window.scrollY)
+    }
+    const list = [
+      { at: 0, end: firstEnd || stageTop },
+      { at: stageTop, end: stageTop + stage.offsetHeight },
+    ]
+    const below = $$(STOP_HEADINGS)
+      .filter(node => node.getClientRects().length && pageY(node) > stageTop + stage.offsetHeight - 1)
+      .map(node => Math.round(pageY(node) - pad))
+      .sort((a, b) => a - b)
+    for (const at of below) {
+      const last = list[list.length - 1]
+      last.end = Math.min(last.end, at + pad)
+      if (at >= max) break
+      if (at > last.at + 1) list.push({ at, end: root.scrollHeight })
+    }
+    const last = list[list.length - 1]
+    // The page's foot is a stop of its own when the last section ends inside the window.
+    if (max > last.at + 1 && last.end <= max + view + 1) list.push({ at: max, end: root.scrollHeight })
+    for (const stop of list) stop.at = Math.min(stop.at, Math.max(0, max))
+    return list
+  }
+
+  const nextStop = dir => {
+    const list = stops()
+    const view = window.innerHeight
+    const y = window.scrollY
+    let i = 0
+    while (i + 1 < list.length && list[i + 1].at <= y + 1) i++
+    const block = list[i]
+    if (dir > 0) {
+      const next = list[i + 1]
+      const unseen = block.end - (y + view)
+      if (unseen <= 1) return next ? next.at : null
+      if (unseen <= view) return Math.round(Math.min(block.end - view + STOP_PULL / 2, next ? next.at : Infinity))
+      return null
+    }
+    if (y - block.at > 1) return y - block.at <= view ? block.at : null
+    const above = list[i - 1]
+    if (!above) return null
+    return block.at - above.at <= view ? above.at : Math.max(above.at, Math.round(Math.min(above.end, block.at) - view))
+  }
+
+  // An inner list that can still scroll the way the wheel turns keeps the wheel, and so does an open sheet
+  // of the stage's (it closes when the page moves).
   const scrollsInside = (node, delta) => {
+    if (node.closest?.('.cnys-pick.is-open')) return true
     for (let el = node; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
       if (el.scrollHeight <= el.clientHeight + 1) continue
       const overflow = getComputedStyle(el).overflowY
@@ -672,16 +780,22 @@ function setupStage() {
   let held = false
   let heldUntil = 0
   let lastWheel = 0
+  const holding = () => held && (performance.now() < heldUntil || performance.now() - lastWheel < GESTURE_QUIET)
+  const take = (event, top) => {
+    event.preventDefault()
+    held = true
+    heldUntil = performance.now() + GLIDE_MS
+    glideTo(top)
+  }
 
   window.addEventListener(
     'wheel',
     event => {
       if (event.ctrlKey || event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
       if (document.fullscreenElement || scrollsInside(event.target, event.deltaY)) return
-
       const now = performance.now()
       if (held) {
-        if (now < heldUntil || now - lastWheel < 150) {
+        if (now < heldUntil || now - lastWheel < GESTURE_QUIET) {
           lastWheel = now
           event.preventDefault()
           return
@@ -689,68 +803,88 @@ function setupStage() {
         held = false
       }
       lastWheel = now
-
-      const top = stageTop()
-      const y = window.scrollY
-      const view = window.innerHeight
-      const down = event.deltaY > 0
-      let target = null
-
-      if (down && y < top - 1) {
-        // Towards the stage: straight to it when it is within a window, else to the end of the description.
-        if (top - y <= view + 1) target = top
-        else if (top - y <= 2 * view) target = top - view
-      } else if (!down && Math.abs(y - top) <= 1) {
-        target = Math.max(0, top - view)
-      } else if (!down && y > top && y - top <= view / 2) {
-        target = top
-      } else if (!down && y > 0 && y < top && y <= view) {
-        target = 0
-      }
-      if (target == null) return
-
-      event.preventDefault()
-      held = true
-      heldUntil = now + 450
-      go(target)
+      const top = nextStop(Math.sign(event.deltaY))
+      if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top)
     },
     { passive: false },
   )
 
-  let lastY = 0
-  let direction = 0
+  // The paging keys, heard after the player (player.js takes Space for play while it is engaged, and
+  // marks the key as taken): a field, a control of the player, or anything that scrolls inside keeps them.
+  const pagingKey = event => {
+    if (event.key === 'PageDown') return 1
+    if (event.key === 'PageUp') return -1
+    if (event.key === ' ' && (event.target === document.body || event.target === root)) return event.shiftKey ? -1 : 1
+    return 0
+  }
+  window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.fullscreenElement) return
+    const dir = pagingKey(event)
+    if (!dir) {
+      if (gliding) stopGlide()
+      return
+    }
+    const target = event.target
+    if (target.closest?.('input, textarea, select, [contenteditable], #oframecdnplayer') || scrollsInside(target, dir)) return
+    const top = nextStop(dir)
+    if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top)
+  })
+  // A press on the page (the scrollbar too) takes it out of a glide.
+  window.addEventListener('pointerdown', () => gliding && stopGlide(), { capture: true, passive: true })
+
+  // The stage marked once a frame, where the frame lays the page out anyway: read in the scroll event itself,
+  // the place laid the page out a second time. The stop the page rests at is kept across a resize.
+  let restingAt = null
   let queued = false
-  // Once a frame, where the frame lays the page out anyway: read in the scroll event itself, the place
-  // laid the page out a second time.
+  let restTimer = 0
+  // Which stop the page rests at, once it has stood still a moment: a glide of the page's own and a jump
+  // to a stop end with no scrollend of the browser's.
+  const noteRest = () => {
+    if (gliding || document.fullscreenElement) return
+    const y = window.scrollY
+    const index = stops().findIndex(stop => Math.abs(stop.at - y) <= 1)
+    restingAt = index < 0 ? null : index
+  }
   const mark = () => {
     queued = false
-    const y = window.scrollY
-    if (y !== lastY) direction = y > lastY ? 1 : -1
-    lastY = y
-    root.classList.toggle('cnys-stage-on', Math.abs(y - stageTop()) <= 1)
+    const atStage = Math.abs(window.scrollY - Math.round(pageY(stage))) <= 1
+    root.classList.toggle('cnys-stage-on', atStage)
   }
   const onScroll = () => {
+    clearTimeout(restTimer)
+    restTimer = setTimeout(noteRest, REST_AFTER)
     if (queued) return
     queued = true
     requestAnimationFrame(mark)
   }
-  // The keyboard or the scrollbar stopped a little short of the stage, moving towards it: carry it on.
+  // At the end of every scroll: the stop the page rests at, and a scroll of the browser's (the arrows, the
+  // scrollbar, a focus) that rests near a stop is drawn onto it.
   const settle = () => {
-    const gap = stageTop() - window.scrollY
-    const towards = (gap > 0 && direction > 0) || (gap < 0 && direction < 0)
-    if (!towards || Math.abs(gap) <= 1 || Math.abs(gap) > 120) return
-    direction = 0
-    go(stageTop())
+    if (gliding || document.fullscreenElement) return
+    const y = window.scrollY
+    const list = stops()
+    if (list.some(stop => Math.abs(stop.at - y) <= 1) || holding()) return
+    let nearest = null
+    for (const stop of list) if (nearest == null || Math.abs(stop.at - y) < Math.abs(nearest - y)) nearest = stop.at
+    if (nearest != null && Math.abs(nearest - y) <= STOP_PULL) glideTo(nearest)
+  }
+  const onResize = () => {
+    const index = restingAt
+    clearTimeout(restTimer)
+    requestAnimationFrame(() => {
+      if (index == null || document.fullscreenElement) return mark()
+      const stop = stops()[index]
+      if (stop && Math.abs(stop.at - window.scrollY) > 1) window.scrollTo({ top: stop.at, behavior: 'instant' })
+      mark()
+    })
   }
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', settle, { passive: true })
-  window.addEventListener('resize', onScroll, { passive: true })
+  window.addEventListener('resize', onResize, { passive: true })
   // The first reads wait for the next frame, which lays the page out anyway: made here, while the site's
   // scripts are still changing the page, they laid it out once more.
-  requestAnimationFrame(() => {
-    lastY = window.scrollY
-    mark()
-  })
+  requestAnimationFrame(mark)
+  restTimer = setTimeout(noteRest, REST_AFTER)
 }
 
 // Entry point, kept at the end: the steps read the constants above.
@@ -770,7 +904,11 @@ if (document.documentElement.classList.contains('cnys')) {
   // .b-post__actions (bookmarks) is the last block the first screen reads; a sibling after it means it is whole.
   whenParsed('.b-post__actions ~ *', () => titleStep('первый экран', buildFirstScreen))
   // The deck takes the lists that stand inside #player; the block after the episodes means they are whole.
-  whenParsed('#player > #simple-episodes-tabs ~ *', () => titleStep('пульт', buildDeck))
+  // A page opened to watch stands at the player as soon as the stage is whole, not at the page's end.
+  whenParsed('#player > #simple-episodes-tabs ~ *', () => {
+    titleStep('пульт', buildDeck)
+    titleStep('ссылка к плееру', openPlayerOnArrival)
+  })
 
   const finish = () => {
     titleStep('первый экран', buildFirstScreen)
