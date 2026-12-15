@@ -369,10 +369,16 @@ html.cnys body .b-player > * {
 
 /* The video: #cdnplayer-container with the site's player, #ownplayer when the site shows its region or
    licence stub instead, #youtubeplayer for an embedded trailer. The holder is the cell above the deck;
-   the picture inside is the largest 16:9 box that fits the cell, by its width or by its height. */
+   the picture inside is the largest box of the picture's shape that fits the cell, by its width or by its
+   height, centred in it. The shape is 16:9 until player.js reads the file's own (--picture-ratio, set on
+   #cdnplayer-container). */
 html.cnys body .b-player > #cdnplayer-container,
 html.cnys body .b-player > #ownplayer,
 html.cnys body .b-player > #youtubeplayer {
+  --picture-ratio: 16 / 9;
+  /* The box changing its shape scrolled the page by the browser's scroll anchoring (an anchor inside it
+     moved): the page stays where it stands, on the stage. */
+  overflow-anchor: none;
   grid-area: 1 / 1;
   container-type: size;
   display: grid;
@@ -390,13 +396,27 @@ html.cnys body .b-player > #youtubeplayer {
 html.cnys body .b-player > #cdnplayer-container > #cdnplayer,
 html.cnys body .b-player > #ownplayer > #videoplayer,
 html.cnys body .b-player > #youtubeplayer > iframe {
-  width: min(100cqw, calc(100cqh * 16 / 9)) !important;
+  width: min(100cqw, calc(100cqh * var(--picture-ratio))) !important;
   height: auto !important;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--picture-ratio);
   margin: 0 !important;
   border-radius: var(--r-l);
   overflow: hidden;
   background: var(--c-shade);
+}
+
+/* A new shape of the picture (player.js, cnys-reshaping): the box eases into it; its light follows
+   (player.css). */
+html.cnys body .b-player > #cdnplayer-container.cnys-reshaping > #cdnplayer {
+  transition:
+    width var(--reshape) var(--ease),
+    aspect-ratio var(--reshape) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body .b-player > #cdnplayer-container.cnys-reshaping > #cdnplayer {
+    transition: none;
+  }
 }
 
 /* ---------- Deck ---------- */

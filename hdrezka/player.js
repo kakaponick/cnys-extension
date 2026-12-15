@@ -32,6 +32,17 @@
   // poster over its frame. POSTER_OFF_ON_FRAME_ON takes it off once that frame is there (has-picture,
   // player.css); false leaves Playerjs's poster as it is.
   const POSTER_OFF_ON_FRAME_ON = true
+  // The player's box takes the shape of the picture: a film wider than 16:9 (2.39:1 mostly) stands in a box
+  // as wide and as low as itself, with no black bars above and below, centred on the stage. The shape is
+  // read from the file's frame once it is known, and kept while the next file loads. A file with its bars
+  // drawn into the picture reads as 16:9 and keeps the 16:9 box. PICTURE_FIT_ON = false keeps 16:9 always.
+  const PICTURE_FIT_ON = true
+  const PICTURE_RATIO = '--picture-ratio' // read by title.css and player.css; 16 / 9 until it is set
+  const PICTURE_RATIO_MIN = 1 // a narrower frame (a vertical one) keeps the box no narrower than square
+  const PICTURE_RATIO_MAX = 2.8
+  // On the holder while the box eases into a new shape (title.css): only then, so a resize of the window
+  // does not drag the box behind it.
+  const PICTURE_RESHAPING = 'cnys-reshaping'
   const ambientLit = () => !root.classList.contains(AMBIENT_OFF)
   let ambientWake = () => {}
   const setAmbient = on => {
@@ -646,6 +657,22 @@
   function build(frame) {
     if (frame.querySelector(':scope > .cnys-pl')) return
     const video = () => frame.querySelector('video')
+    // The shape of the picture on the holder of the player and its light (PICTURE_FIT_ON). The box eases
+    // into it for as long as title.css's transition under PICTURE_RESHAPING lasts.
+    let reshaped = 0
+    const fitPicture = v => {
+      const holder = frame.closest('#cdnplayer-container')
+      if (!holder || !v.videoWidth || !v.videoHeight) return
+      const ratio = Math.min(PICTURE_RATIO_MAX, Math.max(PICTURE_RATIO_MIN, v.videoWidth / v.videoHeight))
+      const value = ratio.toFixed(4)
+      if (holder.style.getPropertyValue(PICTURE_RATIO) === value) return
+      holder.classList.add(PICTURE_RESHAPING)
+      holder.style.setProperty(PICTURE_RATIO, value)
+      const box = holder.querySelector(':scope > #cdnplayer')
+      const lasts = box ? Math.max(...getComputedStyle(box).transitionDuration.split(',').map(parseFloat)) * 1000 : 0
+      clearTimeout(reshaped)
+      reshaped = setTimeout(() => holder.classList.remove(PICTURE_RESHAPING), (lasts || 0) + 50)
+    }
 
     for (const node of frame.children) {
       if (isNative(node)) node.dataset.cnysNative = ''
@@ -1958,6 +1985,13 @@
         paintTitle()
         paintPlay()
       })
+      if (PICTURE_FIT_ON) {
+        // The frame's size is known from the metadata on, and changes mid-file with the quality.
+        const fit = () => fitPicture(v)
+        v.addEventListener('loadedmetadata', fit)
+        v.addEventListener('resize', fit)
+        fit()
+      }
       v.addEventListener('volumechange', paintVolume)
       v.addEventListener('ratechange', () => menuOpen && renderMenu())
     }

@@ -1209,15 +1209,30 @@ html.cnys body .b-player > #cdnplayer-container > #cdnplayer {
 }
 
 html.cnys body .b-player > #cdnplayer-container > .cnys-ambient {
+  --ambient-fade: 1.6s;
   grid-area: 1 / 1;
-  width: min(100cqw, calc(100cqh * 16 / 9));
+  width: min(100cqw, calc(100cqh * var(--picture-ratio)));
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--picture-ratio);
   scale: 1.04 1.1;
   filter: blur(64px) saturate(1.5);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 1.6s var(--ease);
+  transition: opacity var(--ambient-fade) var(--ease);
+}
+
+/* The player's box easing into a new shape (title.css): the light eases with it. */
+html.cnys body .b-player > #cdnplayer-container.cnys-reshaping > .cnys-ambient {
+  transition:
+    opacity var(--ambient-fade) var(--ease),
+    width var(--reshape) var(--ease),
+    aspect-ratio var(--reshape) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.cnys body .b-player > #cdnplayer-container.cnys-reshaping > .cnys-ambient {
+    transition: opacity var(--ambient-fade) var(--ease);
+  }
 }
 
 html.cnys body .b-player > #cdnplayer-container > .cnys-ambient.is-lit {
