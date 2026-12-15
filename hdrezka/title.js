@@ -835,6 +835,7 @@ function setupStage() {
   // The stage marked once a frame, where the frame lays the page out anyway: read in the scroll event itself,
   // the place laid the page out a second time. The stop the page rests at is kept across a resize.
   let restingAt = null
+  let stillY = window.scrollY
   let queued = false
   let restTimer = 0
   // Which stop the page rests at, once it has stood still a moment: a glide of the page's own and a jump
@@ -842,6 +843,7 @@ function setupStage() {
   const noteRest = () => {
     if (gliding || document.fullscreenElement) return
     const y = window.scrollY
+    stillY = y
     const index = stops().findIndex(stop => Math.abs(stop.at - y) <= 1)
     restingAt = index < 0 ? null : index
   }
@@ -881,6 +883,16 @@ function setupStage() {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', settle, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
+  // Full screen: on the way in the browser takes the page to its top (the stage at 712 became 0), and on
+  // the way out leaves it there. The page goes back where it stood before (stillY, not read in full screen).
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) return
+    const y = stillY
+    requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' })
+      mark()
+    })
+  })
   // The first reads wait for the next frame, which lays the page out anyway: made here, while the site's
   // scripts are still changing the page, they laid it out once more.
   requestAnimationFrame(mark)
