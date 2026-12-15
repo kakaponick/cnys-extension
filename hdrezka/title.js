@@ -14,6 +14,15 @@ const TITLE_RECORD = TITLE_URL.test(location.pathname) ? History.get(pagePath())
 const INVITE_OPENS_PLAYER_ON = true
 const ROOM_LINK_HASH = /^#cnys(=|$)/
 
+// A history link (the site's /continue/ page) ends with #continue, and the site then glides the page to
+// 150px above the stage, its old header's height: the stage is a window tall, so the player's foot fell
+// under the window's edge. The hash is taken off before the site's scripts read it (this file runs at
+// document_start), and the page opens at the player as a room link does. false leaves the site's glide.
+const CONTINUE_OPENS_PLAYER_ON = true
+const CONTINUE_HASH = '#continue'
+const CAME_TO_WATCH = CONTINUE_OPENS_PLAYER_ON && TITLE_URL.test(location.pathname) && location.hash === CONTINUE_HASH
+if (CAME_TO_WATCH) history.replaceState(history.state, '', location.pathname + location.search)
+
 // The watch stage: #player, one window tall, with the choice rows and the video (title.css).
 const stageNode = () => $('#player.b-player')
 
@@ -30,11 +39,12 @@ function scrollToPlayer() {
   window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
 }
 
-// At once, without a glide: the viewer came to watch together, not to read the page. The page is aligned
+// At once, without a glide: the viewer came to watch (together, or on from the history), not to read the page. The page is aligned
 // again once its images are in and once the player is built (the content above moves the stage), unless
 // the viewer has scrolled or pressed something meanwhile.
-function openPlayerForRoomLink() {
-  if (!INVITE_OPENS_PLAYER_ON || !ROOM_LINK_HASH.test(location.hash)) return
+function openPlayerOnArrival() {
+  const roomLink = INVITE_OPENS_PLAYER_ON && ROOM_LINK_HASH.test(location.hash)
+  if (!roomLink && !CAME_TO_WATCH) return
   const align = () => {
     const top = watchScrollTop()
     if (top != null && top !== window.scrollY) window.scrollTo({ top, behavior: 'instant' })
@@ -769,7 +779,7 @@ if (document.documentElement.classList.contains('cnys')) {
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
     titleStep('сцена', setupStage)
-    titleStep('ссылка в комнату', openPlayerForRoomLink)
+    titleStep('ссылка к плееру', openPlayerOnArrival)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
   else finish()
