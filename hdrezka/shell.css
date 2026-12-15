@@ -436,6 +436,9 @@ html.cnys body .b-topnav__findbest_block .sod_select {
   min-width: 176px;
   height: 40px;
   margin: 0;
+  /* On the baseline the inline select left a descender's room under it: its holder stood 45px tall and
+     the row's button, centred against it, 2.5px lower than the selects. */
+  vertical-align: top;
   padding: 0 40px 0 14px !important;
   border: 0 !important;
   border-radius: var(--r-m);
