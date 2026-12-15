@@ -156,6 +156,8 @@
   --font: "Onest", "Onest Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --t-display: 700 44px/48px var(--font);
   --t-title: 650 24px/30px var(--font);
+  /* The number of a score on a title's first screen: two lines of its caption tall. */
+  --t-score: 650 28px/32px var(--font);
   --t-card: 550 15px/20px var(--font);
   --t-body: 400 16px/26px var(--font);
   --t-ui: 500 14px/20px var(--font);

@@ -23,6 +23,30 @@ const CONTINUE_HASH = '#continue'
 const CAME_TO_WATCH = CONTINUE_OPENS_PLAYER_ON && TITLE_URL.test(location.pathname) && location.hash === CONTINUE_HASH
 if (CAME_TO_WATCH) history.replaceState(history.state, '', location.pathname + location.search)
 
+// The scores of the first screen: every source the site names, as «8.2 Кинопоиск, 681 тыс. оценок».
+// A score is out of SCORE_MAX. Under SCORE_FEW_VOTES votes it is too thin to judge a title by, and is
+// shown without its tone.
+const SCORE_MAX = 10
+const SCORE_FEW_VOTES = 100
+// From here the votes are counted in thousands («12 тыс.»), and from VOTES_MILLIONS_FROM in millions.
+const VOTES_THOUSANDS_FROM = 10_000
+const VOTES_MILLIONS_FROM = 999_500
+
+// The viewer's own score: «Оценить» beside the scores opens a scale of ten, and a press on it sends the
+// request of the site's own scale, which stays hidden. false leaves the scores without it, as they were.
+const OWN_SCORE_ON = true
+// The site's request for a score, as its own scale sends it (sof.home.rate): GET with news_id, go_rate and
+// the template's name; the answer is { success, html, num, votes }.
+const OWN_SCORE_URL = '/engine/ajax/rating.php'
+const SITE_SKIN = 'hdrezka'
+// How long the site may take to answer before the score counts as not saved.
+const OWN_SCORE_WAIT = 8000 // ms
+// The sheet of the scale keeps this far from the window's right edge, or hangs from the button's right.
+const OWN_SHEET_MARGIN = 12 // px
+// The site does not say which score the viewer gave: kept here, { ['<account id>:<title id>']: 1..10 }.
+const OWN_SCORES_KEY = 'cnys-own-scores'
+const OWN_SCORES = OWN_SCORE_ON && TITLE_URL.test(location.pathname) ? Store.get(OWN_SCORES_KEY) : null
+
 // A page opened to watch (a room link, a history link) shows nothing until it stands at the player: the
 // first screen painted for 300ms and then jumped away. Hidden (title.css, cnys-arriving) from the first
 // frame, shown once the page is aligned, or after ARRIVAL_HIDE_MAX if it never is.
@@ -140,6 +164,233 @@ function infoRows() {
 // The value cell of an info row: the second cell, or the row itself for the cast (label and names share a cell).
 const valueCell = row => $('td:nth-child(2)', row) || row
 
+// «(554 799)» → 554799; null where the site names no count.
+function votesCount(node) {
+  const digits = text(node).replace(/\D/g, '')
+  return digits ? Number(digits) : null
+}
+
+const votesWord = votes => plural(votes, 'оценка', 'оценки', 'оценок')
+
+// «238 оценок», «8 778 оценок», «555 тыс. оценок», «2,7 млн оценок».
+function votesLabel(votes) {
+  if (votes == null) return ''
+  if (votes === 0) return 'Нет оценок'
+  if (votes < VOTES_THOUSANDS_FROM) return `${votes.toLocaleString('ru-RU')} ${votesWord(votes)}`
+  if (votes < VOTES_MILLIONS_FROM) return `${Math.round(votes / 1000)} тыс. оценок`
+  return `${(votes / 1e6).toFixed(1).replace('.0', '').replace('.', ',')} млн оценок`
+}
+
+// One score: the number to one decimal, in its tone; beside it the source and how many votes stand behind
+// it. The number as the site gives it and the whole count are in the tooltip. A source with a page of its
+// own (IMDb, Кинопоиск) is a link to it.
+function scoreNode({ source, value, votes, href, about = source }) {
+  const number = parseFloat(String(value).replace(',', '.'))
+  // 0 is what the site gives a title nobody has rated yet: a dash, not a red «0.0».
+  const rated = number > 0
+  const shown = rated ? number.toFixed(1) : '—'
+  const sure = rated && !(votes != null && votes < SCORE_FEW_VOTES)
+  const count = votesLabel(rated ? votes : 0)
+  const exact = rated ? `: ${value} из ${SCORE_MAX}${votes ? `, ${votes.toLocaleString('ru-RU')} ${votesWord(votes)}` : ''}` : ''
+  return h(
+    href ? 'a' : 'span',
+    {
+      class: 'cnys-score',
+      'data-tone': sure ? rateTone(shown) : null,
+      href,
+      target: href ? '_blank' : null,
+      rel: href ? 'nofollow noopener' : null,
+      title: `${about}${exact}`,
+    },
+    [
+      h('b', { class: 'cnys-score__value', text: shown }),
+      h('span', { class: 'cnys-score__source' }, [source, href ? h('i', { class: 'cnys-score__out', html: ICON.external }) : null]),
+      count ? h('span', { class: 'cnys-score__votes', text: count }) : null,
+    ],
+  )
+}
+
+// The viewer's own score, last in the line of scores. The site's scale (#rating-layer-<id>, hidden by
+// legacy.css) is a list of ten links, each sending the site's request for a score; the answer carries the
+// scale drawn again (without the links, once the score is final), the new average and the count. Here
+// «Оценить» opens a sheet with the ten numbers, a press on one sends the same request, and the score given
+// stands in the button's place. The site's nodes are kept as its own handler keeps them, so whether the
+// score can still be changed is read from its scale. With no links there is nothing to press: a score kept
+// from an earlier press is shown, and nothing otherwise. redraw(node) is called once the site has taken a
+// score, to read its new average.
+function buildOwnScore(rates, redraw) {
+  const layer = $('.b-post__rating_wrapper[id^="rating-layer-"]')
+  if (!OWN_SCORE_ON || !layer) return
+  const id = layer.id.replace('rating-layer-', '')
+  const key = `${$('#member_user_id')?.value || 0}:${id}`
+  const average = $(`#rating-layer-num-${id}`)
+  const votes = $(`#rating-layer-votes-${id}`)
+  const canChange = () => !!$('a', layer)
+
+  let value = null // the viewer's score, once known
+  let saving = null // the score on its way to the site
+  let failed = null // the score the site did not take
+
+  const button = h('button', { class: 'cnys-own__button', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' })
+  // The score that can no longer be changed: the same face, nothing to press.
+  const still = h('span', { class: 'cnys-own__still', tabindex: '-1' })
+  const units = Array.from({ length: SCORE_MAX }, (_, index) =>
+    h('button', { class: 'cnys-own__unit', type: 'button', text: String(index + 1), 'aria-label': `Оценка ${index + 1} из ${SCORE_MAX}` }),
+  )
+  const scale = h('div', { class: 'cnys-own__scale' }, units)
+  const line = h('p', { class: 'cnys-own__line', role: 'status' })
+  const retry = h('button', { class: 'cnys-own__retry', type: 'button', text: 'Повторить', hidden: '' })
+  const sheet = h('div', { class: 'cnys-own__sheet', role: 'dialog', 'aria-label': 'Ваша оценка' }, [
+    scale,
+    h('div', { class: 'cnys-own__foot' }, [line, retry]),
+  ])
+  const node = h('div', { class: 'cnys-own' }, [button, still, sheet])
+
+  const render = () => {
+    const pressable = canChange()
+    const face =
+      value == null
+        ? `${ICON.star}<span>Оценить</span>`
+        : `<span class="cnys-own__mark">${ICON.star}<b>${value}</b></span><span>Ваша оценка</span>`
+    node.hidden = !pressable && value == null
+    node.classList.toggle('is-rated', value != null)
+    button.hidden = !pressable
+    still.hidden = pressable
+    button.innerHTML = pressable ? face : ''
+    still.innerHTML = pressable ? '' : face
+    if (pressable && value != null) button.title = 'Изменить оценку'
+    else button.removeAttribute('title')
+  }
+
+  // The numbers up to n in n's tone, as the score would read among the others.
+  const paint = n => {
+    scale.dataset.tone = n ? rateTone(n) : ''
+    units.forEach((unit, index) => {
+      unit.classList.toggle('is-on', index < n)
+      unit.classList.toggle('is-at', index + 1 === n)
+    })
+  }
+  const rest = () => paint(saving ?? value ?? 0)
+  const say = () => {
+    node.classList.toggle('is-saving', saving != null)
+    node.classList.toggle('is-failed', failed != null)
+    line.textContent = saving != null ? 'Сохранение оценки…' : failed != null ? 'Не удалось сохранить оценку' : 'Учитывается в оценке HDRezka'
+    retry.hidden = failed == null
+  }
+  // One Tab stop in the scale; the arrows move inside it.
+  const stopAt = unit => units.forEach(other => (other.tabIndex = other === unit ? 0 : -1))
+
+  const isOpen = () => node.classList.contains('is-open')
+  const close = () => {
+    node.classList.remove('is-open')
+    button.setAttribute('aria-expanded', 'false')
+  }
+  // focus: false for the sheet that opens by itself, to say that a score was not saved.
+  const open = (focus = true) => {
+    say()
+    rest()
+    node.classList.remove('is-end')
+    node.classList.toggle('is-end', sheet.getBoundingClientRect().right > document.documentElement.clientWidth - OWN_SHEET_MARGIN)
+    node.classList.add('is-open')
+    button.setAttribute('aria-expanded', 'true')
+    const first = units[(failed ?? value ?? 1) - 1]
+    stopAt(first)
+    if (focus) first.focus({ preventScroll: true })
+  }
+
+  const keep = async n => {
+    const all = (await Store.get(OWN_SCORES_KEY)) || {}
+    all[key] = n
+    Store.set(OWN_SCORES_KEY, all)
+  }
+
+  const rate = async n => {
+    if (saving != null) return
+    failed = null
+    saving = n
+    // «Повторить» goes with the line it stood by: the focus moves to the number it sends.
+    stopAt(units[n - 1])
+    if (node.contains(document.activeElement)) units[n - 1].focus({ preventScroll: true })
+    say()
+    paint(n)
+    let answer = null
+    try {
+      const response = await fetch(`${OWN_SCORE_URL}?news_id=${encodeURIComponent(id)}&go_rate=${n}&skin=${SITE_SKIN}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        signal: AbortSignal.timeout(OWN_SCORE_WAIT),
+      })
+      if (response.ok) answer = await response.json()
+    } catch {}
+    saving = null
+    if (answer?.success !== true) {
+      failed = n
+      // Shut meanwhile, the sheet comes back: the line that says what failed is in it.
+      if (!isOpen()) open(false)
+      say()
+      return rest()
+    }
+    layer.innerHTML = answer.html
+    if (average) average.textContent = answer.num
+    if (votes) votes.textContent = answer.votes
+    value = n
+    keep(n)
+    close()
+    say()
+    render()
+    redraw(node)
+    node.classList.add('is-fresh')
+    // The focus was on the number pressed, which is gone with the sheet; a viewer who has moved on keeps theirs.
+    if (node.contains(document.activeElement)) (button.hidden ? still : button).focus({ preventScroll: true })
+  }
+
+  const unitOf = event => {
+    const unit = event.target.closest?.('.cnys-own__unit')
+    return unit ? units.indexOf(unit) + 1 : 0
+  }
+  button.addEventListener('click', () => {
+    if (isOpen()) return close()
+    failed = null
+    open()
+  })
+  retry.addEventListener('click', () => failed != null && rate(failed))
+  scale.addEventListener('click', event => unitOf(event) && rate(unitOf(event)))
+  scale.addEventListener('pointerover', event => saving == null && unitOf(event) && paint(unitOf(event)))
+  scale.addEventListener('pointerleave', rest)
+  // The focus of the keyboard shows a score as the pointer does; the focus a click leaves behind does not.
+  scale.addEventListener('focusin', event => saving == null && event.target.matches(':focus-visible') && paint(unitOf(event)))
+  scale.addEventListener('focusout', event => units.includes(event.relatedTarget) || rest())
+  node.addEventListener('animationend', () => node.classList.remove('is-fresh'))
+  node.addEventListener('focusout', event => {
+    if (isOpen() && event.relatedTarget && !node.contains(event.relatedTarget)) close()
+  })
+  sheet.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      close()
+      return button.focus()
+    }
+    const at = unitOf(event)
+    if (!at) return
+    // ← → by one, Home and End to the ends, a digit to its number (0 is ten).
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 1, End: SCORE_MAX }[event.key] ?? (/^\d$/.test(event.key) ? Number(event.key) || SCORE_MAX : 0)
+    const target = units[to - 1]
+    if (!target) return
+    event.preventDefault()
+    stopAt(target)
+    target.focus()
+  })
+  document.addEventListener('pointerdown', event => {
+    if (isOpen() && !node.contains(event.target)) close()
+  })
+
+  OWN_SCORES.then(all => {
+    const kept = all?.[key]
+    if (Number.isInteger(kept) && kept >= 1 && kept <= SCORE_MAX) value = kept
+    if (value == null && !canChange()) return
+    render()
+    rates.append(node)
+  })
+}
+
 function buildFirstScreen() {
   const anchors = need('title', {
     title: '.b-post__title',
@@ -190,34 +441,31 @@ function buildFirstScreen() {
   const status = $('.b-post__infolast')
   if (status && text(status)) addFact(h('span', { text: text(status) }))
 
-  // Ratings
-  const rates = h('div', { class: 'cnys-title__rates' })
+  // Scores: the sources the site names, then its own viewers' score, then the viewer's own.
+  const rates = h('div', { class: 'cnys-title__rates', role: 'group', 'aria-label': 'Оценки' })
   const ratings = take('рейтинги')
   for (const item of ratings ? $$('.b-post__info_rates', ratings) : []) {
     const value = text($('.bold', item))
     const source = $('a', item)
     if (!value) continue
-    rates.append(
-      h(source ? 'a' : 'span', {
-        class: 'cnys-rate cnys-rate--chip',
-        'data-tone': rateTone(value),
-        href: source?.getAttribute('href'),
-        target: source ? '_blank' : null,
-        rel: source ? 'nofollow noopener' : null,
-        title: `Голосов: ${text($('i', item)).replace(/[()]/g, '')}`,
-      }, [h('span', { text: text(source) || 'Оценка' }), h('b', { text: value })]),
-    )
+    rates.append(scoreNode({ source: text(source) || 'Оценка', value, votes: votesCount($('i', item)), href: source?.getAttribute('href') }))
   }
-  const siteRating = text($('.b-post__rating .num'))
-  if (siteRating) {
-    rates.append(
-      h('span', {
-        class: 'cnys-rate cnys-rate--chip',
-        'data-tone': rateTone(siteRating),
-        title: `Оценка зрителей HDRezka. Голосов: ${text($('.b-post__rating .votes')).replace(/[()]/g, '')}`,
-      }, [h('span', { text: 'HDRezka' }), h('b', { text: siteRating })]),
-    )
+  // Read again after the viewer's own score: the site writes the new average and count into the same nodes.
+  const siteScore = () => {
+    const value = text($('.b-post__rating .num'))
+    return value
+      ? scoreNode({ source: 'HDRezka', value, votes: votesCount($('.b-post__rating .votes')), about: 'Оценка зрителей HDRezka' })
+      : null
   }
+  let siteNode = siteScore()
+  if (siteNode) rates.append(siteNode)
+  buildOwnScore(rates, own => {
+    const fresh = siteScore()
+    if (!fresh) return
+    if (siteNode) siteNode.replaceWith(fresh)
+    else own.before(fresh)
+    siteNode = fresh
+  })
 
   // Actions
   const watch = h('button', { class: 'cnys-btn cnys-btn--primary', type: 'button', html: `${ICON.play}<span>Смотреть</span>` })
@@ -253,7 +501,8 @@ function buildFirstScreen() {
     anchors.title,
     $('.b-post__origtitle'),
     facts.childNodes.length ? facts : null,
-    rates.childNodes.length ? rates : null,
+    // Stands empty (and unseen, title.css) on a title with no score: the viewer's own may still come.
+    rates,
     actions,
     description,
   ])

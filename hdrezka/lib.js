@@ -100,6 +100,8 @@ const ICON = {
   together: svg('<circle cx="9" cy="8" r="3.25"/><path d="M2.75 19.5c.6-3.4 3.1-5.25 6.25-5.25s5.65 1.85 6.25 5.25"/><circle cx="17.25" cy="9" r="2.5"/><path d="M17.5 14.3c2.1.35 3.4 1.85 3.75 4.2"/>'),
   trailer: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18M8 5l-2 4.5M13 5l-2 4.5M18 5l-2 4.5"/>'),
   bookmark: svg('<path d="M6.5 4h11v16l-5.5-4-5.5 4z"/>'),
+  star: svg('<path d="m12 3.75 2.55 5.3 5.8.8-4.2 4.05 1 5.75L12 16.9l-5.15 2.75 1-5.75-4.2-4.05 5.8-.8z"/>'),
+  external: svg('<path d="M8 16 16.5 7.5M9.5 7.5h7v7"/>', 12),
   left: svg('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
   right: svg('<path d="M9.5 5.5 16 12l-6.5 6.5"/>'),
   down: svg('<path d="M5.5 9.5 12 16l6.5-6.5"/>', 16),
@@ -116,7 +118,7 @@ const ICON = {
 
 const text = node => (node?.textContent || '').replace(/\s+/g, ' ').trim()
 
-// Rating → token colour. The same scale is used for chips on the title page and on cards.
+// Rating → token colour. The same scale is used for the scores of the title page and on cards.
 function rateTone(value) {
   const number = parseFloat(String(value).replace(',', '.'))
   if (Number.isNaN(number)) return ''
