@@ -530,9 +530,9 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn {
   padding: 0 18px;
   border: 0;
   border-radius: var(--r-m) !important;
-  /* The main button of a form: the accent, as everywhere else. */
-  background: var(--c-accent-fill) !important;
-  color: var(--c-on-accent) !important;
+  /* The main button of a form: white, as everywhere else. */
+  background: var(--c-primary) !important;
+  color: var(--c-on-primary) !important;
   font: var(--t-ui) !important;
   font-weight: 650 !important;
   text-transform: none;
@@ -540,7 +540,7 @@ html.cnys body #top-nav .b-topnav__findbest_block .btn {
 }
 
 html.cnys body #top-nav .b-topnav__findbest_block .btn:hover {
-  background: var(--c-accent-fill-hover) !important;
+  background: var(--c-primary-hover) !important;
 }
 
 /* Narrow windows: the rail lies down above the genres, as a row. */
@@ -1278,14 +1278,14 @@ html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew {
   height: 32px;
   padding: 0 12px;
   border-radius: var(--r-m);
-  background: var(--c-accent-fill) !important;
-  color: var(--c-on-accent) !important;
+  background: var(--c-primary) !important;
+  color: var(--c-on-primary) !important;
   font: var(--t-meta) !important;
   font-weight: 600 !important;
 }
 
 html.cnys body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew:hover {
-  background: var(--c-accent-fill-hover) !important;
+  background: var(--c-primary-hover) !important;
 }
 
 /* The mode switch of the site holds one mode («Основной») for now: a choice of one is not shown.

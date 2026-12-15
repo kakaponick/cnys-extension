@@ -234,8 +234,8 @@ html.cnys body .cnys-pl__big {
      the press's scale does not stretch the offset. */
   translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
-  background: var(--c-accent-fill) !important;
-  color: var(--c-on-accent) !important;
+  background: var(--c-primary) !important;
+  color: var(--c-on-primary) !important;
   box-shadow: 0 12px 40px -8px var(--c-shadow-soft);
   transition: scale var(--fast) var(--ease);
 }
@@ -1065,15 +1065,15 @@ html.cnys body .cnys-pl__go {
   height: var(--btn);
   padding: 0 var(--s-4);
   border-radius: var(--r-m);
-  background: var(--c-accent-fill);
-  color: var(--c-on-accent);
+  background: var(--c-primary);
+  color: var(--c-on-primary);
   font: var(--t-ui);
   font-weight: 600;
   transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys body .cnys-pl__go:hover {
-  background: var(--c-accent-fill-hover);
+  background: var(--c-primary-hover);
 }
 
 html.cnys body .cnys-pl__go:focus-visible {

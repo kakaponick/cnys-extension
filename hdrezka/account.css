@@ -61,7 +61,7 @@ html.cnys body.b-theme__template__night select.b-select:focus {
   box-shadow: inset 0 0 0 1px var(--c-text-3) !important;
 }
 
-/* Site buttons: the main one takes the accent, the rest stay neutral. */
+/* Site buttons: the main one is white (--c-primary), the rest stay neutral. */
 html.cnys body .btn {
   height: 40px;
   padding: 0 18px;
@@ -83,13 +83,13 @@ html.cnys body .btn:hover {
 }
 
 html.cnys body .btn.btn-action {
-  background: var(--c-accent-fill) !important;
-  color: var(--c-on-accent) !important;
+  background: var(--c-primary) !important;
+  color: var(--c-on-primary) !important;
   font-weight: 650;
 }
 
 html.cnys body .btn.btn-action:hover {
-  background: var(--c-accent-fill-hover) !important;
+  background: var(--c-primary-hover) !important;
 }
 
 html.cnys body .btn.btn-mini {
@@ -1464,12 +1464,12 @@ html.cnys-history body .cnys-hist__next:hover .cnys-hist__go {
 }
 
 html.cnys-history .cnys-hist__next.is-fresh .cnys-hist__go {
-  background: var(--c-accent-fill);
-  color: var(--c-on-accent);
+  background: var(--c-primary);
+  color: var(--c-on-primary);
 }
 
 html.cnys-history body .cnys-hist__next.is-fresh:hover .cnys-hist__go {
-  background: var(--c-accent-fill-hover);
+  background: var(--c-primary-hover);
 }
 
 html.cnys-history .cnys-hist__error {
@@ -2168,7 +2168,7 @@ html.cnys body .b-info__message {
 }
 
 /* Subscriber's settings: the Premium buttons («Продлить Premium», «Создать новый платеж») are hidden
-   everywhere as upsell; here they are the action of the tab. They are the main button of a form, accent
+   everywhere as upsell; here they are the action of the tab. They are the main button of a form, white
    like «Сохранить»; the payments link stays a plain one. */
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   display: inline-block !important;
@@ -2177,8 +2177,8 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
   padding: 0 18px;
   border: 0;
   border-radius: var(--r-m) !important;
-  background: var(--c-accent-fill) !important;
-  color: var(--c-on-accent) !important;
+  background: var(--c-primary) !important;
+  color: var(--c-on-primary) !important;
   font: var(--t-ui);
   font-weight: 650;
   line-height: 40px;
@@ -2187,7 +2187,7 @@ html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem {
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover {
-  background: var(--c-accent-fill-hover) !important;
+  background: var(--c-primary-hover) !important;
 }
 
 html.cnys body.b-premium_user__body .b-user__settings a.btn.btn-payment_hist {

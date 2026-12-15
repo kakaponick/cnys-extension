@@ -423,32 +423,20 @@ html.cnys .cnys-btn svg {
   flex: none;
 }
 
-/* The logo's glow on an accent element, in color-dodge, as the source lays it on its tube (tokens.css,
-   --c-accent-glow). It lies beneath what the element holds and at part strength
-   (--accent-glow-under-text), so white text keeps its contrast. The big play button has none: the
-   logo's ground and a white triangle. The element keeps the blend to itself; one that is not
-   positioned already becomes the box of its glow. */
+/* The logo's glow on an accent mark (a badge, the chosen episode, the room's count), in color-dodge, as
+   the source lays it on its tube (tokens.css, --c-accent-glow). It lies beneath what the mark holds and
+   at part strength (--accent-glow-under-text), so white text keeps its contrast. Buttons are white
+   (--c-primary) and carry none. The mark keeps the blend to itself; one that is not positioned already
+   becomes the box of its glow. */
 html.cnys :is(
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
     .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
     .cnys-room__count
   ) {
   position: relative;
 }
 
 html.cnys :is(
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
     .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
     .cnys-hist__badge,
     .cnys-room__count,
     body .cnys-pick__sheet .b-simple_episode__item.active
@@ -457,13 +445,7 @@ html.cnys :is(
 }
 
 html.cnys :is(
-    body .btn.btn-action,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem,
-    .cnys-hist__next.is-fresh .cnys-hist__go,
     .cnys-resume__fresh,
-    body .cnys-pl__go,
-    body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
     .cnys-hist__badge,
     .cnys-room__count,
     body .cnys-pick__sheet .b-simple_episode__item.active
@@ -478,18 +460,6 @@ html.cnys :is(
   mix-blend-mode: color-dodge;
   opacity: var(--accent-glow-under-text);
   pointer-events: none;
-}
-
-/* The hover lights the ground (--c-accent-fill-hover); the glow under the label steps down to match. */
-html.cnys :is(
-    body .btn.btn-action:hover,
-    body.b-premium_user__body .b-user__settings a.btn.btn-prem:hover,
-    .cnys-hist__next.is-fresh:hover .cnys-hist__go,
-    body .cnys-pl__go:hover,
-    body #top-nav .b-topnav__findbest_block .btn:hover,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew:hover
-  )::before {
-  opacity: var(--accent-glow-under-text-hover);
 }
 
 /* The main action: white, with the page's dark for its label (tokens.css, --c-primary). */
