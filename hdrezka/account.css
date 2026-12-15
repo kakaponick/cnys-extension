@@ -1408,25 +1408,31 @@ html.cnys-history .cnys-hist__status {
   min-width: 0;
 }
 
+/* The way on is a button like the page's others: a round plate with the play sign and the episode, how
+   much is left beside it. */
 html.cnys-history body .cnys-hist__next {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: var(--s-2);
   min-width: 0;
   text-decoration: none !important;
 }
 
 html.cnys-history .cnys-hist__go {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--s-1);
-  max-width: 100%;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px 0 11px;
+  border-radius: var(--r-full);
+  background: var(--c-tint-1);
   font: var(--t-ui);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--c-text-1);
   white-space: nowrap;
+  transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys-history .cnys-hist__go-icon {
@@ -1449,21 +1455,16 @@ html.cnys-history .cnys-hist__next small {
 }
 
 html.cnys-history body .cnys-hist__next:hover .cnys-hist__go {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  background: var(--c-tint-3);
 }
 
 html.cnys-history .cnys-hist__next.is-fresh .cnys-hist__go {
-  padding: 2px var(--s-2);
-  border-radius: var(--r-s);
   background: var(--c-accent-fill);
   color: var(--c-on-accent);
-  transition: background-color var(--fast) var(--ease);
 }
 
 html.cnys-history body .cnys-hist__next.is-fresh:hover .cnys-hist__go {
   background: var(--c-accent-fill-hover);
-  text-decoration: none;
 }
 
 html.cnys-history .cnys-hist__error {
@@ -1674,12 +1675,6 @@ html.cnys-history .cnys-hist__empty p {
 
   html.cnys-history .cnys-hist__place {
     margin-top: 0;
-  }
-
-  html.cnys-history body .cnys-hist__next {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--s-2);
   }
 
   html.cnys-history .cnys-hist__status:empty {
