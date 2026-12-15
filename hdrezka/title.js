@@ -958,8 +958,9 @@ function setupHistory() {
 }
 
 // The page rests at stops, and every way of moving it goes from stop to stop: the first screen, the watch
-// stage, and below it each section by its heading (Похожее, График выхода серий, Отзывы), under the header
-// (the page's scroll-padding-top). One rule for them all (nextStop):
+// stage, and one more for all that stands below it, at its first heading (Похожее) under the header (the
+// page's scroll-padding-top). A stop at every heading (График выхода серий, Отзывы) halted the page again a
+// few hundred pixels on, at a section that was in the window already. One rule for them all (nextStop):
 // - down: once all of the current block's content is in the window, to the next stop; while some of it is
 //   still below, to its end at the window's foot when that is within a window, else the page scrolls freely
 //   (a long description, a long list of reviews is read at the reader's pace);
@@ -971,7 +972,7 @@ function setupHistory() {
 // At the stage the page is marked cnys-stage-on: the header is away (shell.js). STAGE_STOPS_ON = false
 // leaves the browser's own scroll.
 const STAGE_STOPS_ON = true
-const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the sections below the stage
+const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the headings below the stage: the first is the stop
 const GESTURE_QUIET = 150 // ms: a wheel quieter than this since its last event is a new gesture
 const STOP_PULL = 64 // px: a scroll at rest this near a stop is drawn onto it
 const REST_AFTER = 120 // ms after the last scroll the page is taken as resting where it stands
@@ -983,7 +984,7 @@ function setupStage() {
   const pageY = node => node.getBoundingClientRect().top + window.scrollY
 
   // The stops, top down, each with the end of its block's content: the first screen's last block, the
-  // stage's foot, a section's end where the next heading begins. Read when asked, as the page grows (the
+  // stage's foot, the page's end for what is below the stage. Read when asked, as the page grows (the
   // reviews load, the schedule unfolds).
   const stops = () => {
     const view = window.innerHeight
@@ -1000,15 +1001,14 @@ function setupStage() {
       { at: 0, end: firstEnd || stageTop },
       { at: stageTop, end: stageTop + stage.offsetHeight },
     ]
-    const below = $$(STOP_HEADINGS)
+    const [below] = $$(STOP_HEADINGS)
       .filter(node => node.getClientRects().length && pageY(node) > stageTop + stage.offsetHeight - 1)
       .map(node => Math.round(pageY(node) - pad))
       .sort((a, b) => a - b)
-    for (const at of below) {
-      const last = list[list.length - 1]
-      last.end = Math.min(last.end, at + pad)
-      if (at >= max) break
-      if (at > last.at + 1) list.push({ at, end: root.scrollHeight })
+    if (below != null) {
+      const stageStop = list[list.length - 1]
+      stageStop.end = Math.min(stageStop.end, below + pad)
+      if (below < max && below > stageStop.at + 1) list.push({ at: below, end: root.scrollHeight })
     }
     const last = list[list.length - 1]
     // The page's foot is a stop of its own when the last section ends inside the window.
