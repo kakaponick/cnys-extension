@@ -975,7 +975,9 @@ function setupHistory() {
 // leaves the browser's own scroll.
 const STAGE_STOPS_ON = true
 const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the headings below the stage: the first is the stop
-const GESTURE_QUIET = 150 // ms: a wheel quieter than this since its last event is a new gesture
+const GESTURE_QUIET = 150 // ms: a stream of the wheel (a trackpad's swipe and its tail) quiet this long has ended
+const WHEEL_CLICK = 120 // one click of a mouse's wheel in WheelEvent.wheelDeltaY
+const CLICK_GAP = 30 // ms: clicks of the wheel closer than this count as one
 // A move under way answers the wheel and the paging keys: the same way again takes the page a stop further,
 // the other way turns it back. false lets the move end first, as it did.
 const MOVE_ANSWERS_ON = true
@@ -1062,6 +1064,8 @@ function setupStage() {
   let held = false
   let heldUntil = 0
   let lastWheel = 0
+  // When the last event that was no whole click of a wheel came: a stream is at work for GESTURE_QUIET after.
+  let streamAt = -Infinity
   // Where the last move of the wheel or a key landed: a block's end is no stop, and the pull must not take
   // the page back from it to the stop it has just left.
   let landed = null
@@ -1078,8 +1082,8 @@ function setupStage() {
   }
   const take = (event, top, dir) => go(event, top, dir, [window.scrollY, top])
   // A move under way answers the viewer at once: a page that first ran to its stop (up to 0.6 s) did not.
-  // - The same way again: a stop further, counted from where the move was going. Two turns of the wheel are
-  //   two stops, however close.
+  // - The same way again: a stop further, counted from where the move was going. Two clicks of the wheel
+  //   are two stops, with no wait between them.
   // - The other way: back, to the nearest of the move's rests behind the page (where it left, or a stop it
   //   has passed). Turned again, it goes on.
   // With nowhere to go that way, the move goes on as it was.
@@ -1103,13 +1107,21 @@ function setupStage() {
       if (document.fullscreenElement || scrollsInside(event.target, event.deltaY)) return
       const now = performance.now()
       const dir = Math.sign(event.deltaY)
-      // The viewer's own push, not the tail of the swipe that began the move: against it (a tail keeps its
-      // direction), or after a quiet (a tail has none), and more than a trackpad's tremble either way.
-      const pushed = MOVE_ANSWERS_ON && !!move && Math.abs(event.deltaY) >= PUSH_MIN
+      // The viewer's own push, not the tail of the swipe that began the move:
+      // - a click of a mouse's wheel (whole clicks of 120 in the event's wheelDelta), each of them: a wheel
+      //   has no tail. Only clicks closer than CLICK_GAP are one (a wheel thrown hard), and an event of a
+      //   trackpad's stream that comes to a whole click by chance is told by the stream around it;
+      // - of a stream (a trackpad, a wheel without clicks): against the move, for a tail keeps its
+      //   direction, or after a quiet, for a tail has none; and more than a tremble either way.
+      const since = now - lastWheel
+      const whole = !!event.wheelDeltaY && event.wheelDeltaY % WHEEL_CLICK === 0
+      if (!whole) streamAt = now
+      const click = whole && since >= CLICK_GAP && now - streamAt >= GESTURE_QUIET
+      const pushed = MOVE_ANSWERS_ON && !!move && (click || Math.abs(event.deltaY) >= PUSH_MIN)
       const against = pushed && dir === -move.dir
-      const again = pushed && dir === move.dir && now - lastWheel >= GESTURE_QUIET
+      const again = pushed && dir === move.dir && (click || since >= GESTURE_QUIET)
       if (held) {
-        if (!against && !(again && now < heldUntil) && (now < heldUntil || now - lastWheel < GESTURE_QUIET)) {
+        if (!against && !again && (now < heldUntil || since < GESTURE_QUIET)) {
           lastWheel = now
           event.preventDefault()
           return
