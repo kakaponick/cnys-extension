@@ -976,10 +976,10 @@ function setupHistory() {
 const STAGE_STOPS_ON = true
 const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the headings below the stage: the first is the stop
 const GESTURE_QUIET = 150 // ms: a wheel quieter than this since its last event is a new gesture
-// The wheel or a paging key against a move under way turns the page back mid-way. false lets the move end
-// first, as it did.
-const TURN_BACK_ON = true
-const TURN_MIN = 4 // px of the wheel against a move that turn it: less is a trackpad's tremble
+// A move under way answers the wheel and the paging keys: the same way again takes the page a stop further,
+// the other way turns it back. false lets the move end first, as it did.
+const MOVE_ANSWERS_ON = true
+const PUSH_MIN = 4 // px of the wheel that a move under way answers: less is a trackpad's tremble
 const STOP_PULL = 64 // px: a scroll at rest this near a stop is drawn onto it
 const REST_AFTER = 120 // ms after the last scroll the page is taken as resting where it stands
 
@@ -1024,10 +1024,10 @@ function setupStage() {
     return list
   }
 
-  const nextStop = dir => {
+  // The next rest that way from y: from where the page stands, or from where a move under way is going.
+  const nextStop = (dir, y = window.scrollY) => {
     const list = stops()
     const view = window.innerHeight
-    const y = window.scrollY
     let i = 0
     while (i + 1 < list.length && list[i + 1].at <= y + 1) i++
     const block = list[i]
@@ -1066,20 +1066,35 @@ function setupStage() {
   // the page back from it to the stop it has just left.
   let landed = null
   const holding = () => held && (performance.now() < heldUntil || performance.now() - lastWheel < GESTURE_QUIET)
-  // The last move of the wheel or a key: where it left, where it goes, which way (1 down, -1 up).
+  // The last move of the wheel or a key: where it goes, which way (1 down, -1 up), and its rests: where it
+  // left, the stops it was sent past, where it goes.
   let move = null
-  const take = (event, top, dir, from = window.scrollY) => {
+  const go = (event, top, dir, rests) => {
     event.preventDefault()
     held = true
     landed = top
-    move = { from, to: top, dir }
+    move = { to: top, dir, rests }
     heldUntil = performance.now() + Math.max(GLIDE_MIN_MS, glideTo(top))
   }
-  // The wheel or a key against a move under way turns the page back at once, to where the move left: the
-  // tail of a swipe never changes its direction, so this is the viewer's, and a page that first ran to its
-  // stop (up to 0.6 s) did not answer. Turned again, it goes on to where it was going.
-  const turning = dir => TURN_BACK_ON && gliding && !!move && performance.now() < heldUntil && dir === -move.dir
-  const turnBack = event => take(event, move.from, -move.dir, move.to)
+  const take = (event, top, dir) => go(event, top, dir, [window.scrollY, top])
+  // A move under way answers the viewer at once: a page that first ran to its stop (up to 0.6 s) did not.
+  // - The same way again: a stop further, counted from where the move was going. Two turns of the wheel are
+  //   two stops, however close.
+  // - The other way: back, to the nearest of the move's rests behind the page (where it left, or a stop it
+  //   has passed). Turned again, it goes on.
+  // With nowhere to go that way, the move goes on as it was.
+  const underWay = () => MOVE_ANSWERS_ON && gliding && !!move && performance.now() < heldUntil
+  const answer = (event, dir) => {
+    event.preventDefault()
+    const y = window.scrollY
+    if (dir === move.dir) {
+      const further = nextStop(dir, move.to)
+      if (further != null && Math.abs(further - move.to) > 1) go(event, further, dir, [...move.rests, further])
+      return
+    }
+    const behind = move.rests.filter(rest => (dir > 0 ? rest > y + 1 : rest < y - 1))
+    if (behind.length) go(event, dir > 0 ? Math.min(...behind) : Math.max(...behind), dir, move.rests)
+  }
 
   window.addEventListener(
     'wheel',
@@ -1088,10 +1103,13 @@ function setupStage() {
       if (document.fullscreenElement || scrollsInside(event.target, event.deltaY)) return
       const now = performance.now()
       const dir = Math.sign(event.deltaY)
-      // Against the last move, and more than a trackpad's tremble: a new gesture, whatever the tail does.
-      const against = TURN_BACK_ON && !!move && dir === -move.dir && Math.abs(event.deltaY) >= TURN_MIN
+      // The viewer's own push, not the tail of the swipe that began the move: against it (a tail keeps its
+      // direction), or after a quiet (a tail has none), and more than a trackpad's tremble either way.
+      const pushed = MOVE_ANSWERS_ON && !!move && Math.abs(event.deltaY) >= PUSH_MIN
+      const against = pushed && dir === -move.dir
+      const again = pushed && dir === move.dir && now - lastWheel >= GESTURE_QUIET
       if (held) {
-        if (!against && (now < heldUntil || now - lastWheel < GESTURE_QUIET)) {
+        if (!against && !(again && now < heldUntil) && (now < heldUntil || now - lastWheel < GESTURE_QUIET)) {
           lastWheel = now
           event.preventDefault()
           return
@@ -1099,7 +1117,10 @@ function setupStage() {
         held = false
       }
       lastWheel = now
-      if (against && turning(dir)) return turnBack(event)
+      if (underWay()) {
+        held = true
+        return answer(event, dir)
+      }
       const top = nextStop(dir)
       if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top, dir)
     },
@@ -1123,7 +1144,8 @@ function setupStage() {
     }
     const target = event.target
     if (target.closest?.('input, textarea, select, [contenteditable], #oframecdnplayer') || scrollsInside(target, dir)) return
-    if (turning(dir)) return turnBack(event)
+    // A key held down repeats faster than a move lasts: one press, one stop.
+    if (underWay()) return event.repeat ? event.preventDefault() : answer(event, dir)
     const top = nextStop(dir)
     if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top, dir)
   })
