@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" preserveAspectRatio="xMidYMid slice">
-<!-- The ground of Logo 512.svg as it is. -->
-<rect width="512" height="512" fill="url(#ground)"/>
-<defs>
-<linearGradient id="ground" x1="0" y1="512" x2="512" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#444444"/><stop offset="1" stop-color="#111111"/></linearGradient>
-</defs>
-</svg>

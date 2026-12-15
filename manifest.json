@@ -49,7 +49,7 @@
   "web_accessible_resources": [
     {
       "matches": ["https://hdrezka.cm/*", "https://rezka.ag/*", "https://hdrezka.ag/*", "https://rezka-ua.tv/*"],
-      "resources": ["hdrezka/cnys.js", "hdrezka/room.js", "hdrezka/player.js", "hdrezka/refused.js", "hdrezka/fonts/*.woff2", "images/logo48.png", "hdrezka/accent.svg", "hdrezka/accent-ground.svg", "hdrezka/accent-glow.svg"]
+      "resources": ["hdrezka/cnys.js", "hdrezka/room.js", "hdrezka/player.js", "hdrezka/refused.js", "hdrezka/fonts/*.woff2", "images/logo48.png"]
     }
   ]
 }

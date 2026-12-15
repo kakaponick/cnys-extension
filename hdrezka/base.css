@@ -423,46 +423,8 @@ html.cnys .cnys-btn svg {
   flex: none;
 }
 
-/* The logo's glow on an accent mark (a badge, the chosen episode, the room's count), in color-dodge, as
-   the source lays it on its tube (tokens.css, --c-accent-glow). It lies beneath what the mark holds and
-   at part strength (--accent-glow-under-text), so white text keeps its contrast. Buttons are white
-   (--c-primary) and carry none. The mark keeps the blend to itself; one that is not positioned already
-   becomes the box of its glow. */
-html.cnys :is(
-    .cnys-resume__fresh,
-    .cnys-room__count
-  ) {
-  position: relative;
-}
-
-html.cnys :is(
-    .cnys-resume__fresh,
-    .cnys-hist__badge,
-    .cnys-room__count,
-    body .cnys-pick__sheet .b-simple_episode__item.active
-  ) {
-  isolation: isolate;
-}
-
-html.cnys :is(
-    .cnys-resume__fresh,
-    .cnys-hist__badge,
-    .cnys-room__count,
-    body .cnys-pick__sheet .b-simple_episode__item.active
-  )::before {
-  content: "";
-  position: absolute;
-  /* Beneath what the element holds, over its ground: the element isolates, so -1 stays inside it. */
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--c-accent-glow);
-  mix-blend-mode: color-dodge;
-  opacity: var(--accent-glow-under-text);
-  pointer-events: none;
-}
-
-/* The main action: white, with the page's dark for its label (tokens.css, --c-primary). */
+/* The main action: white, with the page's dark for its label (tokens.css, --c-primary). Every main
+   button and every mark of what is chosen or new takes the same. */
 html.cnys .cnys-btn--primary {
   background: var(--c-primary);
   color: var(--c-on-primary) !important;
