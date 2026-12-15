@@ -231,13 +231,13 @@ html.cnys body .cnys-pl__big {
   width: clamp(64px, 7cqw, 96px);
   aspect-ratio: 1;
   /* --follow-x/y: where player.js glides it after the pointer. In translate, which comes before scale:
-     the hover's scale does not stretch the offset. */
+     the press's scale does not stretch the offset. */
   translate: calc(-50% + var(--follow-x, 0px)) calc(-50% + var(--follow-y, 0px));
   border-radius: var(--r-full);
   background: var(--c-accent-fill) !important;
   color: var(--c-on-accent) !important;
   box-shadow: 0 12px 40px -8px var(--c-shadow-soft);
-  transition: scale var(--fast) var(--ease), background-color var(--fast) var(--ease);
+  transition: scale var(--fast) var(--ease);
 }
 
 /* The triangle is centred by its mass, not by its box: its box then sits a little right of the middle,
@@ -245,12 +245,6 @@ html.cnys body .cnys-pl__big {
 html.cnys body .cnys-pl__big svg {
   width: 42%;
   height: 42%;
-  filter: var(--icon-neon-large);
-}
-
-html.cnys body .cnys-pl__big:hover {
-  scale: 1.06;
-  background: var(--c-accent-fill-hover) !important;
 }
 
 html.cnys body .cnys-pl__big:active {
