@@ -976,6 +976,10 @@ function setupHistory() {
 const STAGE_STOPS_ON = true
 const STOP_HEADINGS = '.b-content__main .b-sidetitle, #addcomment-title' // the headings below the stage: the first is the stop
 const GESTURE_QUIET = 150 // ms: a wheel quieter than this since its last event is a new gesture
+// The wheel or a paging key against a move under way turns the page back mid-way. false lets the move end
+// first, as it did.
+const TURN_BACK_ON = true
+const TURN_MIN = 4 // px of the wheel against a move that turn it: less is a trackpad's tremble
 const STOP_PULL = 64 // px: a scroll at rest this near a stop is drawn onto it
 const REST_AFTER = 120 // ms after the last scroll the page is taken as resting where it stands
 
@@ -1062,12 +1066,20 @@ function setupStage() {
   // the page back from it to the stop it has just left.
   let landed = null
   const holding = () => held && (performance.now() < heldUntil || performance.now() - lastWheel < GESTURE_QUIET)
-  const take = (event, top) => {
+  // The last move of the wheel or a key: where it left, where it goes, which way (1 down, -1 up).
+  let move = null
+  const take = (event, top, dir, from = window.scrollY) => {
     event.preventDefault()
     held = true
     landed = top
+    move = { from, to: top, dir }
     heldUntil = performance.now() + Math.max(GLIDE_MIN_MS, glideTo(top))
   }
+  // The wheel or a key against a move under way turns the page back at once, to where the move left: the
+  // tail of a swipe never changes its direction, so this is the viewer's, and a page that first ran to its
+  // stop (up to 0.6 s) did not answer. Turned again, it goes on to where it was going.
+  const turning = dir => TURN_BACK_ON && gliding && !!move && performance.now() < heldUntil && dir === -move.dir
+  const turnBack = event => take(event, move.from, -move.dir, move.to)
 
   window.addEventListener(
     'wheel',
@@ -1075,8 +1087,11 @@ function setupStage() {
       if (event.ctrlKey || event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
       if (document.fullscreenElement || scrollsInside(event.target, event.deltaY)) return
       const now = performance.now()
+      const dir = Math.sign(event.deltaY)
+      // Against the last move, and more than a trackpad's tremble: a new gesture, whatever the tail does.
+      const against = TURN_BACK_ON && !!move && dir === -move.dir && Math.abs(event.deltaY) >= TURN_MIN
       if (held) {
-        if (now < heldUntil || now - lastWheel < GESTURE_QUIET) {
+        if (!against && (now < heldUntil || now - lastWheel < GESTURE_QUIET)) {
           lastWheel = now
           event.preventDefault()
           return
@@ -1084,8 +1099,9 @@ function setupStage() {
         held = false
       }
       lastWheel = now
-      const top = nextStop(Math.sign(event.deltaY))
-      if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top)
+      if (against && turning(dir)) return turnBack(event)
+      const top = nextStop(dir)
+      if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top, dir)
     },
     { passive: false },
   )
@@ -1107,8 +1123,9 @@ function setupStage() {
     }
     const target = event.target
     if (target.closest?.('input, textarea, select, [contenteditable], #oframecdnplayer') || scrollsInside(target, dir)) return
+    if (turning(dir)) return turnBack(event)
     const top = nextStop(dir)
-    if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top)
+    if (top != null && Math.abs(top - window.scrollY) > 1) take(event, top, dir)
   })
   // A press on the page (the scrollbar too) takes it out of a glide.
   window.addEventListener('pointerdown', () => gliding && stopGlide(), { capture: true, passive: true })
