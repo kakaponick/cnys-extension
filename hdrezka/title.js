@@ -960,7 +960,9 @@ function setupHistory() {
 // The page rests at stops, and every way of moving it goes from stop to stop: the first screen, the watch
 // stage, and one more for all that stands below it, at its first heading (Похожее) under the header (the
 // page's scroll-padding-top). A stop at every heading (График выхода серий, Отзывы) halted the page again a
-// few hundred pixels on, at a section that was in the window already. One rule for them all (nextStop):
+// few hundred pixels on, at a section that was in the window already. Past that last stop the page scrolls
+// as the browser scrolls it, down to its end: a move of the page's own to the end was one more halt, 155 px
+// below the stop on a short page. One rule for every other move (nextStop):
 // - down: once all of the current block's content is in the window, to the next stop; while some of it is
 //   still below, to its end at the window's foot when that is within a window, else the page scrolls freely
 //   (a long description, a long list of reviews is read at the reader's pace);
@@ -1008,11 +1010,12 @@ function setupStage() {
     if (below != null) {
       const stageStop = list[list.length - 1]
       stageStop.end = Math.min(stageStop.end, below + pad)
-      if (below < max && below > stageStop.at + 1) list.push({ at: below, end: root.scrollHeight })
+      // The last stop: past it the page is the browser's to scroll (free), down to its end.
+      if (below < max && below > stageStop.at + 1) list.push({ at: below, end: root.scrollHeight, free: true })
     }
     const last = list[list.length - 1]
-    // The page's foot is a stop of its own when the last section ends inside the window.
-    if (max > last.at + 1 && last.end <= max + view + 1) list.push({ at: max, end: root.scrollHeight })
+    // With no stop below the stage (all that is there ends inside the window), the page's foot is one.
+    if (!last.free && max > last.at + 1 && last.end <= max + view + 1) list.push({ at: max, end: root.scrollHeight })
     for (const stop of list) stop.at = Math.min(stop.at, Math.max(0, max))
     return list
   }
@@ -1025,6 +1028,7 @@ function setupStage() {
     while (i + 1 < list.length && list[i + 1].at <= y + 1) i++
     const block = list[i]
     if (dir > 0) {
+      if (block.free) return null
       const next = list[i + 1]
       const unseen = block.end - (y + view)
       if (unseen <= 1) return next ? next.at : null
