@@ -76,24 +76,27 @@ const OPEN_WAIT = 90 // ms the pointer rests on a section before its sheet opens
 const SWITCH_WAIT = 90 // ms on another section, with a sheet open, before it takes over
 const CLOSE_GRACE = 240 // ms a sheet stays after the pointer leaves it
 const SWAP = 'cnys-menu-swap'
+const OPEN = 'cnys-open'
+const SECTION_LINK = '.b-topnav__item-link'
+const SECTION_SHEET = '.b-topnav__sub'
 
 function setupSections(nav) {
-  const items = $$('.b-topnav__item', nav).filter(item => $('.b-topnav__item-link', item) && $('.b-topnav__sub', item))
+  const items = $$('.b-topnav__item', nav).filter(item => $(SECTION_LINK, item) && $(SECTION_SHEET, item))
   let open = null
   let timer = 0
   const later = (fn, wait) => {
     clearTimeout(timer)
     timer = setTimeout(fn, wait)
   }
-  const sync = item => $('.b-topnav__item-link', item).setAttribute('aria-expanded', String(item === open))
+  const sync = item => $(SECTION_LINK, item).setAttribute('aria-expanded', String(item === open))
   const show = (item, swap = false) => {
     clearTimeout(timer)
     if (open === item) return
     nav.classList.toggle(SWAP, swap)
     const was = open
     open = item
-    was?.classList.remove('cnys-open')
-    item?.classList.add('cnys-open')
+    was?.classList.remove(OPEN)
+    item?.classList.add(OPEN)
     if (was) sync(was)
     if (item) sync(item)
     // The swap holds for the frame it is drawn in, so the next opening fades in again.
@@ -101,8 +104,8 @@ function setupSections(nav) {
   }
 
   for (const item of items) {
-    const link = $('.b-topnav__item-link', item)
-    const sheet = $('.b-topnav__sub', item)
+    const link = $(SECTION_LINK, item)
+    const sheet = $(SECTION_SHEET, item)
     link.setAttribute('aria-haspopup', 'true')
     sync(item)
 

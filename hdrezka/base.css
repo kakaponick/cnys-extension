@@ -24,9 +24,11 @@ html.cnys body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The glow's pink is light: the selected text on it is the page's dark (#111 on #fa8bff, 9:1), not the
+   white of an accent element (2:1). */
 html.cnys ::selection {
   background: var(--c-accent);
-  color: var(--c-on-accent);
+  color: var(--c-bg);
 }
 
 html.cnys input,
@@ -434,7 +436,8 @@ html.cnys :is(
     .cnys-resume__fresh,
     body .cnys-pl__go,
     body #top-nav .b-topnav__findbest_block .btn,
-    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew
+    body .b-topnav .b-tophead-dropdown li.cnys-me a.cnys-me__renew,
+    .cnys-room__count
   ) {
   position: relative;
 }

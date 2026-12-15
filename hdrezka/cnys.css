@@ -453,7 +453,7 @@ html.cnys .cnys-room__url:focus-visible {
 
 html.cnys .cnys-room__url::selection {
   background: var(--c-accent);
-  color: var(--c-on-accent);
+  color: var(--c-bg);
 }
 
 html.cnys .cnys-room__need {

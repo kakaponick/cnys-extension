@@ -28,6 +28,10 @@
   const AMBIENT_OFF = 'cnys-ambient-off'
   const AMBIENT_STEP = 140 // ms between frames: seven a second are enough for a light this blurred
   const POSTER_WAIT = 10000 // ms to look for the poster Playerjs paints late
+  // Playerjs takes its poster off only at a play: a film sought past its start before any play keeps the
+  // poster over its frame. POSTER_OFF_ON_FRAME_ON takes it off once that frame is there (has-picture,
+  // player.css); false leaves Playerjs's poster as it is.
+  const POSTER_OFF_ON_FRAME_ON = true
   const ambientLit = () => !root.classList.contains(AMBIENT_OFF)
   let ambientWake = () => {}
   const setAmbient = on => {
@@ -1935,8 +1939,10 @@
       // standing over it hid the very frame the ambient light around it shows: from that frame on the
       // poster goes (player.css). A new file starts at 0 and has its poster again.
       const paintPicture = () => set('has-picture', v.readyState >= 2 && v.currentTime > 0)
-      for (const type of ['loadeddata', 'seeked', 'emptied']) v.addEventListener(type, paintPicture)
-      paintPicture()
+      if (POSTER_OFF_ON_FRAME_ON) {
+        for (const type of ['loadeddata', 'seeked', 'emptied']) v.addEventListener(type, paintPicture)
+        paintPicture()
+      }
       // A file that cannot load turns no ring for ever.
       v.addEventListener('error', () => {
         set('is-waiting', false)

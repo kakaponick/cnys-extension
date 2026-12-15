@@ -1619,6 +1619,6 @@ html.cnys-title-page {
 
 /* A page opened to watch is not shown until it stands at the player (title.js, cnys-arriving): the first
    screen no longer flashes before the jump. */
-html.cnys-arriving body {
+html.cnys.cnys-arriving body {
   visibility: hidden;
 }

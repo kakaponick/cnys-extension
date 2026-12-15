@@ -28,7 +28,7 @@ if (CAME_TO_WATCH) history.replaceState(history.state, '', location.pathname + l
 // frame, shown once the page is aligned, or after ARRIVAL_HIDE_MAX if it never is.
 const ARRIVAL_HIDE_MAX = 1500 // ms
 const ARRIVING = 'cnys-arriving'
-if ((INVITE_OPENS_PLAYER_ON && ROOM_LINK_HASH.test(location.hash)) || CAME_TO_WATCH) {
+if ((INVITE_OPENS_PLAYER_ON && TITLE_URL.test(location.pathname) && ROOM_LINK_HASH.test(location.hash)) || CAME_TO_WATCH) {
   document.documentElement.classList.add(ARRIVING)
   setTimeout(() => document.documentElement.classList.remove(ARRIVING), ARRIVAL_HIDE_MAX)
 }
@@ -780,11 +780,15 @@ function setupStage() {
   let held = false
   let heldUntil = 0
   let lastWheel = 0
+  // Where the last move of the wheel or a key landed: a block's end is no stop, and the pull must not take
+  // the page back from it to the stop it has just left.
+  let landed = null
   const holding = () => held && (performance.now() < heldUntil || performance.now() - lastWheel < GESTURE_QUIET)
   const take = (event, top) => {
     event.preventDefault()
     held = true
     heldUntil = performance.now() + GLIDE_MS
+    landed = top
     glideTo(top)
   }
 
@@ -835,7 +839,6 @@ function setupStage() {
   // The stage marked once a frame, where the frame lays the page out anyway: read in the scroll event itself,
   // the place laid the page out a second time. The stop the page rests at is kept across a resize.
   let restingAt = null
-  let stillY = window.scrollY
   let queued = false
   let restTimer = 0
   // Which stop the page rests at, once it has stood still a moment: a glide of the page's own and a jump
@@ -843,7 +846,6 @@ function setupStage() {
   const noteRest = () => {
     if (gliding || document.fullscreenElement) return
     const y = window.scrollY
-    stillY = y
     const index = stops().findIndex(stop => Math.abs(stop.at - y) <= 1)
     restingAt = index < 0 ? null : index
   }
@@ -866,6 +868,7 @@ function setupStage() {
     const y = window.scrollY
     const list = stops()
     if (list.some(stop => Math.abs(stop.at - y) <= 1) || holding()) return
+    if (landed != null && Math.abs(landed - y) <= 1) return
     let nearest = null
     for (const stop of list) if (nearest == null || Math.abs(stop.at - y) < Math.abs(nearest - y)) nearest = stop.at
     if (nearest != null && Math.abs(nearest - y) <= STOP_PULL) glideTo(nearest)
@@ -883,20 +886,40 @@ function setupStage() {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', settle, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
-  // Full screen: on the way in the browser takes the page to its top (the stage at 712 became 0), and on
-  // the way out leaves it there. The page goes back where it stood before (stillY, not read in full screen).
-  document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) return
-    const y = stillY
-    requestAnimationFrame(() => {
-      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' })
-      mark()
-    })
-  })
+
   // The first reads wait for the next frame, which lays the page out anyway: made here, while the site's
   // scripts are still changing the page, they laid it out once more.
   requestAnimationFrame(mark)
   restTimer = setTimeout(noteRest, REST_AFTER)
+}
+
+// Full screen: on the way in the browser first brings the player into view (300 became 1014, a few ms
+// before the full screen), then takes the page to its top, and on the way out leaves it there. The page goes back
+// where it stood before that: the last place it scrolled to more than FULLSCREEN_LEAD before the full
+// screen came. Part of the page, stops or none.
+const FULLSCREEN_LEAD = 250 // ms: the browser's own scroll on the way in came 3 to 42ms before it
+function keepPlaceAcrossFullscreen() {
+  let place = window.scrollY
+  let trail = [] // [time, y] of the latest scrolls outside full screen
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (document.fullscreenElement) return
+      trail.push([performance.now(), window.scrollY])
+      if (trail.length > 8) place = trail.shift()[1]
+    },
+    { passive: true },
+  )
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+      const cut = performance.now() - FULLSCREEN_LEAD
+      for (const [time, y] of trail) if (time < cut) place = y
+      trail = []
+      return
+    }
+    const y = place
+    requestAnimationFrame(() => Math.abs(window.scrollY - y) > 1 && window.scrollTo({ top: y, behavior: 'instant' }))
+  })
 }
 
 // Entry point, kept at the end: the steps read the constants above.
@@ -929,6 +952,7 @@ if (document.documentElement.classList.contains('cnys')) {
     titleStep('отзывы', setupReviews)
     titleStep('история', setupHistory)
     titleStep('сцена', setupStage)
+    titleStep('полноэкранный режим', keepPlaceAcrossFullscreen)
     titleStep('ссылка к плееру', openPlayerOnArrival)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', finish, { once: true })
