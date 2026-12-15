@@ -42,12 +42,34 @@ function watchScrollTop() {
   return stage ? Math.round(stage.getBoundingClientRect().top + window.scrollY) : null
 }
 
-// The page's own glide between its stops (the wheel, the paging keys, «Смотреть»): short, the same length
-// whatever the distance, quick off the mark and settling at the end, so a press answers at once and the
-// motion never holds the page up. The browser's smooth scroll took 40 to 440ms by distance. With less
-// motion it is a cut.
-const GLIDE_MS = 160
+// The page's own glide between its stops (the wheel, the paging keys, «Смотреть»): it moves off at once and
+// settles softly at the end, long enough for the eye to follow a window-tall move. At 160ms with a
+// steep ease-out, the page covered most of a window in its first frames and felt like a jump. It lasts from
+// GLIDE_MIN_MS for a short pull to GLIDE_MAX_MS for a window or more. With less motion it is a cut.
+const GLIDE_MIN_MS = 260
+const GLIDE_MAX_MS = 460
+// The curve, as a CSS cubic-bezier: this one is CSS's `ease`.
+const GLIDE_EASE = [0.25, 0.1, 0.25, 1]
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+// The share of the way covered at time t (0..1) on a cubic-bezier from (0,0) to (1,1).
+function bezierEase([x1, y1, x2, y2], t) {
+  const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+  let lo = 0
+  let hi = 1
+  let s = t
+  for (let i = 0; i < 20; i++) {
+    s = (lo + hi) / 2
+    if (at(x1, x2, s) < t) lo = s
+    else hi = s
+  }
+  return at(y1, y2, s)
+}
+
+function glideDuration(distance) {
+  const share = Math.min(1, Math.abs(distance) / Math.max(1, window.innerHeight))
+  return Math.round(GLIDE_MIN_MS + (GLIDE_MAX_MS - GLIDE_MIN_MS) * share)
+}
 let glideFrame = 0
 let gliding = false
 
@@ -57,23 +79,26 @@ function stopGlide() {
   gliding = false
 }
 
+// Returns how long the move takes, in ms (0 for a cut).
 function glideTo(top) {
   stopGlide()
   const from = window.scrollY
   if (calmMotion.matches || Math.abs(top - from) < 2) {
     window.scrollTo({ top, behavior: 'instant' })
-    return
+    return 0
   }
   gliding = true
   const start = performance.now()
+  const duration = glideDuration(top - from)
   const step = now => {
-    const t = Math.min(1, (now - start) / GLIDE_MS)
-    const eased = 1 - (1 - t) ** 4
+    const t = Math.min(1, (now - start) / duration)
+    const eased = bezierEase(GLIDE_EASE, t)
     window.scrollTo({ top: Math.round(from + (top - from) * eased), behavior: 'instant' })
     if (t < 1) glideFrame = requestAnimationFrame(step)
     else stopGlide()
   }
   glideFrame = requestAnimationFrame(step)
+  return duration
 }
 
 function scrollToPlayer() {
@@ -787,9 +812,8 @@ function setupStage() {
   const take = (event, top) => {
     event.preventDefault()
     held = true
-    heldUntil = performance.now() + GLIDE_MS
     landed = top
-    glideTo(top)
+    heldUntil = performance.now() + Math.max(GLIDE_MIN_MS, glideTo(top))
   }
 
   window.addEventListener(
